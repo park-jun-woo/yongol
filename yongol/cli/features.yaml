@@ -1,0 +1,233 @@
+features:
+  - id: project
+    name: 프로젝트
+    desc: 명세 전체를 검사하고 소스 코드를 생성한다.
+    ops:
+      - op: Check
+        path: yongl check
+        desc: 명세 폴더 전체를 검사하고 앱과 명세 사이의 참조를 대조한다.
+        public: true
+      - op: Gen
+        path: yongl gen
+        desc: 명세 폴더를 검사한 뒤 오류와 경고가 없으면 지정한 출력 폴더에 코드를 생성한다.
+        public: true
+      - op: Import
+        path: yongl import
+        desc: OpenAPI 문서의 작업을 TANGO에서 호출할 Go 함수로 변환한다.
+        public: true
+      - op: Features
+        path: yongl features
+        desc: 기능과 작업 목록 명령과 경로 안내
+        public: true
+      - op: FeaturesCheck
+        path: yongl features check
+        desc: 기능과 작업 목록 단독 검사
+        public: true
+      - op: Manifest
+        path: yongl manifest
+        desc: 프로젝트 구성과 보안 설정 명령과 경로 안내
+        public: true
+      - op: ManifestCheck
+        path: yongl manifest check
+        desc: 프로젝트 구성과 보안 설정 단독 검사
+        public: true
+      - op: Hurl
+        path: yongl hurl
+        desc: HTTP 시험 명령과 경로 안내
+        public: true
+      - op: HurlCheck
+        path: yongl hurl check
+        desc: HTTP 시험 단독 검사
+        public: true
+      - op: Style
+        path: yongl style
+        desc: Tailwind 스타일시트 명령과 경로 안내
+        public: true
+      - op: StyleCheck
+        path: yongl style check
+        desc: Tailwind 스타일시트 단독 검사
+        public: true
+      - op: Stml
+        path: yongl stml
+        desc: 화면과 컴포넌트 계약 명령과 경로 안내
+        public: true
+      - op: StmlCheck
+        path: yongl stml check
+        desc: 화면과 컴포넌트 계약 단독 검사
+        public: true
+      - op: Openapi
+        path: yongl openapi
+        desc: HTTP API 계약 명령과 경로 안내
+        public: true
+      - op: OpenapiCheck
+        path: yongl openapi check
+        desc: HTTP API 계약 단독 검사
+        public: true
+      - op: Opencli
+        path: yongl opencli
+        desc: CLI 계약 명령과 경로 안내
+        public: true
+      - op: OpencliCheck
+        path: yongl opencli check
+        desc: CLI 계약 단독 검사
+        public: true
+      - op: Tango
+        path: yongl tango
+        desc: TANGO 업무와 판정 명령과 경로 안내
+        public: true
+      - op: TangoCheck
+        path: yongl tango check
+        desc: TANGO 업무와 판정 단독 검사
+        public: true
+      - op: Ddl
+        path: yongl ddl
+        desc: PostgreSQL 스키마 명령과 경로 안내
+        public: true
+      - op: DdlCheck
+        path: yongl ddl check
+        desc: PostgreSQL 스키마 단독 검사
+        public: true
+      - op: Models
+        path: yongl models
+        desc: 데이터베이스 모델 쿼리 명령과 경로 안내
+        public: true
+      - op: ModelsCheck
+        path: yongl models check
+        desc: 데이터베이스 모델 쿼리 단독 검사
+        public: true
+  - id: reference
+    name: 참조
+    desc: 명세 문법과 진단 코드를 확인한다.
+    ops:
+      - op: Overview
+        path: yongl
+        desc: 용골 명령 개요
+        public: true
+      - op: Help
+        path: yongl help
+        desc: 명령과 사용법을 출력한다.
+        public: true
+      - op: Explain
+        path: yongl explain
+        desc: 지정한 진단 코드의 뜻과 예시 및 고치는 방법을 출력한다.
+        public: true
+      - op: FeaturesHelp
+        path: yongl features help
+        desc: 기능과 작업 목록 사용법
+        public: true
+      - op: FeaturesGrammar
+        path: yongl features grammar
+        desc: 기능과 작업 목록 문법서
+        public: true
+      - op: FeaturesCodes
+        path: yongl features codes
+        desc: 기능과 작업 목록 진단 코드 목록
+        public: true
+      - op: ManifestHelp
+        path: yongl manifest help
+        desc: 프로젝트 구성과 보안 설정 사용법
+        public: true
+      - op: ManifestGrammar
+        path: yongl manifest grammar
+        desc: 프로젝트 구성과 보안 설정 문법서
+        public: true
+      - op: ManifestCodes
+        path: yongl manifest codes
+        desc: 프로젝트 구성과 보안 설정 진단 코드 목록
+        public: true
+      - op: HurlHelp
+        path: yongl hurl help
+        desc: HTTP 시험 사용법
+        public: true
+      - op: HurlGrammar
+        path: yongl hurl grammar
+        desc: HTTP 시험 문법서
+        public: true
+      - op: HurlCodes
+        path: yongl hurl codes
+        desc: HTTP 시험 진단 코드 목록
+        public: true
+      - op: StyleHelp
+        path: yongl style help
+        desc: Tailwind 스타일시트 사용법
+        public: true
+      - op: StyleGrammar
+        path: yongl style grammar
+        desc: Tailwind 스타일시트 문법서
+        public: true
+      - op: StyleCodes
+        path: yongl style codes
+        desc: Tailwind 스타일시트 진단 코드 목록
+        public: true
+      - op: StmlHelp
+        path: yongl stml help
+        desc: 화면과 컴포넌트 계약 사용법
+        public: true
+      - op: StmlGrammar
+        path: yongl stml grammar
+        desc: 화면과 컴포넌트 계약 문법서
+        public: true
+      - op: StmlCodes
+        path: yongl stml codes
+        desc: 화면과 컴포넌트 계약 진단 코드 목록
+        public: true
+      - op: OpenapiHelp
+        path: yongl openapi help
+        desc: HTTP API 계약 사용법
+        public: true
+      - op: OpenapiGrammar
+        path: yongl openapi grammar
+        desc: HTTP API 계약 문법서
+        public: true
+      - op: OpenapiCodes
+        path: yongl openapi codes
+        desc: HTTP API 계약 진단 코드 목록
+        public: true
+      - op: OpencliHelp
+        path: yongl opencli help
+        desc: CLI 계약 사용법
+        public: true
+      - op: OpencliGrammar
+        path: yongl opencli grammar
+        desc: CLI 계약 문법서
+        public: true
+      - op: OpencliCodes
+        path: yongl opencli codes
+        desc: CLI 계약 진단 코드 목록
+        public: true
+      - op: TangoHelp
+        path: yongl tango help
+        desc: TANGO 업무와 판정 사용법
+        public: true
+      - op: TangoGrammar
+        path: yongl tango grammar
+        desc: TANGO 업무와 판정 문법서
+        public: true
+      - op: TangoCodes
+        path: yongl tango codes
+        desc: TANGO 업무와 판정 진단 코드 목록
+        public: true
+      - op: DdlHelp
+        path: yongl ddl help
+        desc: PostgreSQL 스키마 사용법
+        public: true
+      - op: DdlGrammar
+        path: yongl ddl grammar
+        desc: PostgreSQL 스키마 문법서
+        public: true
+      - op: DdlCodes
+        path: yongl ddl codes
+        desc: PostgreSQL 스키마 진단 코드 목록
+        public: true
+      - op: ModelsHelp
+        path: yongl models help
+        desc: 데이터베이스 모델 쿼리 사용법
+        public: true
+      - op: ModelsGrammar
+        path: yongl models grammar
+        desc: 데이터베이스 모델 쿼리 문법서
+        public: true
+      - op: ModelsCodes
+        path: yongl models codes
+        desc: 데이터베이스 모델 쿼리 진단 코드 목록
+        public: true

@@ -1,0 +1,236 @@
+opencliVersion: 1.0.0-alpha.16
+info:
+  title: Yongol
+  binary: yongl
+  version: "0.8.0"
+  summary: 명세를 검사하고 애플리케이션을 생성한다
+commands:
+  yongl check:
+    kind: action
+    summary: 명세 폴더 전체를 검사하고 앱과 명세 사이의 참조를 대조한다.
+    description: "yongl check [--json] [--tailwind CLI] PATH\n\n명세 폴더 전체를 검사하고 앱과 명세 사이의 참조를 대조한다."
+    args:
+      - {name: paths, type: string, variadic: true}
+    flags:
+      - {name: json, type: boolean, summary: 진단을 JSON 배열로 출력}
+      - {name: tailwind, type: string, alternativeSources: [{type: $ENV, property: YONGOL_TAILWIND_CLI}], summary: Tailwind CSS v4 실행 파일}
+  yongl gen:
+    kind: action
+    summary: 명세 폴더를 검사한 뒤 오류와 경고가 없으면 지정한 출력 폴더에 코드를 생성한다.
+    description: "yongl gen INPUT ARTIFACTS [--out FILE]\n\n명세 폴더를 검사한 뒤 오류와 경고가 없으면 지정한 출력 폴더에 코드를 생성한다."
+    args:
+      - {name: paths, type: string, variadic: true}
+    flags:
+      - {name: out, type: string, summary: 생성한 단일 진단 매뉴얼을 복사할 파일}
+  yongl import:
+    kind: action
+    summary: OpenAPI 문서의 작업을 TANGO에서 호출할 Go 함수로 변환한다.
+    description: "yongl import OPENAPI OUT\n\nOpenAPI 문서의 작업을 TANGO에서 호출할 Go 함수로 변환한다."
+    args:
+      - {name: paths, type: string, variadic: true}
+  yongl features:
+    kind: action
+    summary: 기능과 작업 목록 명령과 경로 안내
+  yongl features check:
+    kind: action
+    summary: 기능과 작업 목록 단독 검사
+    args:
+      - {name: paths, type: string, variadic: true}
+    flags:
+      - {name: json, type: boolean, summary: 진단을 JSON 배열로 출력}
+  yongl manifest:
+    kind: action
+    summary: 프로젝트 구성과 보안 설정 명령과 경로 안내
+  yongl manifest check:
+    kind: action
+    summary: 프로젝트 구성과 보안 설정 단독 검사
+    args:
+      - {name: paths, type: string, variadic: true}
+    flags:
+      - {name: json, type: boolean, summary: 진단을 JSON 배열로 출력}
+  yongl hurl:
+    kind: action
+    summary: HTTP 시험 명령과 경로 안내
+  yongl hurl check:
+    kind: action
+    summary: HTTP 시험 단독 검사
+    args:
+      - {name: paths, type: string, variadic: true}
+    flags:
+      - {name: json, type: boolean, summary: 진단을 JSON 배열로 출력}
+  yongl style:
+    kind: action
+    summary: Tailwind 스타일시트 명령과 경로 안내
+  yongl style check:
+    kind: action
+    summary: Tailwind 스타일시트 단독 검사
+    args:
+      - {name: paths, type: string, variadic: true}
+    flags:
+      - {name: json, type: boolean, summary: 진단을 JSON 배열로 출력}
+      - {name: tailwind, type: string, alternativeSources: [{type: $ENV, property: YONGOL_TAILWIND_CLI}], summary: Tailwind CSS v4 실행 파일}
+  yongl stml:
+    kind: action
+    summary: 화면과 컴포넌트 계약 명령과 경로 안내
+  yongl stml check:
+    kind: action
+    summary: 화면과 컴포넌트 계약 단독 검사
+    args:
+      - {name: paths, type: string, variadic: true}
+    flags:
+      - {name: json, type: boolean, summary: 진단을 JSON 배열로 출력}
+  yongl openapi:
+    kind: action
+    summary: HTTP API 계약 명령과 경로 안내
+  yongl openapi check:
+    kind: action
+    summary: HTTP API 계약 단독 검사
+    args:
+      - {name: paths, type: string, variadic: true}
+    flags:
+      - {name: json, type: boolean, summary: 진단을 JSON 배열로 출력}
+  yongl opencli:
+    kind: action
+    summary: CLI 계약 명령과 경로 안내
+  yongl opencli check:
+    kind: action
+    summary: CLI 계약 단독 검사
+    args:
+      - {name: paths, type: string, variadic: true}
+    flags:
+      - {name: json, type: boolean, summary: 진단을 JSON 배열로 출력}
+  yongl tango:
+    kind: action
+    summary: TANGO 업무와 판정 명령과 경로 안내
+  yongl tango check:
+    kind: action
+    summary: TANGO 업무와 판정 단독 검사
+    args:
+      - {name: paths, type: string, variadic: true}
+    flags:
+      - {name: json, type: boolean, summary: 진단을 JSON 배열로 출력}
+  yongl ddl:
+    kind: action
+    summary: PostgreSQL 스키마 명령과 경로 안내
+  yongl ddl check:
+    kind: action
+    summary: PostgreSQL 스키마 단독 검사
+    args:
+      - {name: paths, type: string, variadic: true}
+    flags:
+      - {name: json, type: boolean, summary: 진단을 JSON 배열로 출력}
+  yongl models:
+    kind: action
+    summary: 데이터베이스 모델 쿼리 명령과 경로 안내
+  yongl models check:
+    kind: action
+    summary: 데이터베이스 모델 쿼리 단독 검사
+    args:
+      - {name: paths, type: string, variadic: true}
+    flags:
+      - {name: json, type: boolean, summary: 진단을 JSON 배열로 출력}
+  yongl:
+    kind: action
+    summary: 용골 명령 개요
+    x-tango: Overview
+  yongl help:
+    kind: action
+    summary: 명령과 사용법을 출력한다.
+    args:
+      - {name: paths, type: string, variadic: true}
+  yongl explain:
+    kind: action
+    summary: 지정한 진단 코드의 뜻과 예시 및 고치는 방법을 출력한다.
+    description: "yongl explain CODE\n\n지정한 진단 코드의 뜻과 예시 및 고치는 방법을 출력한다."
+    args:
+      - {name: paths, type: string, variadic: true}
+  yongl features help:
+    kind: action
+    summary: 기능과 작업 목록 사용법
+  yongl features grammar:
+    kind: action
+    summary: 기능과 작업 목록 문법서
+  yongl features codes:
+    kind: action
+    summary: 기능과 작업 목록 진단 코드 목록
+  yongl manifest help:
+    kind: action
+    summary: 프로젝트 구성과 보안 설정 사용법
+  yongl manifest grammar:
+    kind: action
+    summary: 프로젝트 구성과 보안 설정 문법서
+  yongl manifest codes:
+    kind: action
+    summary: 프로젝트 구성과 보안 설정 진단 코드 목록
+  yongl hurl help:
+    kind: action
+    summary: HTTP 시험 사용법
+  yongl hurl grammar:
+    kind: action
+    summary: HTTP 시험 문법서
+  yongl hurl codes:
+    kind: action
+    summary: HTTP 시험 진단 코드 목록
+  yongl style help:
+    kind: action
+    summary: Tailwind 스타일시트 사용법
+  yongl style grammar:
+    kind: action
+    summary: Tailwind 스타일시트 문법서
+  yongl style codes:
+    kind: action
+    summary: Tailwind 스타일시트 진단 코드 목록
+  yongl stml help:
+    kind: action
+    summary: 화면과 컴포넌트 계약 사용법
+  yongl stml grammar:
+    kind: action
+    summary: 화면과 컴포넌트 계약 문법서
+  yongl stml codes:
+    kind: action
+    summary: 화면과 컴포넌트 계약 진단 코드 목록
+  yongl openapi help:
+    kind: action
+    summary: HTTP API 계약 사용법
+  yongl openapi grammar:
+    kind: action
+    summary: HTTP API 계약 문법서
+  yongl openapi codes:
+    kind: action
+    summary: HTTP API 계약 진단 코드 목록
+  yongl opencli help:
+    kind: action
+    summary: CLI 계약 사용법
+  yongl opencli grammar:
+    kind: action
+    summary: CLI 계약 문법서
+  yongl opencli codes:
+    kind: action
+    summary: CLI 계약 진단 코드 목록
+  yongl tango help:
+    kind: action
+    summary: TANGO 업무와 판정 사용법
+  yongl tango grammar:
+    kind: action
+    summary: TANGO 업무와 판정 문법서
+  yongl tango codes:
+    kind: action
+    summary: TANGO 업무와 판정 진단 코드 목록
+  yongl ddl help:
+    kind: action
+    summary: PostgreSQL 스키마 사용법
+  yongl ddl grammar:
+    kind: action
+    summary: PostgreSQL 스키마 문법서
+  yongl ddl codes:
+    kind: action
+    summary: PostgreSQL 스키마 진단 코드 목록
+  yongl models help:
+    kind: action
+    summary: 데이터베이스 모델 쿼리 사용법
+  yongl models grammar:
+    kind: action
+    summary: 데이터베이스 모델 쿼리 문법서
+  yongl models codes:
+    kind: action
+    summary: 데이터베이스 모델 쿼리 진단 코드 목록

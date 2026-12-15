@@ -1,0 +1,250 @@
+yongol — Full-stack SSOT Orchestrator
+Copyright (c) 2026 Park Junwoo
+
+This project is licensed under the MIT License.
+See the LICENSE file for details.
+
+This software was built with the assistance of Claude (Anthropic).
+All code is human-reviewed and maintained by the copyright holder.
+
+The legacy yongol (v0.7.56) kept in v0.7.56/ has its own NOTICE file
+(v0.7.56/NOTICE); this file covers the yongl command in this repository root.
+
+================================================================================
+This product includes software developed by third parties.
+================================================================================
+
+The following third-party Go modules are compiled into / linked with the
+`yongl` binary (cmd/yongl), as listed by `go list -deps ./cmd/yongl`. Versions
+are those required by go.mod. License and copyright lines are taken from each
+module's LICENSE / NOTICE files. Where a LICENSE file carries no copyright
+line (for example only the Apache-2.0 appendix template), none is given here.
+
+* github.com/toulminhq/toulmin/go  v0.10.1-0.20261211061204-1aaec6bb8e5d
+    License:     MIT
+    Copyright:   Copyright (c) 2026 park-jun-woo
+    URL:         https://github.com/toulminhq/toulmin
+
+* github.com/toulminhq/tangocore/go  v0.0.0 (local checkout)
+    License:     MIT
+    Copyright:   Copyright (c) 2026 park-jun-woo
+    URL:         https://github.com/toulminhq/tangocore
+
+* github.com/toulminhq/tangostd/go  v0.0.0-20261211061255-c8b625820398
+    License:     MIT
+    Copyright:   Copyright (c) 2026 park-jun-woo
+    URL:         https://github.com/toulminhq/tangostd
+
+* github.com/geul-org/gogeul  v0.0.0-20261030172829-fa01bc88711c
+    License:     CC0 1.0 Universal (public domain dedication)
+    URL:         https://github.com/geul-org/gogeul
+    Its NOTICE limits CC0 to the GEUL project's own work; the third-party
+    modules it names (klauspost/compress, cobra, pflag, mousetrap) are listed
+    here only where they are linked into yongl.
+
+* github.com/getkin/kin-openapi  v0.153.0
+    License:     MIT
+    Copyright:   Copyright (c) 2017-2018 the project authors.
+    URL:         https://github.com/getkin/kin-openapi
+
+* github.com/go-openapi/jsonpointer  v1.0.3
+    License:     Apache-2.0
+    Copyright:   Copyright 2015-2025 go-swagger maintainers
+                 Copyright 2013 sigu-399 ( https://github.com/sigu-399 )
+    URL:         https://github.com/go-openapi/jsonpointer
+    Ships a NOTICE file; reproduced below.
+
+* github.com/santhosh-tekuri/jsonschema/v6  v6.0.3
+    License:     Apache-2.0
+    URL:         https://github.com/santhosh-tekuri/jsonschema
+
+* github.com/pganalyze/pg_query_go/v6  v6.2.5
+    License:     BSD-3-Clause
+    Copyright:   Copyright (c) 2015, Lukas Fittl
+                 Copyright (c) 2016-2025, Duboce Labs, Inc. (pganalyze)
+    URL:         https://github.com/pganalyze/pg_query_go
+  Bundled C sources (compiled into the binary through cgo):
+  - PostgreSQL parser code (LICENSE.POSTGRESQL, parser/COPYRIGHT)
+      License:   PostgreSQL License
+      Copyright: Portions Copyright (c) 1996-2025, PostgreSQL Global
+                 Development Group
+                 Portions Copyright (c) 1994, The Regents of the University
+                 of California
+  - protobuf-c (parser/protobuf-c.c, parser/include/protobuf-c/)
+      License:   BSD-2-Clause (per the file headers)
+      Copyright: Copyright (c) 2008-2018, Dave Benson and the protobuf-c
+                 authors.
+  - xxHash (parser/xxhash.c, parser/include/xxhash.h)
+      License:   BSD-2-Clause (per the file headers)
+      Copyright: Copyright (C) 2012-2020 Yann Collet
+
+* github.com/tdewolff/parse/v2  v2.25.0
+    License:     MIT
+    Copyright:   Copyright (c) 2015 Taco de Wolff
+    URL:         https://github.com/tdewolff/parse
+
+* github.com/spf13/cobra  v1.10.2
+    License:     Apache-2.0
+    URL:         https://github.com/spf13/cobra
+
+* github.com/spf13/pflag  v1.1.0
+    License:     BSD-3-Clause
+    Copyright:   Copyright (c) 2012 Alex Ogier. All rights reserved.
+                 Copyright (c) 2012 The Go Authors. All rights reserved.
+    URL:         https://github.com/spf13/pflag
+
+* github.com/inconshreveable/mousetrap  v1.1.0  (Windows builds only)
+    License:     Apache-2.0
+    Copyright:   Copyright 2022 Alan Shreve (@inconshreveable)
+    URL:         https://github.com/inconshreveable/mousetrap
+
+* github.com/cespare/xxhash/v2  v2.3.0
+    License:     MIT
+    Copyright:   Copyright (c) 2016 Caleb Spare
+    URL:         https://github.com/cespare/xxhash
+
+* github.com/go-logr/logr  v1.4.4
+    License:     Apache-2.0
+    URL:         https://github.com/go-logr/logr
+
+* github.com/go-logr/stdr  v1.2.2
+    License:     Apache-2.0
+    URL:         https://github.com/go-logr/stdr
+
+* go.opentelemetry.io/otel  v1.48.0
+  go.opentelemetry.io/otel/log  v1.48.0
+  go.opentelemetry.io/otel/metric  v1.48.0
+  go.opentelemetry.io/otel/trace  v1.48.0
+    License:     Apache-2.0; the same LICENSE files also carry a BSD-3-Clause
+                 section
+    Copyright:   Copyright 2009 The Go Authors. (BSD-3-Clause section)
+
+* go.opentelemetry.io/auto/sdk  v1.2.2
+    License:     Apache-2.0
+
+* gopkg.in/yaml.v3  v3.0.1
+  go.yaml.in/yaml/v3  v3.0.6
+    License:     MIT (files ported from libyaml) and Apache-2.0 (the rest)
+    Copyright:   Copyright (c) 2006-2010 Kirill Simonov
+                 Copyright (c) 2006-2011 Kirill Simonov
+                 Copyright 2011-2016 Canonical Ltd.
+    Each ships a NOTICE file; reproduced below.
+
+* go.yaml.in/yaml/v4  v4.0.0
+    License:     Apache-2.0, with MIT for the files ported from libyaml
+    Copyright:   Copyright 2006-2010 Kirill Simonov
+                 Copyright 2011-2019 Canonical Ltd
+                 Copyright 2025 The go-yaml Project Contributors
+    Ships a NOTICE file; reproduced below.
+
+* golang.org/x/net  v0.63.0
+    License:     BSD-3-Clause
+    Copyright:   Copyright 2009 The Go Authors.
+
+* golang.org/x/text  v0.44.0
+    License:     BSD-3-Clause
+    Copyright:   Copyright 2009 The Go Authors.
+
+* google.golang.org/protobuf  v1.36.12
+    License:     BSD-3-Clause
+    Copyright:   Copyright (c) 2018 The Go Authors. All rights reserved.
+
+golang.org/x/net, golang.org/x/text and google.golang.org/protobuf also ship
+a PATENTS file (additional IP rights grant from Google); see each module.
+
+Apache-2.0 notice (applies to the Apache-2.0 modules above):
+  Licensed under the Apache License, Version 2.0 (the "License"); you may not
+  use these files except in compliance with the License. You may obtain a copy
+  of the License at http://www.apache.org/licenses/LICENSE-2.0
+  Of these modules, only go-openapi/jsonpointer, gopkg.in/yaml.v3,
+  go.yaml.in/yaml/v3 and go.yaml.in/yaml/v4 ship a NOTICE file. Their NOTICE
+  files follow verbatim.
+
+--------------------------------------------------------------------------------
+NOTICE of github.com/go-openapi/jsonpointer v1.0.3
+--------------------------------------------------------------------------------
+Copyright 2015-2025 go-swagger maintainers
+
+// SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
+// SPDX-License-Identifier: Apache-2.0
+
+This software library, github.com/go-openapi/jsonpointer, includes software developed
+by the go-swagger and go-openapi maintainers ("go-swagger maintainers").
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this software except in compliance with the License.
+
+You may obtain a copy of the License at
+
+  http://www.apache.org/licenses/LICENSE-2.0.
+
+This software is copied from, derived from, and inspired by other original software products.
+It ships with copies of other software which license terms are recalled below.
+
+The original software was authored on 25-02-2013 by sigu-399 (https://github.com/sigu-399, sigu.399@gmail.com).
+
+github.com/sigu-399/jsonpointer
+===========================
+
+// SPDX-FileCopyrightText: Copyright 2013 sigu-399 ( https://github.com/sigu-399 )
+// SPDX-License-Identifier: Apache-2.0
+
+Copyright 2013 sigu-399 ( https://github.com/sigu-399 )
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+  http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+--------------------------------------------------------------------------------
+NOTICE of gopkg.in/yaml.v3 v3.0.1 and go.yaml.in/yaml/v3 v3.0.6 (identical)
+--------------------------------------------------------------------------------
+Copyright 2011-2016 Canonical Ltd.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+--------------------------------------------------------------------------------
+NOTICE of go.yaml.in/yaml/v4 v4.0.0
+--------------------------------------------------------------------------------
+The following files were ported to Go from C files of libyaml, and thus are
+still covered by their original MIT license, with the additional copyright
+starting in 2011 when the project was ported over:
+
+- internal/libyaml/api.go
+- internal/libyaml/emitter.go
+- internal/libyaml/parser.go
+- internal/libyaml/reader.go
+- internal/libyaml/scanner.go
+- internal/libyaml/writer.go
+- internal/libyaml/yaml.go
+- internal/libyaml/yamlprivate.go
+
+Copyright 2006-2010 Kirill Simonov
+https://opensource.org/license/mit
+
+All the remaining project files are covered by the Apache license:
+
+Copyright 2011-2019 Canonical Ltd
+Copyright 2025 The go-yaml Project Contributors
+http://www.apache.org/licenses/LICENSE-2.0
+
+--------------------------------------------------------------------------------
+Binaries also contain the Go standard library (BSD-3-Clause,
+Copyright 2009 The Go Authors).

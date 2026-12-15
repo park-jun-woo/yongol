@@ -1,0 +1,11 @@
+apiVersion: yongol/v1
+kind: Project
+metadata:
+  name: yongl
+roles: []
+backend:
+  module: github.com/park-jun-woo/yongol/generated
+  controller: opencli
+  tango: en
+frontend:
+  enabled: false
