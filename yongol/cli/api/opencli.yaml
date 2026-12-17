@@ -5,6 +5,12 @@ info:
   version: "0.8.0"
   summary: 명세를 검사하고 애플리케이션을 생성한다
 commands:
+  yongl init:
+    kind: action
+    summary: OpenCLI 프로젝트를 시작할 한국어 TANGO 명세를 만든다.
+    description: "yongl init [PROJECT_DIR]\n\n현재 또는 지정한 폴더 이름을 사용한다. 기존 yongol/은 덮어쓰지 않는다."
+    args:
+      - {name: paths, type: string, variadic: true}
   yongl check:
     kind: action
     summary: 명세 폴더 전체를 검사하고 앱과 명세 사이의 참조를 대조한다.

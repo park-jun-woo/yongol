@@ -6,6 +6,7 @@
 
 | 명령 | 시작 문서 | 판단과 실행 |
 |---|---|---|
+| `init` | [Init](yongol/cli/services/project/Init.md) | 현재 폴더 또는 지정한 폴더에 OpenCLI 시작 명세를 만든다. |
 | `check` | [Check](yongol/cli/services/project/Check.md) | 검사 진단이 있으면 실패한다. lint만 있으면 성공한다. |
 | `gen` | [Gen](yongol/cli/services/project/Gen.md) | 검사 또는 lint가 남으면 기존 출력 경로를 건드리기 전에 중단한다. `--out`으로 단일 진단 매뉴얼을 내보낼 수 있다. |
 | `import` | [Import](yongol/cli/services/project/Import.md) | OpenAPI 작업을 호출할 수 있는 Go 패키지를 만든다. |
@@ -13,6 +14,19 @@
 | `help`, `explain`, 명세별 안내 | [reference](yongol/cli/services/reference/) | 진단 설명과 사용법, 문법, 코드 목록을 제공한다. |
 
 검사와 생성의 종료 조건은 [Diagnostics](yongol/cli/services/project/Diagnostics.md)에서 함께 관리한다. 파싱과 측정, 생성, 파일 입출력 및 명세별 검사는 형제 저장소 `yongolcore`가 제공한다. 신용골의 참조 경로는 `yongolcore/cli`다.
+
+## OpenCLI 프로젝트 시작
+
+`yongl init [PROJECT_DIR]`은 프로젝트 폴더 이름을 바이너리와 Go 모듈 이름으로 사용한다. 이름은 영문 소문자로 시작하고 소문자, 숫자, 하이픈, 밑줄을 쓸 수 있다. 경로를 생략하면 현재 폴더를 사용한다. 기존 `yongol/`이 있으면 중단한다.
+
+```sh
+yongl init demo
+cd demo
+yongl check yongol
+yongl gen yongol artifacts
+```
+
+생성한 `yongol/cli/services/app/Run.md`는 출력 없이 종료하는 한국어 TANGO 루트 업무다. 명령 계약과 기능 목록에 맞춰 이 업무를 작성한다.
 
 ## 로컬 빌드
 

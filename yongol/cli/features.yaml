@@ -3,6 +3,10 @@ features:
     name: 프로젝트
     desc: 명세 전체를 검사하고 소스 코드를 생성한다.
     ops:
+      - op: Init
+        path: yongl init
+        desc: OpenCLI 프로젝트를 시작할 한국어 TANGO 명세를 만든다.
+        public: true
       - op: Check
         path: yongl check
         desc: 명세 폴더 전체를 검사하고 앱과 명세 사이의 참조를 대조한다.
