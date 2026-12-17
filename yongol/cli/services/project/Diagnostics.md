@@ -16,6 +16,5 @@
 - in case of `check failed`
   1. `errors found` is a general rule
 
-- in case of `generation blocked`
-  1. `errors found` is a general rule
-  2. `warnings found` is a general rule
+- in case of `lint failed`
+  1. `warnings found` is a general rule

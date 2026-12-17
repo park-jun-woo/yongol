@@ -20,6 +20,7 @@
 
 - provides `Gen`
   1. do `engine`.`InspectGeneration` with {args: ctx["request"]["paths"]} into {project: ctx["project"], checks: ctx["checks"], lints: ctx["lints"]}
-  2. do `engine`.`RefuseGeneration` with {checks: ctx["checks"], lints: ctx["lints"]} when `generation blocked`
-  3. do `engine`.`Generate` with {project: ctx["project"], args: ctx["request"]["paths"]}
-  4. do `engine`.`ExportManual` with {args: ctx["request"]["paths"], out: ctx["query"]["out"]} when `manual requested`
+  2. do `engine`.`RefuseGeneration` with {checks: ctx["checks"], lints: ctx["lints"]} when `check failed`
+  3. do `engine`.`RefuseGeneration` with {checks: ctx["checks"], lints: ctx["lints"]} when `lint failed`
+  4. do `engine`.`Generate` with {project: ctx["project"], args: ctx["request"]["paths"]}
+  5. do `engine`.`ExportManual` with {args: ctx["request"]["paths"], out: ctx["query"]["out"]} when `manual requested`
