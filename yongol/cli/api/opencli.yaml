@@ -2,7 +2,7 @@ opencliVersion: 1.0.0-alpha.16
 info:
   title: Yongol
   binary: yongl
-  version: "0.8.0"
+  version: "1.0.0"
   summary: 명세를 검사하고 애플리케이션을 생성한다
 commands:
   yongl init:
