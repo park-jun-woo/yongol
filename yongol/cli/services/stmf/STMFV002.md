@@ -2,22 +2,22 @@
 
 a data-roles value of the sitemap or a page root is not a role of manifest.yaml
 
-## tango:Subject
+## tango:주제
 
-- this document is `STMFV002` of `stmf`
+- 이 문서는 `stmf` 의 `STMFV002` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `STMFV002 role absent from roles` uses `expression`.`IsNotIn` with {value: ctx["role"], list: ctx["roles"]}
-- `STMFV002 role is empty` uses `expression`.`IsEmpty` with {value: ctx["role"]}
+- `STMFV002 role absent from roles` 는 {value: 맥락["role"], list: 맥락["roles"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `STMFV002 role is empty` 는 {value: 맥락["role"]} 을 기준으로 하는 `expression`.`IsEmpty` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `STMFV-002`
-  1. `STMFV002 role absent from roles` is a general rule
-  2. `STMFV002 role is empty` is an except rule
-  3. don't `STMFV002 role absent from roles` when `STMFV002 role is empty`
+- `STMFV-002` 의 경우에
+  1. `STMFV002 role absent from roles` 는 일반 규칙이다
+  2. `STMFV002 role is empty` 는 예외 규칙이다
+  3. `STMFV002 role is empty` 면 `STMFV002 role absent from roles` 무효다

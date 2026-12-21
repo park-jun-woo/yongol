@@ -2,25 +2,25 @@
 
 DDL table is not named by any model query of its database
 
-## tango:Subject
+## tango:주제
 
-- this document is `MOPGL002` of `mopg`
+- 이 문서는 `mopg` 의 `MOPGL002` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `MOPGL-002 table outside usedTables` uses `expression`.`IsNotIn` with {value: ctx["table"], list: ctx["usedTables"]}
-- `MOPGL-002 archived` uses `expression`.`IsTrue` with {value: ctx["archived"]}
-- `MOPGL-002 funcManaged` uses `expression`.`IsTrue` with {value: ctx["funcManaged"]}
+- `MOPGL-002 table outside usedTables` 는 {value: 맥락["table"], list: 맥락["usedTables"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `MOPGL-002 archived` 는 {value: 맥락["archived"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `MOPGL-002 funcManaged` 는 {value: 맥락["funcManaged"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `MOPGL-002`
-  1. `MOPGL-002 table outside usedTables` is a general rule
-  2. `MOPGL-002 archived` is an except rule
-  3. `MOPGL-002 funcManaged` is an except rule
-  4. don't `MOPGL-002 table outside usedTables` when `MOPGL-002 archived`
-  5. don't `MOPGL-002 table outside usedTables` when `MOPGL-002 funcManaged`
+- `MOPGL-002` 의 경우에
+  1. `MOPGL-002 table outside usedTables` 는 일반 규칙이다
+  2. `MOPGL-002 archived` 는 예외 규칙이다
+  3. `MOPGL-002 funcManaged` 는 예외 규칙이다
+  4. `MOPGL-002 archived` 면 `MOPGL-002 table outside usedTables` 무효다
+  5. `MOPGL-002 funcManaged` 면 `MOPGL-002 table outside usedTables` 무효다

@@ -1,12 +1,12 @@
-## tango:Subject
+## tango:주제
 
-- this document is `StmlCodes` of `reference`
+- 이 문서는 `reference` 의 `StmlCodes` 이다
 
-## tango:See
+## tango:참조
 
-- see `engine` from `yongolcore/cli`
+- `engine` 는 `yongolcore/cli` 에서 참조한다
 
-## tango:Provides
+## tango:업무
 
-- provides `StmlCodes`
-  1. do `engine`.`Codes` with {name: "stml"}
+- `StmlCodes` 를 한다면
+  1. {name: "stml"} 로 `engine`.`Codes` 한다

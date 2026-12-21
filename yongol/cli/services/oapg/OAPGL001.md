@@ -2,22 +2,22 @@
 
 success response returns an entity inline instead of a $ref to its schema
 
-## tango:Subject
+## tango:주제
 
-- this document is `OAPGL001` of `oapg`
+- 이 문서는 `oapg` 의 `OAPGL001` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `OAPGL-001 inline` uses `expression`.`IsTrue` with {value: ctx["inline"]}
-- `OAPGL-001 shapeCount above 1` uses `expression`.`IsGreaterThan` with {value: ctx["shapeCount"], target: 1}
+- `OAPGL-001 inline` 는 {value: 맥락["inline"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `OAPGL-001 shapeCount above 1` 은 {value: 맥락["shapeCount"], target: 1} 을 기준으로 하는 `expression`.`IsGreaterThan` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `OAPGL-001`
-  1. `OAPGL-001 inline` is a general rule
-  2. `OAPGL-001 shapeCount above 1` is an except rule
-  3. don't `OAPGL-001 inline` when `OAPGL-001 shapeCount above 1`
+- `OAPGL-001` 의 경우에
+  1. `OAPGL-001 inline` 는 일반 규칙이다
+  2. `OAPGL-001 shapeCount above 1` 은 예외 규칙이다
+  3. `OAPGL-001 shapeCount above 1` 이면 `OAPGL-001 inline` 무효다

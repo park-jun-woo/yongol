@@ -2,25 +2,25 @@
 
 model query names a table that no CREATE TABLE of its database defines
 
-## tango:Subject
+## tango:주제
 
-- this document is `MOPGV001` of `mopg`
+- 이 문서는 `mopg` 의 `MOPGV001` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `MOPGV-001 table outside tables` uses `expression`.`IsNotIn` with {value: ctx["table"], list: ctx["tables"]}
-- `MOPGV-001 cte` uses `expression`.`IsTrue` with {value: ctx["cte"]}
-- `MOPGV-001 catalog` uses `expression`.`IsTrue` with {value: ctx["catalog"]}
+- `MOPGV-001 table outside tables` 는 {value: 맥락["table"], list: 맥락["tables"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `MOPGV-001 cte` 는 {value: 맥락["cte"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `MOPGV-001 catalog` 는 {value: 맥락["catalog"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `MOPGV-001`
-  1. `MOPGV-001 table outside tables` is a general rule
-  2. `MOPGV-001 cte` is an except rule
-  3. `MOPGV-001 catalog` is an except rule
-  4. don't `MOPGV-001 table outside tables` when `MOPGV-001 cte`
-  5. don't `MOPGV-001 table outside tables` when `MOPGV-001 catalog`
+- `MOPGV-001` 의 경우에
+  1. `MOPGV-001 table outside tables` 는 일반 규칙이다
+  2. `MOPGV-001 cte` 는 예외 규칙이다
+  3. `MOPGV-001 catalog` 는 예외 규칙이다
+  4. `MOPGV-001 cte` 면 `MOPGV-001 table outside tables` 무효다
+  5. `MOPGV-001 catalog` 면 `MOPGV-001 table outside tables` 무효다

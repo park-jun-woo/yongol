@@ -2,25 +2,25 @@
 
 data-action or data-logout names a GET OpenAPI operation
 
-## tango:Subject
+## tango:주제
 
-- this document is `STOAV012` of `stoa`
+- 이 문서는 `stoa` 의 `STOAV012` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `STOAV012 method equals GET` uses `expression`.`Equals` with {value: ctx["method"], target: "GET"}
-- `STOAV012 attribute equals data-fetch` uses `expression`.`Equals` with {value: ctx["attribute"], target: "data-fetch"}
-- `STOAV012 operation found is false` uses `expression`.`IsNotTrue` with {value: ctx["operationFound"]}
+- `STOAV012 method equals GET` 는 {value: 맥락["method"], target: "GET"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `STOAV012 attribute equals data-fetch` 는 {value: 맥락["attribute"], target: "data-fetch"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `STOAV012 operation found is false` 는 {value: 맥락["operationFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `STOAV-012`
-  1. `STOAV012 method equals GET` is a general rule
-  2. `STOAV012 attribute equals data-fetch` is an except rule
-  3. `STOAV012 operation found is false` is an except rule
-  4. don't `STOAV012 method equals GET` when `STOAV012 attribute equals data-fetch`
-  5. don't `STOAV012 method equals GET` when `STOAV012 operation found is false`
+- `STOAV-012` 의 경우에
+  1. `STOAV012 method equals GET` 는 일반 규칙이다
+  2. `STOAV012 attribute equals data-fetch` 는 예외 규칙이다
+  3. `STOAV012 operation found is false` 는 예외 규칙이다
+  4. `STOAV012 attribute equals data-fetch` 면 `STOAV012 method equals GET` 무효다
+  5. `STOAV012 operation found is false` 면 `STOAV012 method equals GET` 무효다

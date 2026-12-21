@@ -1,12 +1,12 @@
-## tango:Subject
+## tango:주제
 
-- this document is `Init` of `project`
+- 이 문서는 `project` 의 `Init` 이다
 
-## tango:See
+## tango:참조
 
-- see `engine` from `yongolcore/cli`
+- `engine` 는 `yongolcore/cli` 에서 참조한다
 
-## tango:Provides
+## tango:업무
 
-- provides `Init`
-  1. do `engine`.`InitProject` with {args: ctx["request"]["paths"]}
+- `Init` 를 한다면
+  1. {args: 맥락["request"]["paths"]} 로 `engine`.`InitProject` 한다

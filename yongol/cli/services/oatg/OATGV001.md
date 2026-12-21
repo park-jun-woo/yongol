@@ -4,41 +4,41 @@ operation document reads request or query at a name that is no parameter or requ
 
 Check declared inputs against their own names and reads against their operation namespace. Fold names before comparison and retain rawName for reserved spelling.
 
-## tango:Subject
+## tango:주제
 
-- this document is `OATGV001` of `oatg`
+- 이 문서는 `oatg` 의 `OATGV001` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `OATGV-001 known input namespace` uses `expression`.`IsTrue` with {value: ctx["closed"]}
-- `OATGV-001 declared input` uses `expression`.`IsIn` with {value: ctx["name"], list: ctx["names"]}
-- `OATGV-001 reserved declaration` uses `expression`.`EqualsIgnoreCase` with {value: ctx["rawName"], target: "catalog"}
-- `OATGV-001 regular read` uses `expression`.`IsNotTrue` with {value: ctx["declaration"]}
-- `OATGV-001 catalog disabled` uses `expression`.`IsNotTrue` with {value: ctx["catalog"]}
-- `OATGV-001 catalog read` uses `expression`.`Equals` with {value: ctx["rawName"], target: "catalog"}
-- `OATGV-001 not request` uses `expression`.`NotEquals` with {value: ctx["root"], target: "request"}
-- `OATGV-001 input declaration` uses `expression`.`IsTrue` with {value: ctx["declaration"]}
+- `OATGV-001 known input namespace` 는 {value: 맥락["closed"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `OATGV-001 declared input` 는 {value: 맥락["name"], list: 맥락["names"]} 을 기준으로 하는 `expression`.`IsIn` 쓰는 규칙이다
+- `OATGV-001 reserved declaration` 는 {value: 맥락["rawName"], target: "catalog"} 을 기준으로 하는 `expression`.`EqualsIgnoreCase` 쓰는 규칙이다
+- `OATGV-001 regular read` 는 {value: 맥락["declaration"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `OATGV-001 catalog disabled` 는 {value: 맥락["catalog"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `OATGV-001 catalog read` 는 {value: 맥락["rawName"], target: "catalog"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `OATGV-001 not request` 는 {value: 맥락["root"], target: "request"} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
+- `OATGV-001 input declaration` 는 {value: 맥락["declaration"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `OATGV-001`
-  1. `OATGV-001 known input namespace` is a general rule
-  2. `OATGV-001 declared input` is an except rule
-  3. `OATGV-001 reserved declaration` is an except rule
-  4. `OATGV-001 regular read` is an except rule
-  5. `OATGV-001 catalog disabled` is an except rule
-  6. `OATGV-001 catalog read` is an except rule
-  7. `OATGV-001 not request` is an except rule
-  8. `OATGV-001 input declaration` is an except rule
-  9. don't `OATGV-001 known input namespace` when `OATGV-001 declared input`
-  10. don't `OATGV-001 declared input` when `OATGV-001 reserved declaration`
-  11. don't `OATGV-001 reserved declaration` when `OATGV-001 regular read`
-  12. don't `OATGV-001 reserved declaration` when `OATGV-001 catalog disabled`
-  13. don't `OATGV-001 known input namespace` when `OATGV-001 catalog read`
-  14. don't `OATGV-001 catalog read` when `OATGV-001 not request`
-  15. don't `OATGV-001 catalog read` when `OATGV-001 input declaration`
-  16. don't `OATGV-001 catalog read` when `OATGV-001 catalog disabled`
+- `OATGV-001` 의 경우에
+  1. `OATGV-001 known input namespace` 는 일반 규칙이다
+  2. `OATGV-001 declared input` 는 예외 규칙이다
+  3. `OATGV-001 reserved declaration` 는 예외 규칙이다
+  4. `OATGV-001 regular read` 는 예외 규칙이다
+  5. `OATGV-001 catalog disabled` 는 예외 규칙이다
+  6. `OATGV-001 catalog read` 는 예외 규칙이다
+  7. `OATGV-001 not request` 는 예외 규칙이다
+  8. `OATGV-001 input declaration` 는 예외 규칙이다
+  9. `OATGV-001 declared input` 면 `OATGV-001 known input namespace` 무효다
+  10. `OATGV-001 reserved declaration` 면 `OATGV-001 declared input` 무효다
+  11. `OATGV-001 regular read` 면 `OATGV-001 reserved declaration` 무효다
+  12. `OATGV-001 catalog disabled` 면 `OATGV-001 reserved declaration` 무효다
+  13. `OATGV-001 catalog read` 면 `OATGV-001 known input namespace` 무효다
+  14. `OATGV-001 not request` 면 `OATGV-001 catalog read` 무효다
+  15. `OATGV-001 input declaration` 면 `OATGV-001 catalog read` 무효다
+  16. `OATGV-001 catalog disabled` 면 `OATGV-001 catalog read` 무효다

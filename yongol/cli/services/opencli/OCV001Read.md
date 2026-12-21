@@ -1,42 +1,55 @@
 # OCV-001Read
 
-A flow can read positional arguments and parser input under request and flags under both request and query. Diagnostic catalogs are injected only under request.
+명령 입력 중 옵션은 request와 query로, 위치 인자는 request로 읽는다. 루트 도움말의 usage-error와 진단 목록은 request 전용이다.
 
-## tango:Subject
+## tango:주제
 
-- this document is `OCV001Read` of `opencli`
+- 이 문서는 `opencli` 의 `OCV001Read` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `OCV-001Read command namespace` uses `expression`.`IsIn` with {value: ctx["root"], list: "request,query"}
-- `OCV-001Read not a flow` uses `expression`.`NotEquals` with {value: ctx["kind"], target: "flow"}
-- `OCV-001Read not a command` uses `expression`.`IsNotTrue` with {value: ctx["bound"]}
-- `OCV-001Read flag` uses `expression`.`Equals` with {value: ctx["input"], target: "flag"}
-- `OCV-001Read request input` uses `expression`.`IsNotEmpty` with {value: ctx["input"]}
-- `OCV-001Read query` uses `expression`.`Equals` with {value: ctx["root"], target: "query"}
-- `OCV-001Read catalog key` uses `expression`.`Equals` with {value: ctx["key"], target: "catalog"}
-- `OCV-001Read no diagnostics` uses `expression`.`IsNotTrue` with {value: ctx["catalog"]}
+- `OCV001Read 명령 입력` 는 {value: 맥락["root"], list: "request,query"} 을 기준으로 하는 `expression`.`IsIn` 쓰는 규칙이다
+- `OCV001Read 업무 외부` 는 {value: 맥락["kind"], target: "flow"} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
+- `OCV001Read 연결된 명령 없음` 는 {value: 맥락["bound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `OCV001Read 옵션` 는 {value: 맥락["input"], target: "flag"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `OCV001Read 입력 선언` 는 {value: 맥락["input"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+- `OCV001Read 쿼리 참조` 는 {value: 맥락["root"], target: "query"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `OCV001Read 진단 목록` 는 {value: 맥락["key"], target: "catalog"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `OCV001Read 진단 없음` 는 {value: 맥락["catalog"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `OCV001Read 파서 오류` 는 {value: 맥락["key"], target: "usage-error"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `OCV001Read 일반 명령` 는 {value: 맥락["command"], target: 맥락["help"]} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
+- `OCV001Read 도움말 명령` 는 {value: 맥락["command"], target: 맥락["help"]} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `OCV001Read 다른 옵션` 는 {value: 맥락["key"], target: "usage-error"} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `OCV-001Read`
-  1. `OCV-001Read command namespace` is a general rule
-  2. `OCV-001Read not a flow` is an except rule
-  3. `OCV-001Read not a command` is an except rule
-  4. `OCV-001Read flag` is an except rule
-  5. `OCV-001Read request input` is an except rule
-  6. `OCV-001Read query` is an except rule
-  7. `OCV-001Read catalog key` is an except rule
-  8. `OCV-001Read no diagnostics` is an except rule
-  9. don't `OCV-001Read command namespace` when `OCV-001Read not a flow`
-  10. don't `OCV-001Read command namespace` when `OCV-001Read not a command`
-  11. don't `OCV-001Read command namespace` when `OCV-001Read flag`
-  12. don't `OCV-001Read command namespace` when `OCV-001Read request input`
-  13. don't `OCV-001Read request input` when `OCV-001Read query`
-  14. don't `OCV-001Read catalog key` when `OCV-001Read query`
-  15. don't `OCV-001Read command namespace` when `OCV-001Read catalog key`
-  16. don't `OCV-001Read catalog key` when `OCV-001Read no diagnostics`
+- `OCV-001Read` 의 경우에
+  1. `OCV001Read 명령 입력` 는 일반 규칙이다
+  2. `OCV001Read 업무 외부` 는 예외 규칙이다
+  3. `OCV001Read 연결된 명령 없음` 는 예외 규칙이다
+  4. `OCV001Read 옵션` 는 예외 규칙이다
+  5. `OCV001Read 입력 선언` 는 예외 규칙이다
+  6. `OCV001Read 쿼리 참조` 는 예외 규칙이다
+  7. `OCV001Read 진단 목록` 는 예외 규칙이다
+  8. `OCV001Read 진단 없음` 는 예외 규칙이다
+  9. `OCV001Read 파서 오류` 는 예외 규칙이다
+  10. `OCV001Read 일반 명령` 는 예외 규칙이다
+  11. `OCV001Read 도움말 명령` 는 예외 규칙이다
+  12. `OCV001Read 다른 옵션` 는 예외 규칙이다
+  13. `OCV001Read 업무 외부` 면 `OCV001Read 명령 입력` 무효다
+  14. `OCV001Read 연결된 명령 없음` 면 `OCV001Read 명령 입력` 무효다
+  15. `OCV001Read 옵션` 면 `OCV001Read 명령 입력` 무효다
+  16. `OCV001Read 입력 선언` 면 `OCV001Read 명령 입력` 무효다
+  17. `OCV001Read 쿼리 참조` 면 `OCV001Read 입력 선언` 무효다
+  18. `OCV001Read 쿼리 참조` 면 `OCV001Read 진단 목록` 무효다
+  19. `OCV001Read 진단 목록` 면 `OCV001Read 명령 입력` 무효다
+  20. `OCV001Read 진단 없음` 면 `OCV001Read 진단 목록` 무효다
+  21. `OCV001Read 파서 오류` 면 `OCV001Read 명령 입력` 무효다
+  22. `OCV001Read 일반 명령` 면 `OCV001Read 파서 오류` 무효다
+  23. `OCV001Read 쿼리 참조` 면 `OCV001Read 파서 오류` 무효다
+  24. `OCV001Read 도움말 명령` 면 `OCV001Read 옵션` 무효다
+  25. `OCV001Read 다른 옵션` 면 `OCV001Read 도움말 명령` 무효다

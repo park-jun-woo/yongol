@@ -2,22 +2,22 @@
 
 response do of an operation document leaves out a property the response schema it answers with requires
 
-## tango:Subject
+## tango:주제
 
-- this document is `OATGV005` of `oatg`
+- 이 문서는 `oatg` 의 `OATGV005` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `OATGV-005 required outside keys` uses `expression`.`IsNotIn` with {value: ctx["required"], list: ctx["keys"]}
-- `OATGV-005 opaque` uses `expression`.`IsTrue` with {value: ctx["opaque"]}
+- `OATGV-005 required outside keys` 는 {value: 맥락["required"], list: 맥락["keys"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `OATGV-005 opaque` 는 {value: 맥락["opaque"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `OATGV-005`
-  1. `OATGV-005 required outside keys` is a general rule
-  2. `OATGV-005 opaque` is an except rule
-  3. don't `OATGV-005 required outside keys` when `OATGV-005 opaque`
+- `OATGV-005` 의 경우에
+  1. `OATGV-005 required outside keys` 는 일반 규칙이다
+  2. `OATGV-005 opaque` 는 예외 규칙이다
+  3. `OATGV-005 opaque` 면 `OATGV-005 required outside keys` 무효다

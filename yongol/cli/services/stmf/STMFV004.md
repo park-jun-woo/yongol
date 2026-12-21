@@ -2,19 +2,19 @@
 
 the frontend is on, but an app's frontend folder has no STML page
 
-## tango:Subject
+## tango:주제
 
-- this document is `STMFV004` of `stmf`
+- 이 문서는 `stmf` 의 `STMFV004` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `STMFV004 pages is empty` uses `expression`.`Equals` with {value: ctx["pages"], target: 0}
+- `STMFV004 pages is empty` 는 {value: 맥락["pages"], target: 0} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `STMFV-004`
-  1. `STMFV004 pages is empty` is a general rule
+- `STMFV-004` 의 경우에
+  1. `STMFV004 pages is empty` 는 일반 규칙이다

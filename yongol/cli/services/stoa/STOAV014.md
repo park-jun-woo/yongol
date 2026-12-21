@@ -2,43 +2,43 @@
 
 fetch or action does not fill a path parameter or required query parameter of its OpenAPI operation in data-in
 
-## tango:Subject
+## tango:주제
 
-- this document is `STOAV014` of `stoa`
+- 이 문서는 `stoa` 의 `STOAV014` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `STOAV014 parameter not supplied` uses `expression`.`IsNotTrue` with {value: ctx["inputFound"]}
-- `STOAV014 location absent from path,query` uses `expression`.`IsNotIn` with {value: ctx["location"], list: "path,query"}
-- `STOAV014 location equals query` uses `expression`.`Equals` with {value: ctx["location"], target: "query"}
-- `STOAV014 required is true` uses `expression`.`IsTrue` with {value: ctx["required"]}
-- `STOAV014 attribute absent from data-fetch,data-action` uses `expression`.`IsNotIn` with {value: ctx["attribute"], list: "data-fetch,data-action"}
-- `STOAV014 attribute equals data-fetch` uses `expression`.`Equals` with {value: ctx["attribute"], target: "data-fetch"}
-- `STOAV014 method equals GET` uses `expression`.`Equals` with {value: ctx["method"], target: "GET"}
-- `STOAV014 attribute equals data-action` uses `expression`.`Equals` with {value: ctx["attribute"], target: "data-action"}
-- `STOAV014 method differs from GET` uses `expression`.`NotEquals` with {value: ctx["method"], target: "GET"}
+- `STOAV014 parameter not supplied` 는 {value: 맥락["inputFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `STOAV014 location absent from path,query` 는 {value: 맥락["location"], list: "path,query"} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `STOAV014 location equals query` 는 {value: 맥락["location"], target: "query"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `STOAV014 required is true` 는 {value: 맥락["required"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `STOAV014 attribute absent from data-fetch,data-action` 는 {value: 맥락["attribute"], list: "data-fetch,data-action"} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `STOAV014 attribute equals data-fetch` 는 {value: 맥락["attribute"], target: "data-fetch"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `STOAV014 method equals GET` 는 {value: 맥락["method"], target: "GET"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `STOAV014 attribute equals data-action` 는 {value: 맥락["attribute"], target: "data-action"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `STOAV014 method differs from GET` 는 {value: 맥락["method"], target: "GET"} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `STOAV-014`
-  1. `STOAV014 parameter not supplied` is a general rule
-  2. `STOAV014 location absent from path,query` is an except rule
-  3. `STOAV014 location equals query` is an except rule
-  4. `STOAV014 required is true` is an except rule
-  5. `STOAV014 attribute absent from data-fetch,data-action` is an except rule
-  6. `STOAV014 attribute equals data-fetch` is an except rule
-  7. `STOAV014 method equals GET` is an except rule
-  8. `STOAV014 attribute equals data-action` is an except rule
-  9. `STOAV014 method differs from GET` is an except rule
-  10. don't `STOAV014 parameter not supplied` when `STOAV014 location absent from path,query`
-  11. don't `STOAV014 parameter not supplied` when `STOAV014 location equals query`
-  12. don't `STOAV014 location equals query` when `STOAV014 required is true`
-  13. don't `STOAV014 parameter not supplied` when `STOAV014 attribute absent from data-fetch,data-action`
-  14. don't `STOAV014 parameter not supplied` when `STOAV014 attribute equals data-fetch`
-  15. don't `STOAV014 attribute equals data-fetch` when `STOAV014 method equals GET`
-  16. don't `STOAV014 parameter not supplied` when `STOAV014 attribute equals data-action`
-  17. don't `STOAV014 attribute equals data-action` when `STOAV014 method differs from GET`
+- `STOAV-014` 의 경우에
+  1. `STOAV014 parameter not supplied` 는 일반 규칙이다
+  2. `STOAV014 location absent from path,query` 는 예외 규칙이다
+  3. `STOAV014 location equals query` 는 예외 규칙이다
+  4. `STOAV014 required is true` 는 예외 규칙이다
+  5. `STOAV014 attribute absent from data-fetch,data-action` 는 예외 규칙이다
+  6. `STOAV014 attribute equals data-fetch` 는 예외 규칙이다
+  7. `STOAV014 method equals GET` 는 예외 규칙이다
+  8. `STOAV014 attribute equals data-action` 는 예외 규칙이다
+  9. `STOAV014 method differs from GET` 는 예외 규칙이다
+  10. `STOAV014 location absent from path,query` 면 `STOAV014 parameter not supplied` 무효다
+  11. `STOAV014 location equals query` 면 `STOAV014 parameter not supplied` 무효다
+  12. `STOAV014 required is true` 면 `STOAV014 location equals query` 무효다
+  13. `STOAV014 attribute absent from data-fetch,data-action` 면 `STOAV014 parameter not supplied` 무효다
+  14. `STOAV014 attribute equals data-fetch` 면 `STOAV014 parameter not supplied` 무효다
+  15. `STOAV014 method equals GET` 면 `STOAV014 attribute equals data-fetch` 무효다
+  16. `STOAV014 attribute equals data-action` 면 `STOAV014 parameter not supplied` 무효다
+  17. `STOAV014 method differs from GET` 면 `STOAV014 attribute equals data-action` 무효다

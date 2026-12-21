@@ -2,34 +2,34 @@
 
 a Hurl request calls a protected operation without a credential and without an earlier sign-in in its file
 
-## tango:Subject
+## tango:주제
 
-- this document is `HUOAL002` of `huoa`
+- 이 문서는 `huoa` 의 `HUOAL002` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `HUOAL002 protected is true` uses `expression`.`IsTrue` with {value: ctx["protected"]}
-- `HUOAL002 status equals 401` uses `expression`.`Equals` with {value: ctx["status"], target: 401}
-- `HUOAL002 status any is true` uses `expression`.`IsTrue` with {value: ctx["statusAny"]}
-- `HUOAL002 credential is true` uses `expression`.`IsTrue` with {value: ctx["credential"]}
-- `HUOAL002 signed in is true` uses `expression`.`IsTrue` with {value: ctx["signedIn"]}
-- `HUOAL002 bearer is true` uses `expression`.`IsTrue` with {value: ctx["bearer"]}
+- `HUOAL002 protected is true` 는 {value: 맥락["protected"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `HUOAL002 status equals 401` 은 {value: 맥락["status"], target: 401} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `HUOAL002 status any is true` 는 {value: 맥락["statusAny"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `HUOAL002 credential is true` 는 {value: 맥락["credential"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `HUOAL002 signed in is true` 는 {value: 맥락["signedIn"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `HUOAL002 bearer is true` 는 {value: 맥락["bearer"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `HUOAL-002`
-  1. `HUOAL002 protected is true` is a general rule
-  2. `HUOAL002 status equals 401` is an except rule
-  3. `HUOAL002 status any is true` is an except rule
-  4. `HUOAL002 credential is true` is an except rule
-  5. `HUOAL002 signed in is true` is an except rule
-  6. `HUOAL002 bearer is true` is an except rule
-  7. don't `HUOAL002 protected is true` when `HUOAL002 status equals 401`
-  8. don't `HUOAL002 status equals 401` when `HUOAL002 status any is true`
-  9. don't `HUOAL002 protected is true` when `HUOAL002 credential is true`
-  10. don't `HUOAL002 protected is true` when `HUOAL002 signed in is true`
-  11. don't `HUOAL002 signed in is true` when `HUOAL002 bearer is true`
+- `HUOAL-002` 의 경우에
+  1. `HUOAL002 protected is true` 는 일반 규칙이다
+  2. `HUOAL002 status equals 401` 은 예외 규칙이다
+  3. `HUOAL002 status any is true` 는 예외 규칙이다
+  4. `HUOAL002 credential is true` 는 예외 규칙이다
+  5. `HUOAL002 signed in is true` 는 예외 규칙이다
+  6. `HUOAL002 bearer is true` 는 예외 규칙이다
+  7. `HUOAL002 status equals 401` 이면 `HUOAL002 protected is true` 무효다
+  8. `HUOAL002 status any is true` 면 `HUOAL002 status equals 401` 무효다
+  9. `HUOAL002 credential is true` 면 `HUOAL002 protected is true` 무효다
+  10. `HUOAL002 signed in is true` 면 `HUOAL002 protected is true` 무효다
+  11. `HUOAL002 bearer is true` 면 `HUOAL002 signed in is true` 무효다

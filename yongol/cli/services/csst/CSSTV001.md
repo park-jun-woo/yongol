@@ -1,16 +1,16 @@
-## tango:Subject
+## tango:주제
 
-- this document is `CSSTV001` of `csst`
+- 이 문서는 `csst` 의 `CSSTV001` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `undeclared class` uses `expression`.`IsNotIn` with {value: ctx["class"], list: ctx["components"]}
+- `undeclared class` 는 {value: 맥락["class"], list: 맥락["components"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `CSSTV-001`
-  1. `undeclared class` is a general rule
+- `CSSTV-001` 의 경우에
+  1. `undeclared class` 는 일반 규칙이다

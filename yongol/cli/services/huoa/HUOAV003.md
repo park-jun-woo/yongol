@@ -2,28 +2,28 @@
 
 Hurl JSON request body has a top-level key that the operation's request schema does not declare
 
-## tango:Subject
+## tango:주제
 
-- this document is `HUOAV003` of `huoa`
+- 이 문서는 `huoa` 의 `HUOAV003` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `HUOAV003 unknown property` uses `expression`.`IsNotTrue` with {value: ctx["propertyFound"]}
-- `HUOAV003 status class equals 4` uses `expression`.`Equals` with {value: ctx["statusClass"], target: 4}
-- `HUOAV003 closed is false` uses `expression`.`IsNotTrue` with {value: ctx["closed"]}
-- `HUOAV003 template key` uses `expression`.`IsNotTrue` with {value: ctx["literal"]}
+- `HUOAV003 unknown property` 는 {value: 맥락["propertyFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `HUOAV003 status class equals 4` 는 {value: 맥락["statusClass"], target: 4} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `HUOAV003 closed is false` 는 {value: 맥락["closed"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `HUOAV003 template key` 는 {value: 맥락["literal"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `HUOAV-003`
-  1. `HUOAV003 unknown property` is a general rule
-  2. `HUOAV003 status class equals 4` is an except rule
-  3. `HUOAV003 closed is false` is an except rule
-  4. `HUOAV003 template key` is an except rule
-  5. don't `HUOAV003 unknown property` when `HUOAV003 status class equals 4`
-  6. don't `HUOAV003 unknown property` when `HUOAV003 closed is false`
-  7. don't `HUOAV003 unknown property` when `HUOAV003 template key`
+- `HUOAV-003` 의 경우에
+  1. `HUOAV003 unknown property` 는 일반 규칙이다
+  2. `HUOAV003 status class equals 4` 는 예외 규칙이다
+  3. `HUOAV003 closed is false` 는 예외 규칙이다
+  4. `HUOAV003 template key` 는 예외 규칙이다
+  5. `HUOAV003 status class equals 4` 면 `HUOAV003 unknown property` 무효다
+  6. `HUOAV003 closed is false` 면 `HUOAV003 unknown property` 무효다
+  7. `HUOAV003 template key` 면 `HUOAV003 unknown property` 무효다

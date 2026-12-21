@@ -2,25 +2,25 @@
 
 An argument needs a nonempty unique name.
 
-## tango:Subject
+## tango:주제
 
-- this document is `OCV001Argument` of `opencli`
+- 이 문서는 `opencli` 의 `OCV001Argument` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `OCV-001Argument invalid argument` uses `expression`.`IsTrue` with {value: true}
-- `OCV-001Argument named argument` uses `expression`.`IsNotEmpty` with {value: ctx["name"]}
-- `OCV-001Argument occupied name` uses `expression`.`HasKey` with {value: ctx["seen"], key: ctx["name"]}
+- `OCV-001Argument invalid argument` 는 {value: true} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `OCV-001Argument named argument` 는 {value: 맥락["name"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+- `OCV-001Argument occupied name` 는 {value: 맥락["seen"], key: 맥락["name"]} 을 기준으로 하는 `expression`.`HasKey` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `OCV-001Argument`
-  1. `OCV-001Argument invalid argument` is a general rule
-  2. `OCV-001Argument named argument` is an except rule
-  3. `OCV-001Argument occupied name` is an except rule
-  4. don't `OCV-001Argument invalid argument` when `OCV-001Argument named argument`
-  5. don't `OCV-001Argument named argument` when `OCV-001Argument occupied name`
+- `OCV-001Argument` 의 경우에
+  1. `OCV-001Argument invalid argument` 는 일반 규칙이다
+  2. `OCV-001Argument named argument` 는 예외 규칙이다
+  3. `OCV-001Argument occupied name` 는 예외 규칙이다
+  4. `OCV-001Argument named argument` 면 `OCV-001Argument invalid argument` 무효다
+  5. `OCV-001Argument occupied name` 면 `OCV-001Argument named argument` 무효다

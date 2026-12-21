@@ -2,43 +2,43 @@
 
 data-action does not send a required request body field of its OpenAPI operation
 
-## tango:Subject
+## tango:주제
 
-- this document is `STOAV015` of `stoa`
+- 이 문서는 `stoa` 의 `STOAV015` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `STOAV015 required field absent` uses `expression`.`IsNotTrue` with {value: ctx["fieldFound"]}
-- `STOAV015 input found is false` uses `expression`.`IsNotTrue` with {value: ctx["inputFound"]}
-- `STOAV015 bare is true` uses `expression`.`IsTrue` with {value: ctx["bare"]}
-- `STOAV015 event property equals missing` uses `expression`.`IsTrue` with {value: ctx["eventPropertyMissing"]}
-- `STOAV015 attribute absent from data-fetch,data-action` uses `expression`.`IsNotIn` with {value: ctx["attribute"], list: "data-fetch,data-action"}
-- `STOAV015 attribute equals data-fetch` uses `expression`.`Equals` with {value: ctx["attribute"], target: "data-fetch"}
-- `STOAV015 method equals GET` uses `expression`.`Equals` with {value: ctx["method"], target: "GET"}
-- `STOAV015 attribute equals data-action` uses `expression`.`Equals` with {value: ctx["attribute"], target: "data-action"}
-- `STOAV015 method differs from GET` uses `expression`.`NotEquals` with {value: ctx["method"], target: "GET"}
+- `STOAV015 required field absent` 는 {value: 맥락["fieldFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `STOAV015 input found is false` 는 {value: 맥락["inputFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `STOAV015 bare is true` 는 {value: 맥락["bare"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `STOAV015 event property equals missing` 는 {value: 맥락["eventPropertyMissing"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `STOAV015 attribute absent from data-fetch,data-action` 는 {value: 맥락["attribute"], list: "data-fetch,data-action"} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `STOAV015 attribute equals data-fetch` 는 {value: 맥락["attribute"], target: "data-fetch"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `STOAV015 method equals GET` 는 {value: 맥락["method"], target: "GET"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `STOAV015 attribute equals data-action` 는 {value: 맥락["attribute"], target: "data-action"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `STOAV015 method differs from GET` 는 {value: 맥락["method"], target: "GET"} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `STOAV-015`
-  1. `STOAV015 required field absent` is a general rule
-  2. `STOAV015 input found is false` is an except rule
-  3. `STOAV015 bare is true` is an except rule
-  4. `STOAV015 event property equals missing` is an except rule
-  5. `STOAV015 attribute absent from data-fetch,data-action` is an except rule
-  6. `STOAV015 attribute equals data-fetch` is an except rule
-  7. `STOAV015 method equals GET` is an except rule
-  8. `STOAV015 attribute equals data-action` is an except rule
-  9. `STOAV015 method differs from GET` is an except rule
-  10. don't `STOAV015 required field absent` when `STOAV015 input found is false`
-  11. don't `STOAV015 required field absent` when `STOAV015 bare is true`
-  12. don't `STOAV015 bare is true` when `STOAV015 event property equals missing`
-  13. don't `STOAV015 required field absent` when `STOAV015 attribute absent from data-fetch,data-action`
-  14. don't `STOAV015 required field absent` when `STOAV015 attribute equals data-fetch`
-  15. don't `STOAV015 attribute equals data-fetch` when `STOAV015 method equals GET`
-  16. don't `STOAV015 required field absent` when `STOAV015 attribute equals data-action`
-  17. don't `STOAV015 attribute equals data-action` when `STOAV015 method differs from GET`
+- `STOAV-015` 의 경우에
+  1. `STOAV015 required field absent` 는 일반 규칙이다
+  2. `STOAV015 input found is false` 는 예외 규칙이다
+  3. `STOAV015 bare is true` 는 예외 규칙이다
+  4. `STOAV015 event property equals missing` 는 예외 규칙이다
+  5. `STOAV015 attribute absent from data-fetch,data-action` 는 예외 규칙이다
+  6. `STOAV015 attribute equals data-fetch` 는 예외 규칙이다
+  7. `STOAV015 method equals GET` 는 예외 규칙이다
+  8. `STOAV015 attribute equals data-action` 는 예외 규칙이다
+  9. `STOAV015 method differs from GET` 는 예외 규칙이다
+  10. `STOAV015 input found is false` 면 `STOAV015 required field absent` 무효다
+  11. `STOAV015 bare is true` 면 `STOAV015 required field absent` 무효다
+  12. `STOAV015 event property equals missing` 면 `STOAV015 bare is true` 무효다
+  13. `STOAV015 attribute absent from data-fetch,data-action` 면 `STOAV015 required field absent` 무효다
+  14. `STOAV015 attribute equals data-fetch` 면 `STOAV015 required field absent` 무효다
+  15. `STOAV015 method equals GET` 면 `STOAV015 attribute equals data-fetch` 무효다
+  16. `STOAV015 attribute equals data-action` 면 `STOAV015 required field absent` 무효다
+  17. `STOAV015 method differs from GET` 면 `STOAV015 attribute equals data-action` 무효다

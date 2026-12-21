@@ -1,26 +1,26 @@
-## tango:Subject
+## tango:주제
 
-- this document is `Gen` of `project`
+- 이 문서는 `project` 의 `Gen` 이다
 
-## tango:See
+## tango:참조
 
-- see `engine` from `yongolcore/cli`
-- see `expression` from `tangostd/expression`
+- `engine` 는 `yongolcore/cli` 에서 참조한다
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `output path present` uses `expression`.`IsNotEmpty` with {value: ctx["query"]["out"]}
+- `output path present` 는 {value: 맥락["query"]["out"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `manual requested`
-  1. `output path present` is a general rule
+- `manual requested` 의 경우에
+  1. `output path present` 는 일반 규칙이다
 
-## tango:Provides
+## tango:업무
 
-- provides `Gen`
-  1. do `engine`.`InspectGeneration` with {args: ctx["request"]["paths"]} into {project: ctx["project"], checks: ctx["checks"], lints: ctx["lints"]}
-  2. do `engine`.`RefuseGeneration` with {checks: ctx["checks"], lints: ctx["lints"]} when `check failed`
-  3. do `engine`.`RefuseGeneration` with {checks: ctx["checks"], lints: ctx["lints"]} when `lint failed`
-  4. do `engine`.`Generate` with {project: ctx["project"], args: ctx["request"]["paths"]}
-  5. do `engine`.`ExportManual` with {args: ctx["request"]["paths"], out: ctx["query"]["out"]} when `manual requested`
+- `Gen` 를 한다면
+  1. {args: 맥락["request"]["paths"]} 로 `engine`.`InspectGeneration` 해서 {project: 맥락["project"], checks: 맥락["checks"], lints: 맥락["lints"]} 에 쓴다
+  2. `check failed` 면 {checks: 맥락["checks"], lints: 맥락["lints"]} 로 `engine`.`RefuseGeneration` 한다
+  3. `lint failed` 면 {checks: 맥락["checks"], lints: 맥락["lints"]} 로 `engine`.`RefuseGeneration` 한다
+  4. {project: 맥락["project"], args: 맥락["request"]["paths"]} 로 `engine`.`Generate` 한다
+  5. `manual requested` 면 {args: 맥락["request"]["paths"], out: 맥락["query"]["out"]} 로 `engine`.`ExportManual` 한다

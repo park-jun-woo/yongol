@@ -2,25 +2,25 @@
 
 Command segments and aliases must be unique within a parent command.
 
-## tango:Subject
+## tango:주제
 
-- this document is `OCV001Name` of `opencli`
+- 이 문서는 `opencli` 의 `OCV001Name` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `OCV-001Name invalid command` uses `expression`.`IsTrue` with {value: true}
-- `OCV-001Name valid segment` uses `expression`.`MatchesPattern` with {value: ctx["name"], pattern: "^[^- \\t\\r\\n][^ \\t\\r\\n]*$"}
-- `OCV-001Name occupied path` uses `expression`.`HasKey` with {value: ctx["seen"], key: ctx["path"]}
+- `OCV-001Name invalid command` 는 {value: true} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `OCV-001Name valid segment` 는 {value: 맥락["name"], pattern: "^[^- \\t\\r\\n][^ \\t\\r\\n]*$"} 을 기준으로 하는 `expression`.`MatchesPattern` 쓰는 규칙이다
+- `OCV-001Name occupied path` 는 {value: 맥락["seen"], key: 맥락["path"]} 을 기준으로 하는 `expression`.`HasKey` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `OCV-001Name`
-  1. `OCV-001Name invalid command` is a general rule
-  2. `OCV-001Name valid segment` is an except rule
-  3. `OCV-001Name occupied path` is an except rule
-  4. don't `OCV-001Name invalid command` when `OCV-001Name valid segment`
-  5. don't `OCV-001Name valid segment` when `OCV-001Name occupied path`
+- `OCV-001Name` 의 경우에
+  1. `OCV-001Name invalid command` 는 일반 규칙이다
+  2. `OCV-001Name valid segment` 는 예외 규칙이다
+  3. `OCV-001Name occupied path` 는 예외 규칙이다
+  4. `OCV-001Name valid segment` 면 `OCV-001Name invalid command` 무효다
+  5. `OCV-001Name occupied path` 면 `OCV-001Name valid segment` 무효다

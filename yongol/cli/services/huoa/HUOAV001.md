@@ -2,25 +2,25 @@
 
 Hurl request to {{host}} matches no OpenAPI operation (no route for its path, or no operation for its method)
 
-## tango:Subject
+## tango:주제
 
-- this document is `HUOAV001` of `huoa`
+- 이 문서는 `huoa` 의 `HUOAV001` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `HUOAV001 operation found is false` uses `expression`.`IsNotTrue` with {value: ctx["operationFound"]}
-- `HUOAV001 status belongs to 404,405` uses `expression`.`IsIn` with {value: ctx["status"], list: "404,405"}
-- `HUOAV001 status any is true` uses `expression`.`IsTrue` with {value: ctx["statusAny"]}
+- `HUOAV001 operation found is false` 는 {value: 맥락["operationFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `HUOAV001 status belongs to 404,405` 는 {value: 맥락["status"], list: "404,405"} 을 기준으로 하는 `expression`.`IsIn` 쓰는 규칙이다
+- `HUOAV001 status any is true` 는 {value: 맥락["statusAny"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `HUOAV-001`
-  1. `HUOAV001 operation found is false` is a general rule
-  2. `HUOAV001 status belongs to 404,405` is an except rule
-  3. `HUOAV001 status any is true` is an except rule
-  4. don't `HUOAV001 operation found is false` when `HUOAV001 status belongs to 404,405`
-  5. don't `HUOAV001 status belongs to 404,405` when `HUOAV001 status any is true`
+- `HUOAV-001` 의 경우에
+  1. `HUOAV001 operation found is false` 는 일반 규칙이다
+  2. `HUOAV001 status belongs to 404,405` 는 예외 규칙이다
+  3. `HUOAV001 status any is true` 는 예외 규칙이다
+  4. `HUOAV001 status belongs to 404,405` 면 `HUOAV001 operation found is false` 무효다
+  5. `HUOAV001 status any is true` 면 `HUOAV001 status belongs to 404,405` 무효다

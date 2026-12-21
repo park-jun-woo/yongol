@@ -4,19 +4,19 @@ property of a CHECK (col IN (...)) column declares no enum, or an enum with othe
 
 Compare canonical JSON arrays of sorted distinct values. Omitted enums use the empty string.
 
-## tango:Subject
+## tango:주제
 
-- this document is `OAPGV005` of `oapg`
+- 이 문서는 `oapg` 의 `OAPGV005` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `OAPGV-005 different sets` uses `expression`.`NotEquals` with {value: ctx["enum"], target: ctx["checks"]}
+- `OAPGV-005 different sets` 는 {value: 맥락["enum"], target: 맥락["checks"]} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `OAPGV-005`
-  1. `OAPGV-005 different sets` is a general rule
+- `OAPGV-005` 의 경우에
+  1. `OAPGV-005 different sets` 는 일반 규칙이다

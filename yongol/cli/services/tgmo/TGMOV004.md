@@ -2,25 +2,25 @@
 
 yongol/model do on a one-parameter query passes other than exactly one argument
 
-## tango:Subject
+## tango:주제
 
-- this document is `TGMOV004` of `tgmo`
+- 이 문서는 `tgmo` 의 `TGMOV004` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `TGMOV-004 arguments differs from 1` uses `expression`.`NotEquals` with {value: ctx["arguments"], target: 1}
-- `TGMOV-004 parameters differs from 1` uses `expression`.`NotEquals` with {value: ctx["parameters"], target: 1}
-- `TGMOV-004 command in copyfrom or batchexec or batchmany or batchone` uses `expression`.`IsIn` with {value: ctx["command"], list: "copyfrom,batchexec,batchmany,batchone"}
+- `TGMOV-004 arguments differs from 1` 은 {value: 맥락["arguments"], target: 1} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
+- `TGMOV-004 parameters differs from 1` 은 {value: 맥락["parameters"], target: 1} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
+- `TGMOV-004 command in copyfrom or batchexec or batchmany or batchone` 는 {value: 맥락["command"], list: "copyfrom,batchexec,batchmany,batchone"} 을 기준으로 하는 `expression`.`IsIn` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `TGMOV-004`
-  1. `TGMOV-004 arguments differs from 1` is a general rule
-  2. `TGMOV-004 parameters differs from 1` is an except rule
-  3. `TGMOV-004 command in copyfrom or batchexec or batchmany or batchone` is an except rule
-  4. don't `TGMOV-004 arguments differs from 1` when `TGMOV-004 parameters differs from 1`
-  5. don't `TGMOV-004 arguments differs from 1` when `TGMOV-004 command in copyfrom or batchexec or batchmany or batchone`
+- `TGMOV-004` 의 경우에
+  1. `TGMOV-004 arguments differs from 1` 은 일반 규칙이다
+  2. `TGMOV-004 parameters differs from 1` 은 예외 규칙이다
+  3. `TGMOV-004 command in copyfrom or batchexec or batchmany or batchone` 는 예외 규칙이다
+  4. `TGMOV-004 parameters differs from 1` 이면 `TGMOV-004 arguments differs from 1` 무효다
+  5. `TGMOV-004 command in copyfrom or batchexec or batchmany or batchone` 면 `TGMOV-004 arguments differs from 1` 무효다

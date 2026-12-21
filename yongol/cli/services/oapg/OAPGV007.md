@@ -2,22 +2,22 @@
 
 property declares an enum but its column has no CHECK (col IN (...))
 
-## tango:Subject
+## tango:주제
 
-- this document is `OAPGV007` of `oapg`
+- 이 문서는 `oapg` 의 `OAPGV007` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `OAPGV-007 enumCount above 0` uses `expression`.`IsGreaterThan` with {value: ctx["enumCount"], target: 0}
-- `OAPGV-007 checkCount above 0` uses `expression`.`IsGreaterThan` with {value: ctx["checkCount"], target: 0}
+- `OAPGV-007 enumCount above 0` 은 {value: 맥락["enumCount"], target: 0} 을 기준으로 하는 `expression`.`IsGreaterThan` 쓰는 규칙이다
+- `OAPGV-007 checkCount above 0` 은 {value: 맥락["checkCount"], target: 0} 을 기준으로 하는 `expression`.`IsGreaterThan` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `OAPGV-007`
-  1. `OAPGV-007 enumCount above 0` is a general rule
-  2. `OAPGV-007 checkCount above 0` is an except rule
-  3. don't `OAPGV-007 enumCount above 0` when `OAPGV-007 checkCount above 0`
+- `OAPGV-007` 의 경우에
+  1. `OAPGV-007 enumCount above 0` 은 일반 규칙이다
+  2. `OAPGV-007 checkCount above 0` 은 예외 규칙이다
+  3. `OAPGV-007 checkCount above 0` 이면 `OAPGV-007 enumCount above 0` 무효다

@@ -2,28 +2,28 @@
 
 yongol/model do passes an argument that matches no parameter of the query
 
-## tango:Subject
+## tango:주제
 
-- this document is `TGMOV002` of `tgmo`
+- 이 문서는 `tgmo` 의 `TGMOV002` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `TGMOV-002 argument outside parameters` uses `expression`.`IsNotIn` with {value: ctx["argument"], list: ctx["parameters"]}
-- `TGMOV-002 positional above 0` uses `expression`.`IsGreaterThan` with {value: ctx["positional"], target: 0}
-- `TGMOV-002 named equals 1` uses `expression`.`Equals` with {value: ctx["named"], target: 1}
-- `TGMOV-002 command in copyfrom or batchexec or batchmany or batchone` uses `expression`.`IsIn` with {value: ctx["command"], list: "copyfrom,batchexec,batchmany,batchone"}
+- `TGMOV-002 argument outside parameters` 는 {value: 맥락["argument"], list: 맥락["parameters"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `TGMOV-002 positional above 0` 은 {value: 맥락["positional"], target: 0} 을 기준으로 하는 `expression`.`IsGreaterThan` 쓰는 규칙이다
+- `TGMOV-002 named equals 1` 은 {value: 맥락["named"], target: 1} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `TGMOV-002 command in copyfrom or batchexec or batchmany or batchone` 는 {value: 맥락["command"], list: "copyfrom,batchexec,batchmany,batchone"} 을 기준으로 하는 `expression`.`IsIn` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `TGMOV-002`
-  1. `TGMOV-002 argument outside parameters` is a general rule
-  2. `TGMOV-002 positional above 0` is an except rule
-  3. `TGMOV-002 named equals 1` is an except rule
-  4. `TGMOV-002 command in copyfrom or batchexec or batchmany or batchone` is an except rule
-  5. don't `TGMOV-002 argument outside parameters` when `TGMOV-002 positional above 0`
-  6. don't `TGMOV-002 argument outside parameters` when `TGMOV-002 named equals 1`
-  7. don't `TGMOV-002 argument outside parameters` when `TGMOV-002 command in copyfrom or batchexec or batchmany or batchone`
+- `TGMOV-002` 의 경우에
+  1. `TGMOV-002 argument outside parameters` 는 일반 규칙이다
+  2. `TGMOV-002 positional above 0` 은 예외 규칙이다
+  3. `TGMOV-002 named equals 1` 은 예외 규칙이다
+  4. `TGMOV-002 command in copyfrom or batchexec or batchmany or batchone` 는 예외 규칙이다
+  5. `TGMOV-002 positional above 0` 이면 `TGMOV-002 argument outside parameters` 무효다
+  6. `TGMOV-002 named equals 1` 이면 `TGMOV-002 argument outside parameters` 무효다
+  7. `TGMOV-002 command in copyfrom or batchexec or batchmany or batchone` 면 `TGMOV-002 argument outside parameters` 무효다

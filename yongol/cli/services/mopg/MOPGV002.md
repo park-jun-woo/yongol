@@ -2,28 +2,28 @@
 
 model query result column t.col (or an INSERT's RETURNING col) is not a column of that DDL table
 
-## tango:Subject
+## tango:주제
 
-- this document is `MOPGV002` of `mopg`
+- 이 문서는 `mopg` 의 `MOPGV002` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `MOPGV-002 column outside columns` uses `expression`.`IsNotIn` with {value: ctx["column"], list: ctx["columns"]}
-- `MOPGV-002 cte` uses `expression`.`IsTrue` with {value: ctx["cte"]}
-- `MOPGV-002 not resolvedSource` uses `expression`.`IsNotTrue` with {value: ctx["resolvedSource"]}
-- `MOPGV-002 not tableFound` uses `expression`.`IsNotTrue` with {value: ctx["tableFound"]}
+- `MOPGV-002 column outside columns` 는 {value: 맥락["column"], list: 맥락["columns"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `MOPGV-002 cte` 는 {value: 맥락["cte"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `MOPGV-002 not resolvedSource` 는 {value: 맥락["resolvedSource"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `MOPGV-002 not tableFound` 는 {value: 맥락["tableFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `MOPGV-002`
-  1. `MOPGV-002 column outside columns` is a general rule
-  2. `MOPGV-002 cte` is an except rule
-  3. `MOPGV-002 not resolvedSource` is an except rule
-  4. `MOPGV-002 not tableFound` is an except rule
-  5. don't `MOPGV-002 column outside columns` when `MOPGV-002 cte`
-  6. don't `MOPGV-002 column outside columns` when `MOPGV-002 not resolvedSource`
-  7. don't `MOPGV-002 column outside columns` when `MOPGV-002 not tableFound`
+- `MOPGV-002` 의 경우에
+  1. `MOPGV-002 column outside columns` 는 일반 규칙이다
+  2. `MOPGV-002 cte` 는 예외 규칙이다
+  3. `MOPGV-002 not resolvedSource` 는 예외 규칙이다
+  4. `MOPGV-002 not tableFound` 는 예외 규칙이다
+  5. `MOPGV-002 cte` 면 `MOPGV-002 column outside columns` 무효다
+  6. `MOPGV-002 not resolvedSource` 면 `MOPGV-002 column outside columns` 무효다
+  7. `MOPGV-002 not tableFound` 면 `MOPGV-002 column outside columns` 무효다

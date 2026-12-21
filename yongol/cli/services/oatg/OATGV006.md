@@ -4,43 +4,43 @@ response do of an operation document writes a value whose type (or string format
 
 For a literal, sourceFormats lists the formats it parses in. For a field it contains its declared format.
 
-## tango:Subject
+## tango:주제
 
-- this document is `OATGV006` of `oatg`
+- 이 문서는 `oatg` 의 `OATGV006` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `OATGV-006 known schema` uses `expression`.`IsNotEmpty` with {value: ctx["target"]}
-- `OATGV-006 unknown value` uses `expression`.`IsEmpty` with {value: ctx["source"]}
-- `OATGV-006 null` uses `expression`.`Equals` with {value: ctx["source"], target: "null"}
-- `OATGV-006 same type` uses `expression`.`Equals` with {value: ctx["source"], target: ctx["target"]}
-- `OATGV-006 format not available` uses `expression`.`IsNotIn` with {value: ctx["format"], list: ctx["sourceFormats"]}
-- `OATGV-006 not textual` uses `expression`.`NotEquals` with {value: ctx["target"], target: "string"}
-- `OATGV-006 untyped format` uses `expression`.`IsNotIn` with {value: ctx["format"], list: "date,date-time,uuid"}
-- `OATGV-006 integer input` uses `expression`.`Equals` with {value: ctx["source"], target: "integer"}
-- `OATGV-006 not number` uses `expression`.`NotEquals` with {value: ctx["target"], target: "number"}
+- `OATGV-006 known schema` 는 {value: 맥락["target"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+- `OATGV-006 unknown value` 는 {value: 맥락["source"]} 을 기준으로 하는 `expression`.`IsEmpty` 쓰는 규칙이다
+- `OATGV-006 null` 는 {value: 맥락["source"], target: "null"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `OATGV-006 same type` 는 {value: 맥락["source"], target: 맥락["target"]} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `OATGV-006 format not available` 는 {value: 맥락["format"], list: 맥락["sourceFormats"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `OATGV-006 not textual` 는 {value: 맥락["target"], target: "string"} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
+- `OATGV-006 untyped format` 는 {value: 맥락["format"], list: "date,date-time,uuid"} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `OATGV-006 integer input` 는 {value: 맥락["source"], target: "integer"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `OATGV-006 not number` 는 {value: 맥락["target"], target: "number"} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `OATGV-006`
-  1. `OATGV-006 known schema` is a general rule
-  2. `OATGV-006 unknown value` is an except rule
-  3. `OATGV-006 null` is an except rule
-  4. `OATGV-006 same type` is an except rule
-  5. `OATGV-006 format not available` is an except rule
-  6. `OATGV-006 not textual` is an except rule
-  7. `OATGV-006 untyped format` is an except rule
-  8. `OATGV-006 integer input` is an except rule
-  9. `OATGV-006 not number` is an except rule
-  10. don't `OATGV-006 known schema` when `OATGV-006 unknown value`
-  11. don't `OATGV-006 known schema` when `OATGV-006 null`
-  12. don't `OATGV-006 known schema` when `OATGV-006 same type`
-  13. don't `OATGV-006 same type` when `OATGV-006 format not available`
-  14. don't `OATGV-006 format not available` when `OATGV-006 not textual`
-  15. don't `OATGV-006 format not available` when `OATGV-006 untyped format`
-  16. don't `OATGV-006 known schema` when `OATGV-006 integer input`
-  17. don't `OATGV-006 integer input` when `OATGV-006 not number`
+- `OATGV-006` 의 경우에
+  1. `OATGV-006 known schema` 는 일반 규칙이다
+  2. `OATGV-006 unknown value` 는 예외 규칙이다
+  3. `OATGV-006 null` 는 예외 규칙이다
+  4. `OATGV-006 same type` 는 예외 규칙이다
+  5. `OATGV-006 format not available` 는 예외 규칙이다
+  6. `OATGV-006 not textual` 는 예외 규칙이다
+  7. `OATGV-006 untyped format` 는 예외 규칙이다
+  8. `OATGV-006 integer input` 는 예외 규칙이다
+  9. `OATGV-006 not number` 는 예외 규칙이다
+  10. `OATGV-006 unknown value` 면 `OATGV-006 known schema` 무효다
+  11. `OATGV-006 null` 면 `OATGV-006 known schema` 무효다
+  12. `OATGV-006 same type` 면 `OATGV-006 known schema` 무효다
+  13. `OATGV-006 format not available` 면 `OATGV-006 same type` 무효다
+  14. `OATGV-006 not textual` 면 `OATGV-006 format not available` 무효다
+  15. `OATGV-006 untyped format` 면 `OATGV-006 format not available` 무효다
+  16. `OATGV-006 integer input` 면 `OATGV-006 known schema` 무효다
+  17. `OATGV-006 not number` 면 `OATGV-006 integer input` 무효다

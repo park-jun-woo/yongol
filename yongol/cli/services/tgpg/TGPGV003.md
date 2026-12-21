@@ -2,25 +2,25 @@
 
 resource document reads 맥락["<row key>"]["<column>"] where the row key is a DDL table's and the column is not a column of it
 
-## tango:Subject
+## tango:주제
 
-- this document is `TGPGV003` of `tgpg`
+- 이 문서는 `tgpg` 의 `TGPGV003` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `TGPGV-003 column outside columns` uses `expression`.`IsNotIn` with {value: ctx["column"], list: ctx["columns"]}
-- `TGPGV-003 steps below 2` uses `expression`.`IsLessThan` with {value: ctx["steps"], target: 2}
-- `TGPGV-003 not tableFound` uses `expression`.`IsNotTrue` with {value: ctx["tableFound"]}
+- `TGPGV-003 column outside columns` 는 {value: 맥락["column"], list: 맥락["columns"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `TGPGV-003 steps below 2` 는 {value: 맥락["steps"], target: 2} 을 기준으로 하는 `expression`.`IsLessThan` 쓰는 규칙이다
+- `TGPGV-003 not tableFound` 는 {value: 맥락["tableFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `TGPGV-003`
-  1. `TGPGV-003 column outside columns` is a general rule
-  2. `TGPGV-003 steps below 2` is an except rule
-  3. `TGPGV-003 not tableFound` is an except rule
-  4. don't `TGPGV-003 column outside columns` when `TGPGV-003 steps below 2`
-  5. don't `TGPGV-003 column outside columns` when `TGPGV-003 not tableFound`
+- `TGPGV-003` 의 경우에
+  1. `TGPGV-003 column outside columns` 는 일반 규칙이다
+  2. `TGPGV-003 steps below 2` 는 예외 규칙이다
+  3. `TGPGV-003 not tableFound` 는 예외 규칙이다
+  4. `TGPGV-003 steps below 2` 면 `TGPGV-003 column outside columns` 무효다
+  5. `TGPGV-003 not tableFound` 면 `TGPGV-003 column outside columns` 무효다

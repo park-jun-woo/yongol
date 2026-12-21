@@ -2,25 +2,25 @@
 
 transition "A → B" of a resource document names a state that the state column's CHECK (col IN (...)) does not allow
 
-## tango:Subject
+## tango:주제
 
-- this document is `TGPGV002` of `tgpg`
+- 이 문서는 `tgpg` 의 `TGPGV002` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `TGPGV-002 state outside allowedStates` uses `expression`.`IsNotIn` with {value: ctx["state"], list: ctx["allowedStates"]}
-- `TGPGV-002 emptyColumn` uses `expression`.`IsEmpty` with {value: ctx["column"]}
-- `TGPGV-002 not checkFound` uses `expression`.`IsNotTrue` with {value: ctx["checkFound"]}
+- `TGPGV-002 state outside allowedStates` 는 {value: 맥락["state"], list: 맥락["allowedStates"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `TGPGV-002 emptyColumn` 는 {value: 맥락["column"]} 을 기준으로 하는 `expression`.`IsEmpty` 쓰는 규칙이다
+- `TGPGV-002 not checkFound` 는 {value: 맥락["checkFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `TGPGV-002`
-  1. `TGPGV-002 state outside allowedStates` is a general rule
-  2. `TGPGV-002 emptyColumn` is an except rule
-  3. `TGPGV-002 not checkFound` is an except rule
-  4. don't `TGPGV-002 state outside allowedStates` when `TGPGV-002 emptyColumn`
-  5. don't `TGPGV-002 state outside allowedStates` when `TGPGV-002 not checkFound`
+- `TGPGV-002` 의 경우에
+  1. `TGPGV-002 state outside allowedStates` 는 일반 규칙이다
+  2. `TGPGV-002 emptyColumn` 는 예외 규칙이다
+  3. `TGPGV-002 not checkFound` 는 예외 규칙이다
+  4. `TGPGV-002 emptyColumn` 면 `TGPGV-002 state outside allowedStates` 무효다
+  5. `TGPGV-002 not checkFound` 면 `TGPGV-002 state outside allowedStates` 무효다

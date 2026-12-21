@@ -2,31 +2,31 @@
 
 claim key of backend.auth.claims is no column of the user_table
 
-## tango:Subject
+## tango:주제
 
-- this document is `PGMFV002` of `pgmf`
+- 이 문서는 `pgmf` 의 `PGMFV002` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `PGMFV002 claim column absent` uses `expression`.`IsNotTrue` with {value: ctx["columnFound"]}
-- `PGMFV002 user tables is empty` uses `expression`.`Equals` with {value: ctx["userTables"], target: 0}
-- `PGMFV002 claim key is empty` uses `expression`.`IsEmpty` with {value: ctx["claimKey"]}
-- `PGMFV002 claim key equals sid` uses `expression`.`Equals` with {value: ctx["claimKey"], target: "sid"}
-- `PGMFV002 session idcolumn is false` uses `expression`.`IsNotTrue` with {value: ctx["sessionIDColumn"]}
+- `PGMFV002 claim column absent` 는 {value: 맥락["columnFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `PGMFV002 user tables is empty` 는 {value: 맥락["userTables"], target: 0} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `PGMFV002 claim key is empty` 는 {value: 맥락["claimKey"]} 을 기준으로 하는 `expression`.`IsEmpty` 쓰는 규칙이다
+- `PGMFV002 claim key equals sid` 는 {value: 맥락["claimKey"], target: "sid"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `PGMFV002 session idcolumn is false` 는 {value: 맥락["sessionIDColumn"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `PGMFV-002`
-  1. `PGMFV002 claim column absent` is a general rule
-  2. `PGMFV002 user tables is empty` is an except rule
-  3. `PGMFV002 claim key is empty` is an except rule
-  4. `PGMFV002 claim key equals sid` is an except rule
-  5. `PGMFV002 session idcolumn is false` is an except rule
-  6. don't `PGMFV002 claim column absent` when `PGMFV002 user tables is empty`
-  7. don't `PGMFV002 claim column absent` when `PGMFV002 claim key is empty`
-  8. don't `PGMFV002 claim column absent` when `PGMFV002 claim key equals sid`
-  9. don't `PGMFV002 claim key equals sid` when `PGMFV002 session idcolumn is false`
+- `PGMFV-002` 의 경우에
+  1. `PGMFV002 claim column absent` 는 일반 규칙이다
+  2. `PGMFV002 user tables is empty` 는 예외 규칙이다
+  3. `PGMFV002 claim key is empty` 는 예외 규칙이다
+  4. `PGMFV002 claim key equals sid` 는 예외 규칙이다
+  5. `PGMFV002 session idcolumn is false` 는 예외 규칙이다
+  6. `PGMFV002 user tables is empty` 면 `PGMFV002 claim column absent` 무효다
+  7. `PGMFV002 claim key is empty` 면 `PGMFV002 claim column absent` 무효다
+  8. `PGMFV002 claim key equals sid` 면 `PGMFV002 claim column absent` 무효다
+  9. `PGMFV002 session idcolumn is false` 면 `PGMFV002 claim key equals sid` 무효다

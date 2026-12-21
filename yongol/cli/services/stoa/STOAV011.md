@@ -2,25 +2,25 @@
 
 data-fetch names an OpenAPI operation that is not GET
 
-## tango:Subject
+## tango:주제
 
-- this document is `STOAV011` of `stoa`
+- 이 문서는 `stoa` 의 `STOAV011` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `STOAV011 method differs from GET` uses `expression`.`NotEquals` with {value: ctx["method"], target: "GET"}
-- `STOAV011 attribute differs from data-fetch` uses `expression`.`NotEquals` with {value: ctx["attribute"], target: "data-fetch"}
-- `STOAV011 operation found is false` uses `expression`.`IsNotTrue` with {value: ctx["operationFound"]}
+- `STOAV011 method differs from GET` 는 {value: 맥락["method"], target: "GET"} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
+- `STOAV011 attribute differs from data-fetch` 는 {value: 맥락["attribute"], target: "data-fetch"} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
+- `STOAV011 operation found is false` 는 {value: 맥락["operationFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `STOAV-011`
-  1. `STOAV011 method differs from GET` is a general rule
-  2. `STOAV011 attribute differs from data-fetch` is an except rule
-  3. `STOAV011 operation found is false` is an except rule
-  4. don't `STOAV011 method differs from GET` when `STOAV011 attribute differs from data-fetch`
-  5. don't `STOAV011 method differs from GET` when `STOAV011 operation found is false`
+- `STOAV-011` 의 경우에
+  1. `STOAV011 method differs from GET` 는 일반 규칙이다
+  2. `STOAV011 attribute differs from data-fetch` 는 예외 규칙이다
+  3. `STOAV011 operation found is false` 는 예외 규칙이다
+  4. `STOAV011 attribute differs from data-fetch` 면 `STOAV011 method differs from GET` 무효다
+  5. `STOAV011 operation found is false` 면 `STOAV011 method differs from GET` 무효다

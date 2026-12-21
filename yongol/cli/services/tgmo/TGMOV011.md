@@ -2,31 +2,31 @@
 
 flow document judges transition "A → B" of a resource table, but a yongol/model do sets that table's state column to a string literal other than B
 
-## tango:Subject
+## tango:주제
 
-- this document is `TGMOV011` of `tgmo`
+- 이 문서는 `tgmo` 의 `TGMOV011` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `TGMOV-011 literal outside destinations` uses `expression`.`IsNotIn` with {value: ctx["literal"], list: ctx["destinations"]}
-- `TGMOV-011 not stringLiteral` uses `expression`.`IsNotTrue` with {value: ctx["stringLiteral"]}
-- `TGMOV-011 parameter outside stateParameters` uses `expression`.`IsNotIn` with {value: ctx["parameter"], list: ctx["stateParameters"]}
-- `TGMOV-011 emptyColumn` uses `expression`.`IsEmpty` with {value: ctx["column"]}
-- `TGMOV-011 no parameter` uses `expression`.`IsNotTrue` with {value: ctx["parameterFound"]}
+- `TGMOV-011 literal outside destinations` 는 {value: 맥락["literal"], list: 맥락["destinations"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `TGMOV-011 not stringLiteral` 는 {value: 맥락["stringLiteral"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `TGMOV-011 parameter outside stateParameters` 는 {value: 맥락["parameter"], list: 맥락["stateParameters"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `TGMOV-011 emptyColumn` 는 {value: 맥락["column"]} 을 기준으로 하는 `expression`.`IsEmpty` 쓰는 규칙이다
+- `TGMOV-011 no parameter` 는 {value: 맥락["parameterFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `TGMOV-011`
-  1. `TGMOV-011 literal outside destinations` is a general rule
-  2. `TGMOV-011 not stringLiteral` is an except rule
-  3. `TGMOV-011 parameter outside stateParameters` is an except rule
-  4. `TGMOV-011 emptyColumn` is an except rule
-  5. `TGMOV-011 no parameter` is an except rule
-  6. don't `TGMOV-011 literal outside destinations` when `TGMOV-011 not stringLiteral`
-  7. don't `TGMOV-011 literal outside destinations` when `TGMOV-011 parameter outside stateParameters`
-  8. don't `TGMOV-011 literal outside destinations` when `TGMOV-011 emptyColumn`
-  9. don't `TGMOV-011 literal outside destinations` when `TGMOV-011 no parameter`
+- `TGMOV-011` 의 경우에
+  1. `TGMOV-011 literal outside destinations` 는 일반 규칙이다
+  2. `TGMOV-011 not stringLiteral` 는 예외 규칙이다
+  3. `TGMOV-011 parameter outside stateParameters` 는 예외 규칙이다
+  4. `TGMOV-011 emptyColumn` 는 예외 규칙이다
+  5. `TGMOV-011 no parameter` 는 예외 규칙이다
+  6. `TGMOV-011 not stringLiteral` 면 `TGMOV-011 literal outside destinations` 무효다
+  7. `TGMOV-011 parameter outside stateParameters` 면 `TGMOV-011 literal outside destinations` 무효다
+  8. `TGMOV-011 emptyColumn` 면 `TGMOV-011 literal outside destinations` 무효다
+  9. `TGMOV-011 no parameter` 면 `TGMOV-011 literal outside destinations` 무효다

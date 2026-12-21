@@ -2,19 +2,19 @@
 
 an action writes a ctx["session"] field that is neither frontend.auth.token_field nor refresh_field
 
-## tango:Subject
+## tango:주제
 
-- this document is `STMFV003` of `stmf`
+- 이 문서는 `stmf` 의 `STMFV003` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `unknown session field` uses `expression`.`IsNotIn` with {value: ctx["sessionField"], list: ctx["declaredFields"]}
+- `unknown session field` 는 {value: 맥락["sessionField"], list: 맥락["declaredFields"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `STMFV-003`
-  1. `unknown session field` is a general rule
+- `STMFV-003` 의 경우에
+  1. `unknown session field` 는 일반 규칙이다

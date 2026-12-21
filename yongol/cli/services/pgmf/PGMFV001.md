@@ -2,22 +2,22 @@
 
 backend.auth.user_table names no DDL table of any database
 
-## tango:Subject
+## tango:주제
 
-- this document is `PGMFV001` of `pgmf`
+- 이 문서는 `pgmf` 의 `PGMFV001` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `PGMFV001 user table absent` uses `expression`.`IsNotTrue` with {value: ctx["tableFound"]}
-- `PGMFV001 user table is empty` uses `expression`.`IsEmpty` with {value: ctx["userTable"]}
+- `PGMFV001 user table absent` 는 {value: 맥락["tableFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `PGMFV001 user table is empty` 는 {value: 맥락["userTable"]} 을 기준으로 하는 `expression`.`IsEmpty` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `PGMFV-001`
-  1. `PGMFV001 user table absent` is a general rule
-  2. `PGMFV001 user table is empty` is an except rule
-  3. don't `PGMFV001 user table absent` when `PGMFV001 user table is empty`
+- `PGMFV-001` 의 경우에
+  1. `PGMFV001 user table absent` 는 일반 규칙이다
+  2. `PGMFV001 user table is empty` 는 예외 규칙이다
+  3. `PGMFV001 user table is empty` 면 `PGMFV001 user table absent` 무효다

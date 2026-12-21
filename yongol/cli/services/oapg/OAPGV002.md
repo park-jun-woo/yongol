@@ -2,37 +2,37 @@
 
 request body schema leaves a property optional whose column is NOT NULL without a DEFAULT (the INSERT fails)
 
-## tango:Subject
+## tango:주제
 
-- this document is `OAPGV002` of `oapg`
+- 이 문서는 `oapg` 의 `OAPGV002` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `OAPGV-002 notNull` uses `expression`.`IsTrue` with {value: ctx["notNull"]}
-- `OAPGV-002 hasDefault` uses `expression`.`IsTrue` with {value: ctx["hasDefault"]}
-- `OAPGV-002 identity` uses `expression`.`IsTrue` with {value: ctx["identity"]}
-- `OAPGV-002 serial` uses `expression`.`MatchesPattern` with {value: ctx["rawType"], pattern: "^serial"}
-- `OAPGV-002 readOnly` uses `expression`.`IsTrue` with {value: ctx["readOnly"]}
-- `OAPGV-002 required` uses `expression`.`IsTrue` with {value: ctx["required"]}
-- `OAPGV-002 not inlineProperty` uses `expression`.`IsNotTrue` with {value: ctx["inlineProperty"]}
+- `OAPGV-002 notNull` 는 {value: 맥락["notNull"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `OAPGV-002 hasDefault` 는 {value: 맥락["hasDefault"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `OAPGV-002 identity` 는 {value: 맥락["identity"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `OAPGV-002 serial` 는 {value: 맥락["rawType"], pattern: "^serial"} 을 기준으로 하는 `expression`.`MatchesPattern` 쓰는 규칙이다
+- `OAPGV-002 readOnly` 는 {value: 맥락["readOnly"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `OAPGV-002 required` 는 {value: 맥락["required"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `OAPGV-002 not inlineProperty` 는 {value: 맥락["inlineProperty"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `OAPGV-002`
-  1. `OAPGV-002 notNull` is a general rule
-  2. `OAPGV-002 hasDefault` is an except rule
-  3. `OAPGV-002 identity` is an except rule
-  4. `OAPGV-002 serial` is an except rule
-  5. `OAPGV-002 readOnly` is an except rule
-  6. `OAPGV-002 required` is an except rule
-  7. `OAPGV-002 not inlineProperty` is an except rule
-  8. don't `OAPGV-002 notNull` when `OAPGV-002 hasDefault`
-  9. don't `OAPGV-002 notNull` when `OAPGV-002 identity`
-  10. don't `OAPGV-002 notNull` when `OAPGV-002 serial`
-  11. don't `OAPGV-002 notNull` when `OAPGV-002 readOnly`
-  12. don't `OAPGV-002 notNull` when `OAPGV-002 required`
-  13. don't `OAPGV-002 notNull` when `OAPGV-002 not inlineProperty`
+- `OAPGV-002` 의 경우에
+  1. `OAPGV-002 notNull` 는 일반 규칙이다
+  2. `OAPGV-002 hasDefault` 는 예외 규칙이다
+  3. `OAPGV-002 identity` 는 예외 규칙이다
+  4. `OAPGV-002 serial` 는 예외 규칙이다
+  5. `OAPGV-002 readOnly` 는 예외 규칙이다
+  6. `OAPGV-002 required` 는 예외 규칙이다
+  7. `OAPGV-002 not inlineProperty` 는 예외 규칙이다
+  8. `OAPGV-002 hasDefault` 면 `OAPGV-002 notNull` 무효다
+  9. `OAPGV-002 identity` 면 `OAPGV-002 notNull` 무효다
+  10. `OAPGV-002 serial` 면 `OAPGV-002 notNull` 무효다
+  11. `OAPGV-002 readOnly` 면 `OAPGV-002 notNull` 무효다
+  12. `OAPGV-002 required` 면 `OAPGV-002 notNull` 무효다
+  13. `OAPGV-002 not inlineProperty` 면 `OAPGV-002 notNull` 무효다

@@ -2,31 +2,31 @@
 
 model query's result * (or t.*, sqlc.embed(t)) takes in @sensitive columns of a DDL table without -- +allow-sensitive
 
-## tango:Subject
+## tango:주제
 
-- this document is `MOPGL001` of `mopg`
+- 이 문서는 `mopg` 의 `MOPGL001` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `MOPGL-001 sensitiveCount above 0` uses `expression`.`IsGreaterThan` with {value: ctx["sensitiveCount"], target: 0}
-- `MOPGL-001 allowSensitive` uses `expression`.`IsTrue` with {value: ctx["allowSensitive"]}
-- `MOPGL-001 cte` uses `expression`.`IsTrue` with {value: ctx["cte"]}
-- `MOPGL-001 not star` uses `expression`.`IsNotTrue` with {value: ctx["star"]}
-- `MOPGL-001 not tableFound` uses `expression`.`IsNotTrue` with {value: ctx["tableFound"]}
+- `MOPGL-001 sensitiveCount above 0` 은 {value: 맥락["sensitiveCount"], target: 0} 을 기준으로 하는 `expression`.`IsGreaterThan` 쓰는 규칙이다
+- `MOPGL-001 allowSensitive` 는 {value: 맥락["allowSensitive"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `MOPGL-001 cte` 는 {value: 맥락["cte"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `MOPGL-001 not star` 는 {value: 맥락["star"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `MOPGL-001 not tableFound` 는 {value: 맥락["tableFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `MOPGL-001`
-  1. `MOPGL-001 sensitiveCount above 0` is a general rule
-  2. `MOPGL-001 allowSensitive` is an except rule
-  3. `MOPGL-001 cte` is an except rule
-  4. `MOPGL-001 not star` is an except rule
-  5. `MOPGL-001 not tableFound` is an except rule
-  6. don't `MOPGL-001 sensitiveCount above 0` when `MOPGL-001 allowSensitive`
-  7. don't `MOPGL-001 sensitiveCount above 0` when `MOPGL-001 cte`
-  8. don't `MOPGL-001 sensitiveCount above 0` when `MOPGL-001 not star`
-  9. don't `MOPGL-001 sensitiveCount above 0` when `MOPGL-001 not tableFound`
+- `MOPGL-001` 의 경우에
+  1. `MOPGL-001 sensitiveCount above 0` 은 일반 규칙이다
+  2. `MOPGL-001 allowSensitive` 는 예외 규칙이다
+  3. `MOPGL-001 cte` 는 예외 규칙이다
+  4. `MOPGL-001 not star` 는 예외 규칙이다
+  5. `MOPGL-001 not tableFound` 는 예외 규칙이다
+  6. `MOPGL-001 allowSensitive` 면 `MOPGL-001 sensitiveCount above 0` 무효다
+  7. `MOPGL-001 cte` 면 `MOPGL-001 sensitiveCount above 0` 무효다
+  8. `MOPGL-001 not star` 면 `MOPGL-001 sensitiveCount above 0` 무효다
+  9. `MOPGL-001 not tableFound` 면 `MOPGL-001 sensitiveCount above 0` 무효다

@@ -2,28 +2,28 @@
 
 flow document reads 맥락[key][field] where key holds a model query result that has no column field
 
-## tango:Subject
+## tango:주제
 
-- this document is `TGMOV006` of `tgmo`
+- 이 문서는 `tgmo` 의 `TGMOV006` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `TGMOV-006 key outside keys` uses `expression`.`IsNotIn` with {value: ctx["key"], list: ctx["keys"]}
-- `TGMOV-006 steps below 2` uses `expression`.`IsLessThan` with {value: ctx["steps"], target: 2}
-- `TGMOV-006 opaque` uses `expression`.`IsTrue` with {value: ctx["opaque"]}
-- `TGMOV-006 not shapeFound` uses `expression`.`IsNotTrue` with {value: ctx["shapeFound"]}
+- `TGMOV-006 key outside keys` 는 {value: 맥락["key"], list: 맥락["keys"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `TGMOV-006 steps below 2` 는 {value: 맥락["steps"], target: 2} 을 기준으로 하는 `expression`.`IsLessThan` 쓰는 규칙이다
+- `TGMOV-006 opaque` 는 {value: 맥락["opaque"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `TGMOV-006 not shapeFound` 는 {value: 맥락["shapeFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `TGMOV-006`
-  1. `TGMOV-006 key outside keys` is a general rule
-  2. `TGMOV-006 steps below 2` is an except rule
-  3. `TGMOV-006 opaque` is an except rule
-  4. `TGMOV-006 not shapeFound` is an except rule
-  5. don't `TGMOV-006 key outside keys` when `TGMOV-006 steps below 2`
-  6. don't `TGMOV-006 key outside keys` when `TGMOV-006 opaque`
-  7. don't `TGMOV-006 key outside keys` when `TGMOV-006 not shapeFound`
+- `TGMOV-006` 의 경우에
+  1. `TGMOV-006 key outside keys` 는 일반 규칙이다
+  2. `TGMOV-006 steps below 2` 는 예외 규칙이다
+  3. `TGMOV-006 opaque` 는 예외 규칙이다
+  4. `TGMOV-006 not shapeFound` 는 예외 규칙이다
+  5. `TGMOV-006 steps below 2` 면 `TGMOV-006 key outside keys` 무효다
+  6. `TGMOV-006 opaque` 면 `TGMOV-006 key outside keys` 무효다
+  7. `TGMOV-006 not shapeFound` 면 `TGMOV-006 key outside keys` 무효다

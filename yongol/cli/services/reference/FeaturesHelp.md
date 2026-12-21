@@ -1,12 +1,12 @@
-## tango:Subject
+## tango:주제
 
-- this document is `FeaturesHelp` of `reference`
+- 이 문서는 `reference` 의 `FeaturesHelp` 이다
 
-## tango:See
+## tango:참조
 
-- see `engine` from `yongolcore/cli`
+- `engine` 는 `yongolcore/cli` 에서 참조한다
 
-## tango:Provides
+## tango:업무
 
-- provides `FeaturesHelp`
-  1. do `engine`.`Help` with {name: "features"}
+- `FeaturesHelp` 를 한다면
+  1. {name: "features"} 로 `engine`.`Help` 한다

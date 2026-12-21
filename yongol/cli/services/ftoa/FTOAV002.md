@@ -2,19 +2,19 @@
 
 OpenAPI operation has no operationId, or one that is not an op of the features catalog
 
-## tango:Subject
+## tango:주제
 
-- this document is `FTOAV002` of `ftoa`
+- 이 문서는 `ftoa` 의 `FTOAV002` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `FTOAV002 operation absent from catalog` uses `expression`.`IsNotIn` with {value: ctx["apiID"], list: ctx["namedFeatureIDs"]}
+- `FTOAV002 operation absent from catalog` 는 {value: 맥락["apiID"], list: 맥락["namedFeatureIDs"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `FTOAV-002`
-  1. `FTOAV002 operation absent from catalog` is a general rule
+- `FTOAV-002` 의 경우에
+  1. `FTOAV002 operation absent from catalog` 는 일반 규칙이다

@@ -1,6 +1,6 @@
 # 용골 (Yongol)
 
-[![version](https://img.shields.io/badge/version-1.0.0-blue)](https://github.com/park-jun-woo/yongol/releases/tag/v1.0.0)
+[![version](https://img.shields.io/badge/version-v1.0.1-blue)](https://github.com/park-jun-woo/yongol/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 용골은 애플리케이션의 기능, 외부 계약, 업무 흐름과 데이터 구조를 명세로 관리하고, 서로 맞는지 검사한 뒤 코드를 생성한다. 실행 명령은 `yongl`이다.
@@ -9,7 +9,7 @@
 
 ## 첫 프로젝트
 
-`yongl --version`이 `yongl version 1.0.0`을 출력하는지 확인한다. 처음 설치한다면 [소스에서 설치](#소스에서-설치)를 먼저 따른다.
+`yongl --version`이 `yongl version 1.0.1`을 출력하는지 확인한다. 처음 설치한다면 [소스에서 설치](#소스에서-설치)를 먼저 따른다.
 
 ```sh
 yongl init demo
@@ -87,7 +87,7 @@ yongl explain FTP-002
 
 ## 용골 자체를 변경할 때
 
-명령 동작은 [project](yongol/cli/services/project/), 도움말과 진단 안내는 [reference](yongol/cli/services/reference/)에서 찾는다. 이 저장소의 TANGO는 [manifest](yongol/manifest.yaml)의 `tango: en`을 따른다. 파싱, 검사와 생성은 형제 저장소의 `yongolcore/cli` 참조를 통해 호출한다.
+명령 동작은 [project](yongol/cli/services/project/), 도움말과 진단 안내는 [reference](yongol/cli/services/reference/)에서 찾는다. 이 저장소의 TANGO는 [manifest](yongol/manifest.yaml)의 `tango: ko`을 따른다. 파싱, 검사와 생성은 형제 저장소의 `yongolcore/cli` 참조를 통해 호출한다.
 
 ```sh
 yongl check yongol

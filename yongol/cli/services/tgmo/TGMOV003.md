@@ -2,31 +2,31 @@
 
 yongol/model do supplies no argument for a parameter of the query
 
-## tango:Subject
+## tango:주제
 
-- this document is `TGMOV003` of `tgmo`
+- 이 문서는 `tgmo` 의 `TGMOV003` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `TGMOV-003 parameter outside arguments` uses `expression`.`IsNotIn` with {value: ctx["parameter"], list: ctx["arguments"]}
-- `TGMOV-003 positional above 0` uses `expression`.`IsGreaterThan` with {value: ctx["positional"], target: 0}
-- `TGMOV-003 named below 2` uses `expression`.`IsLessThan` with {value: ctx["named"], target: 2}
-- `TGMOV-003 nullable` uses `expression`.`IsTrue` with {value: ctx["nullable"]}
-- `TGMOV-003 command in copyfrom or batchexec or batchmany or batchone` uses `expression`.`IsIn` with {value: ctx["command"], list: "copyfrom,batchexec,batchmany,batchone"}
+- `TGMOV-003 parameter outside arguments` 는 {value: 맥락["parameter"], list: 맥락["arguments"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `TGMOV-003 positional above 0` 은 {value: 맥락["positional"], target: 0} 을 기준으로 하는 `expression`.`IsGreaterThan` 쓰는 규칙이다
+- `TGMOV-003 named below 2` 는 {value: 맥락["named"], target: 2} 을 기준으로 하는 `expression`.`IsLessThan` 쓰는 규칙이다
+- `TGMOV-003 nullable` 는 {value: 맥락["nullable"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `TGMOV-003 command in copyfrom or batchexec or batchmany or batchone` 는 {value: 맥락["command"], list: "copyfrom,batchexec,batchmany,batchone"} 을 기준으로 하는 `expression`.`IsIn` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `TGMOV-003`
-  1. `TGMOV-003 parameter outside arguments` is a general rule
-  2. `TGMOV-003 positional above 0` is an except rule
-  3. `TGMOV-003 named below 2` is an except rule
-  4. `TGMOV-003 nullable` is an except rule
-  5. `TGMOV-003 command in copyfrom or batchexec or batchmany or batchone` is an except rule
-  6. don't `TGMOV-003 parameter outside arguments` when `TGMOV-003 positional above 0`
-  7. don't `TGMOV-003 parameter outside arguments` when `TGMOV-003 named below 2`
-  8. don't `TGMOV-003 parameter outside arguments` when `TGMOV-003 nullable`
-  9. don't `TGMOV-003 parameter outside arguments` when `TGMOV-003 command in copyfrom or batchexec or batchmany or batchone`
+- `TGMOV-003` 의 경우에
+  1. `TGMOV-003 parameter outside arguments` 는 일반 규칙이다
+  2. `TGMOV-003 positional above 0` 은 예외 규칙이다
+  3. `TGMOV-003 named below 2` 는 예외 규칙이다
+  4. `TGMOV-003 nullable` 는 예외 규칙이다
+  5. `TGMOV-003 command in copyfrom or batchexec or batchmany or batchone` 는 예외 규칙이다
+  6. `TGMOV-003 positional above 0` 이면 `TGMOV-003 parameter outside arguments` 무효다
+  7. `TGMOV-003 named below 2` 면 `TGMOV-003 parameter outside arguments` 무효다
+  8. `TGMOV-003 nullable` 면 `TGMOV-003 parameter outside arguments` 무효다
+  9. `TGMOV-003 command in copyfrom or batchexec or batchmany or batchone` 면 `TGMOV-003 parameter outside arguments` 무효다

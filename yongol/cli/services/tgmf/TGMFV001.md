@@ -2,31 +2,31 @@
 
 context path 맥락["current-claim"]["x"] reads a claim that backend.auth.claims does not declare (x is no claim key in kebab-case)
 
-## tango:Subject
+## tango:주제
 
-- this document is `TGMFV001` of `tgmf`
+- 이 문서는 `tgmf` 의 `TGMFV001` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `TGMFV-001 claim outside claims` uses `expression`.`IsNotIn` with {value: ctx["claim"], list: ctx["claims"]}
-- `TGMFV-001 not auth` uses `expression`.`IsNotTrue` with {value: ctx["auth"]}
-- `TGMFV-001 emptyClaim` uses `expression`.`IsEmpty` with {value: ctx["claim"]}
-- `TGMFV-001 root differs from current-claim` uses `expression`.`NotEquals` with {value: ctx["root"], target: "current-claim"}
-- `TGMFV-001 not context path` uses `expression`.`IsNotTrue` with {value: ctx["contextPath"]}
+- `TGMFV-001 claim outside claims` 는 {value: 맥락["claim"], list: 맥락["claims"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `TGMFV-001 not auth` 는 {value: 맥락["auth"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `TGMFV-001 emptyClaim` 는 {value: 맥락["claim"]} 을 기준으로 하는 `expression`.`IsEmpty` 쓰는 규칙이다
+- `TGMFV-001 root differs from current-claim` 는 {value: 맥락["root"], target: "current-claim"} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
+- `TGMFV-001 not context path` 는 {value: 맥락["contextPath"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `TGMFV-001`
-  1. `TGMFV-001 claim outside claims` is a general rule
-  2. `TGMFV-001 not auth` is an except rule
-  3. `TGMFV-001 emptyClaim` is an except rule
-  4. `TGMFV-001 root differs from current-claim` is an except rule
-  5. `TGMFV-001 not context path` is an except rule
-  6. don't `TGMFV-001 claim outside claims` when `TGMFV-001 not auth`
-  7. don't `TGMFV-001 claim outside claims` when `TGMFV-001 emptyClaim`
-  8. don't `TGMFV-001 claim outside claims` when `TGMFV-001 root differs from current-claim`
-  9. don't `TGMFV-001 claim outside claims` when `TGMFV-001 not context path`
+- `TGMFV-001` 의 경우에
+  1. `TGMFV-001 claim outside claims` 는 일반 규칙이다
+  2. `TGMFV-001 not auth` 는 예외 규칙이다
+  3. `TGMFV-001 emptyClaim` 는 예외 규칙이다
+  4. `TGMFV-001 root differs from current-claim` 는 예외 규칙이다
+  5. `TGMFV-001 not context path` 는 예외 규칙이다
+  6. `TGMFV-001 not auth` 면 `TGMFV-001 claim outside claims` 무효다
+  7. `TGMFV-001 emptyClaim` 면 `TGMFV-001 claim outside claims` 무효다
+  8. `TGMFV-001 root differs from current-claim` 면 `TGMFV-001 claim outside claims` 무효다
+  9. `TGMFV-001 not context path` 면 `TGMFV-001 claim outside claims` 무효다

@@ -2,25 +2,25 @@
 
 a bearer or hybrid app saves the token but nothing uses it, or has sign-in pages but never saves the token
 
-## tango:Subject
+## tango:주제
 
-- this document is `STMFL001` of `stmf`
+- 이 문서는 `stmf` 의 `STMFL001` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `STMFL001 token written differs from has auth pages` uses `expression`.`NotEquals` with {value: ctx["tokenWritten"], target: ctx["hasAuthPages"]}
-- `STMFL001 mode absent from bearer,hybrid` uses `expression`.`IsNotIn` with {value: ctx["mode"], list: "bearer,hybrid"}
-- `STMFL001 protected calls is present` uses `expression`.`IsTrue` with {value: ctx["protectedCalls"]}
+- `STMFL001 token written differs from has auth pages` 는 {value: 맥락["tokenWritten"], target: 맥락["hasAuthPages"]} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
+- `STMFL001 mode absent from bearer,hybrid` 는 {value: 맥락["mode"], list: "bearer,hybrid"} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `STMFL001 protected calls is present` 는 {value: 맥락["protectedCalls"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `STMFL-001`
-  1. `STMFL001 token written differs from has auth pages` is a general rule
-  2. `STMFL001 mode absent from bearer,hybrid` is an except rule
-  3. `STMFL001 protected calls is present` is an except rule
-  4. don't `STMFL001 token written differs from has auth pages` when `STMFL001 mode absent from bearer,hybrid`
-  5. don't `STMFL001 token written differs from has auth pages` when `STMFL001 protected calls is present`
+- `STMFL-001` 의 경우에
+  1. `STMFL001 token written differs from has auth pages` 는 일반 규칙이다
+  2. `STMFL001 mode absent from bearer,hybrid` 는 예외 규칙이다
+  3. `STMFL001 protected calls is present` 는 예외 규칙이다
+  4. `STMFL001 mode absent from bearer,hybrid` 면 `STMFL001 token written differs from has auth pages` 무효다
+  5. `STMFL001 protected calls is present` 면 `STMFL001 token written differs from has auth pages` 무효다

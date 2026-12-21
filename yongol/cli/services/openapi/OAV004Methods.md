@@ -2,19 +2,19 @@
 
 The router compares parameter names only within the same HTTP method.
 
-## tango:Subject
+## tango:주제
 
-- this document is `OAV004Methods` of `openapi`
+- 이 문서는 `openapi` 의 `OAV004Methods` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `OAV-004Methods common method` uses `expression`.`IsNotEmpty` with {value: ctx["methods"]}
+- `OAV-004Methods common method` 는 {value: 맥락["methods"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `OAV-004Methods`
-  1. `OAV-004Methods common method` is a general rule
+- `OAV-004Methods` 의 경우에
+  1. `OAV-004Methods common method` 는 일반 규칙이다

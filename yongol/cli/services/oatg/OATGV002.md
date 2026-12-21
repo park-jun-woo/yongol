@@ -2,22 +2,22 @@
 
 response do of an operation document writes a body key that is no property of the response schema it answers with
 
-## tango:Subject
+## tango:주제
 
-- this document is `OATGV002` of `oatg`
+- 이 문서는 `oatg` 의 `OATGV002` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `OATGV-002 key outside properties` uses `expression`.`IsNotIn` with {value: ctx["key"], list: ctx["properties"]}
-- `OATGV-002 not closed` uses `expression`.`IsNotTrue` with {value: ctx["closed"]}
+- `OATGV-002 key outside properties` 는 {value: 맥락["key"], list: 맥락["properties"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `OATGV-002 not closed` 는 {value: 맥락["closed"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `OATGV-002`
-  1. `OATGV-002 key outside properties` is a general rule
-  2. `OATGV-002 not closed` is an except rule
-  3. don't `OATGV-002 key outside properties` when `OATGV-002 not closed`
+- `OATGV-002` 의 경우에
+  1. `OATGV-002 key outside properties` 는 일반 규칙이다
+  2. `OATGV-002 not closed` 는 예외 규칙이다
+  3. `OATGV-002 not closed` 면 `OATGV-002 key outside properties` 무효다

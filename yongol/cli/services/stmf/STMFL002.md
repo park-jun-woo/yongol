@@ -2,25 +2,25 @@
 
 frontend.auth.refresh_field is declared, but an app that saves the token never writes ctx["session"][refresh_field]
 
-## tango:Subject
+## tango:주제
 
-- this document is `STMFL002` of `stmf`
+- 이 문서는 `stmf` 의 `STMFL002` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `STMFL002 refresh field is present` uses `expression`.`IsNotEmpty` with {value: ctx["refreshField"]}
-- `STMFL002 token written is false` uses `expression`.`IsNotTrue` with {value: ctx["tokenWritten"]}
-- `STMFL002 refresh written is true` uses `expression`.`IsTrue` with {value: ctx["refreshWritten"]}
+- `STMFL002 refresh field is present` 는 {value: 맥락["refreshField"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+- `STMFL002 token written is false` 는 {value: 맥락["tokenWritten"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `STMFL002 refresh written is true` 는 {value: 맥락["refreshWritten"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `STMFL-002`
-  1. `STMFL002 refresh field is present` is a general rule
-  2. `STMFL002 token written is false` is an except rule
-  3. `STMFL002 refresh written is true` is an except rule
-  4. don't `STMFL002 refresh field is present` when `STMFL002 token written is false`
-  5. don't `STMFL002 refresh field is present` when `STMFL002 refresh written is true`
+- `STMFL-002` 의 경우에
+  1. `STMFL002 refresh field is present` 는 일반 규칙이다
+  2. `STMFL002 token written is false` 는 예외 규칙이다
+  3. `STMFL002 refresh written is true` 는 예외 규칙이다
+  4. `STMFL002 token written is false` 면 `STMFL002 refresh field is present` 무효다
+  5. `STMFL002 refresh written is true` 면 `STMFL002 refresh field is present` 무효다

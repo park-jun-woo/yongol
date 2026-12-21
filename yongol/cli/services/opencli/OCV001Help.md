@@ -2,22 +2,22 @@
 
 The root help command receives parser errors through usage-error.
 
-## tango:Subject
+## tango:주제
 
-- this document is `OCV001Help` of `opencli`
+- 이 문서는 `opencli` 의 `OCV001Help` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `OCV-001Help reserved input occupied` uses `expression`.`IsNotEmpty` with {value: ctx["input"]}
-- `OCV-001Help other command` uses `expression`.`NotEquals` with {value: ctx["command"], target: ctx["help"]}
+- `OCV-001Help reserved input occupied` 는 {value: 맥락["input"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+- `OCV-001Help other command` 는 {value: 맥락["command"], target: 맥락["help"]} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `OCV-001Help`
-  1. `OCV-001Help reserved input occupied` is a general rule
-  2. `OCV-001Help other command` is an except rule
-  3. don't `OCV-001Help reserved input occupied` when `OCV-001Help other command`
+- `OCV-001Help` 의 경우에
+  1. `OCV-001Help reserved input occupied` 는 일반 규칙이다
+  2. `OCV-001Help other command` 는 예외 규칙이다
+  3. `OCV-001Help other command` 면 `OCV-001Help reserved input occupied` 무효다

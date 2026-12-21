@@ -2,28 +2,28 @@
 
 Hurl sends no body to an operation whose request body is required, yet expects a 2xx status
 
-## tango:Subject
+## tango:주제
 
-- this document is `HUOAV004` of `huoa`
+- 이 문서는 `huoa` 의 `HUOAV004` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `HUOAV004 required body is true` uses `expression`.`IsTrue` with {value: ctx["requiredBody"]}
-- `HUOAV004 status class differs from 2` uses `expression`.`NotEquals` with {value: ctx["statusClass"], target: 2}
-- `HUOAV004 operation found is false` uses `expression`.`IsNotTrue` with {value: ctx["operationFound"]}
-- `HUOAV004 request body is true` uses `expression`.`IsTrue` with {value: ctx["requestBody"]}
+- `HUOAV004 required body is true` 는 {value: 맥락["requiredBody"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `HUOAV004 status class differs from 2` 는 {value: 맥락["statusClass"], target: 2} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
+- `HUOAV004 operation found is false` 는 {value: 맥락["operationFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `HUOAV004 request body is true` 는 {value: 맥락["requestBody"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `HUOAV-004`
-  1. `HUOAV004 required body is true` is a general rule
-  2. `HUOAV004 status class differs from 2` is an except rule
-  3. `HUOAV004 operation found is false` is an except rule
-  4. `HUOAV004 request body is true` is an except rule
-  5. don't `HUOAV004 required body is true` when `HUOAV004 status class differs from 2`
-  6. don't `HUOAV004 required body is true` when `HUOAV004 operation found is false`
-  7. don't `HUOAV004 required body is true` when `HUOAV004 request body is true`
+- `HUOAV-004` 의 경우에
+  1. `HUOAV004 required body is true` 는 일반 규칙이다
+  2. `HUOAV004 status class differs from 2` 는 예외 규칙이다
+  3. `HUOAV004 operation found is false` 는 예외 규칙이다
+  4. `HUOAV004 request body is true` 는 예외 규칙이다
+  5. `HUOAV004 status class differs from 2` 면 `HUOAV004 required body is true` 무효다
+  6. `HUOAV004 operation found is false` 면 `HUOAV004 required body is true` 무효다
+  7. `HUOAV004 request body is true` 면 `HUOAV004 required body is true` 무효다

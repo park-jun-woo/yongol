@@ -2,28 +2,28 @@
 
 Hurl expects a status that the called OpenAPI operation does not declare
 
-## tango:Subject
+## tango:주제
 
-- this document is `HUOAV002` of `huoa`
+- 이 문서는 `huoa` 의 `HUOAV002` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `HUOAV002 response found is true` uses `expression`.`IsTrue` with {value: ctx["responseFound"]}
-- `HUOAV002 operation found is false` uses `expression`.`IsNotTrue` with {value: ctx["operationFound"]}
-- `HUOAV002 status any is true` uses `expression`.`IsTrue` with {value: ctx["statusAny"]}
-- `HUOAV002 declared response is true` uses `expression`.`IsTrue` with {value: ctx["declaredResponse"]}
+- `HUOAV002 response found is true` 는 {value: 맥락["responseFound"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `HUOAV002 operation found is false` 는 {value: 맥락["operationFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `HUOAV002 status any is true` 는 {value: 맥락["statusAny"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `HUOAV002 declared response is true` 는 {value: 맥락["declaredResponse"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `HUOAV-002`
-  1. `HUOAV002 response found is true` is a general rule
-  2. `HUOAV002 operation found is false` is an except rule
-  3. `HUOAV002 status any is true` is an except rule
-  4. `HUOAV002 declared response is true` is an except rule
-  5. don't `HUOAV002 response found is true` when `HUOAV002 operation found is false`
-  6. don't `HUOAV002 response found is true` when `HUOAV002 status any is true`
-  7. don't `HUOAV002 response found is true` when `HUOAV002 declared response is true`
+- `HUOAV-002` 의 경우에
+  1. `HUOAV002 response found is true` 는 일반 규칙이다
+  2. `HUOAV002 operation found is false` 는 예외 규칙이다
+  3. `HUOAV002 status any is true` 는 예외 규칙이다
+  4. `HUOAV002 declared response is true` 는 예외 규칙이다
+  5. `HUOAV002 operation found is false` 면 `HUOAV002 response found is true` 무효다
+  6. `HUOAV002 status any is true` 면 `HUOAV002 response found is true` 무효다
+  7. `HUOAV002 declared response is true` 면 `HUOAV002 response found is true` 무효다

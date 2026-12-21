@@ -2,25 +2,25 @@
 
 claim type does not fit the type of its user_table column (uuid UUID, string TEXT/VARCHAR, int64 BIGINT, int32 INTEGER, bool BOOLEAN, []string TEXT[])
 
-## tango:Subject
+## tango:주제
 
-- this document is `PGMFV003` of `pgmf`
+- 이 문서는 `pgmf` 의 `PGMFV003` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `PGMFV003 claim type absent from column types` uses `expression`.`IsNotIn` with {value: ctx["claimType"], list: ctx["columnTypes"]}
-- `PGMFV003 column types is empty` uses `expression`.`Equals` with {value: ctx["columnCount"], target: 0}
-- `PGMFV003 claim type absent from uuid,string,int32,int64,bool,[]string` uses `expression`.`IsNotIn` with {value: ctx["claimType"], list: "uuid,string,int32,int64,bool,[]string"}
+- `PGMFV003 claim type absent from column types` 는 {value: 맥락["claimType"], list: 맥락["columnTypes"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `PGMFV003 column types is empty` 는 {value: 맥락["columnCount"], target: 0} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `PGMFV003 claim type absent from uuid,string,int32,int64,bool,[]string` 는 {value: 맥락["claimType"], list: "uuid,string,int32,int64,bool,[]string"} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `PGMFV-003`
-  1. `PGMFV003 claim type absent from column types` is a general rule
-  2. `PGMFV003 column types is empty` is an except rule
-  3. `PGMFV003 claim type absent from uuid,string,int32,int64,bool,[]string` is an except rule
-  4. don't `PGMFV003 claim type absent from column types` when `PGMFV003 column types is empty`
-  5. don't `PGMFV003 claim type absent from column types` when `PGMFV003 claim type absent from uuid,string,int32,int64,bool,[]string`
+- `PGMFV-003` 의 경우에
+  1. `PGMFV003 claim type absent from column types` 는 일반 규칙이다
+  2. `PGMFV003 column types is empty` 는 예외 규칙이다
+  3. `PGMFV003 claim type absent from uuid,string,int32,int64,bool,[]string` 는 예외 규칙이다
+  4. `PGMFV003 column types is empty` 면 `PGMFV003 claim type absent from column types` 무효다
+  5. `PGMFV003 claim type absent from uuid,string,int32,int64,bool,[]string` 면 `PGMFV003 claim type absent from column types` 무효다

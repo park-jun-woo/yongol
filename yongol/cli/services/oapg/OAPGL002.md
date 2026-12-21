@@ -2,25 +2,25 @@
 
 column of a table is no property of the OpenAPI schema that names the table
 
-## tango:Subject
+## tango:주제
 
-- this document is `OAPGL002` of `oapg`
+- 이 문서는 `oapg` 의 `OAPGL002` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `OAPGL-002 column outside properties` uses `expression`.`IsNotIn` with {value: ctx["column"], list: ctx["properties"]}
-- `OAPGL-002 sensitive` uses `expression`.`IsTrue` with {value: ctx["sensitive"]}
-- `OAPGL-002 archived` uses `expression`.`IsTrue` with {value: ctx["archived"]}
+- `OAPGL-002 column outside properties` 는 {value: 맥락["column"], list: 맥락["properties"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `OAPGL-002 sensitive` 는 {value: 맥락["sensitive"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `OAPGL-002 archived` 는 {value: 맥락["archived"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `OAPGL-002`
-  1. `OAPGL-002 column outside properties` is a general rule
-  2. `OAPGL-002 sensitive` is an except rule
-  3. `OAPGL-002 archived` is an except rule
-  4. don't `OAPGL-002 column outside properties` when `OAPGL-002 sensitive`
-  5. don't `OAPGL-002 column outside properties` when `OAPGL-002 archived`
+- `OAPGL-002` 의 경우에
+  1. `OAPGL-002 column outside properties` 는 일반 규칙이다
+  2. `OAPGL-002 sensitive` 는 예외 규칙이다
+  3. `OAPGL-002 archived` 는 예외 규칙이다
+  4. `OAPGL-002 sensitive` 면 `OAPGL-002 column outside properties` 무효다
+  5. `OAPGL-002 archived` 면 `OAPGL-002 column outside properties` 무효다

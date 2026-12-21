@@ -2,28 +2,28 @@
 
 a yongol/model do's UPDATE sets a resource table's state column, but the flow document judges no transition case of that table
 
-## tango:Subject
+## tango:주제
 
-- this document is `TGMOL001` of `tgmo`
+- 이 문서는 `tgmo` 의 `TGMOL001` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `TGMOL-001 writes exceed SQL guarded writes` uses `expression`.`IsGreaterThan` with {value: ctx["writes"], target: ctx["guarded"]}
-- `TGMOL-001 judged` uses `expression`.`IsTrue` with {value: ctx["judged"]}
-- `TGMOL-001 not doCall` uses `expression`.`IsNotTrue` with {value: ctx["doCall"]}
-- `TGMOL-001 emptyColumn` uses `expression`.`IsEmpty` with {value: ctx["column"]}
+- `TGMOL-001 writes exceed SQL guarded writes` 는 {value: 맥락["writes"], target: 맥락["guarded"]} 을 기준으로 하는 `expression`.`IsGreaterThan` 쓰는 규칙이다
+- `TGMOL-001 judged` 는 {value: 맥락["judged"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `TGMOL-001 not doCall` 는 {value: 맥락["doCall"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `TGMOL-001 emptyColumn` 는 {value: 맥락["column"]} 을 기준으로 하는 `expression`.`IsEmpty` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `TGMOL-001`
-  1. `TGMOL-001 writes exceed SQL guarded writes` is a general rule
-  2. `TGMOL-001 judged` is an except rule
-  3. `TGMOL-001 not doCall` is an except rule
-  4. `TGMOL-001 emptyColumn` is an except rule
-  5. don't `TGMOL-001 writes exceed SQL guarded writes` when `TGMOL-001 judged`
-  6. don't `TGMOL-001 writes exceed SQL guarded writes` when `TGMOL-001 not doCall`
-  7. don't `TGMOL-001 writes exceed SQL guarded writes` when `TGMOL-001 emptyColumn`
+- `TGMOL-001` 의 경우에
+  1. `TGMOL-001 writes exceed SQL guarded writes` 는 일반 규칙이다
+  2. `TGMOL-001 judged` 는 예외 규칙이다
+  3. `TGMOL-001 not doCall` 는 예외 규칙이다
+  4. `TGMOL-001 emptyColumn` 는 예외 규칙이다
+  5. `TGMOL-001 judged` 면 `TGMOL-001 writes exceed SQL guarded writes` 무효다
+  6. `TGMOL-001 not doCall` 면 `TGMOL-001 writes exceed SQL guarded writes` 무효다
+  7. `TGMOL-001 emptyColumn` 면 `TGMOL-001 writes exceed SQL guarded writes` 무효다

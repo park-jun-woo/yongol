@@ -2,37 +2,37 @@
 
 value type of a data-in entry of a component does not fit the prop type of its contract
 
-## tango:Subject
+## tango:주제
 
-- this document is `STOAV019` of `stoa`
+- 이 문서는 `stoa` 의 `STOAV019` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `STOAV019 source kind absent from target kinds` uses `expression`.`IsNotIn` with {value: ctx["sourceKind"], list: ctx["targetKinds"]}
-- `STOAV019 source known is false` uses `expression`.`IsNotTrue` with {value: ctx["sourceKnown"]}
-- `STOAV019 target known is false` uses `expression`.`IsNotTrue` with {value: ctx["targetKnown"]}
-- `STOAV019 source kind equals null` uses `expression`.`Equals` with {value: ctx["sourceKind"], target: "null"}
-- `STOAV019 nullable is false` uses `expression`.`IsNotTrue` with {value: ctx["nullable"]}
-- `STOAV019 source kind equals integer` uses `expression`.`Equals` with {value: ctx["sourceKind"], target: "integer"}
-- `STOAV019 number allowed is false` uses `expression`.`IsNotTrue` with {value: ctx["numberAllowed"]}
+- `STOAV019 source kind absent from target kinds` 는 {value: 맥락["sourceKind"], list: 맥락["targetKinds"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `STOAV019 source known is false` 는 {value: 맥락["sourceKnown"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `STOAV019 target known is false` 는 {value: 맥락["targetKnown"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `STOAV019 source kind equals null` 는 {value: 맥락["sourceKind"], target: "null"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `STOAV019 nullable is false` 는 {value: 맥락["nullable"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `STOAV019 source kind equals integer` 는 {value: 맥락["sourceKind"], target: "integer"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `STOAV019 number allowed is false` 는 {value: 맥락["numberAllowed"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `STOAV-019`
-  1. `STOAV019 source kind absent from target kinds` is a general rule
-  2. `STOAV019 source known is false` is an except rule
-  3. `STOAV019 target known is false` is an except rule
-  4. `STOAV019 source kind equals null` is an except rule
-  5. `STOAV019 nullable is false` is an except rule
-  6. `STOAV019 source kind equals integer` is an except rule
-  7. `STOAV019 number allowed is false` is an except rule
-  8. don't `STOAV019 source kind absent from target kinds` when `STOAV019 source known is false`
-  9. don't `STOAV019 source kind absent from target kinds` when `STOAV019 target known is false`
-  10. don't `STOAV019 source kind absent from target kinds` when `STOAV019 source kind equals null`
-  11. don't `STOAV019 source kind equals null` when `STOAV019 nullable is false`
-  12. don't `STOAV019 source kind absent from target kinds` when `STOAV019 source kind equals integer`
-  13. don't `STOAV019 source kind equals integer` when `STOAV019 number allowed is false`
+- `STOAV-019` 의 경우에
+  1. `STOAV019 source kind absent from target kinds` 는 일반 규칙이다
+  2. `STOAV019 source known is false` 는 예외 규칙이다
+  3. `STOAV019 target known is false` 는 예외 규칙이다
+  4. `STOAV019 source kind equals null` 는 예외 규칙이다
+  5. `STOAV019 nullable is false` 는 예외 규칙이다
+  6. `STOAV019 source kind equals integer` 는 예외 규칙이다
+  7. `STOAV019 number allowed is false` 는 예외 규칙이다
+  8. `STOAV019 source known is false` 면 `STOAV019 source kind absent from target kinds` 무효다
+  9. `STOAV019 target known is false` 면 `STOAV019 source kind absent from target kinds` 무효다
+  10. `STOAV019 source kind equals null` 면 `STOAV019 source kind absent from target kinds` 무효다
+  11. `STOAV019 nullable is false` 면 `STOAV019 source kind equals null` 무효다
+  12. `STOAV019 source kind equals integer` 면 `STOAV019 source kind absent from target kinds` 무효다
+  13. `STOAV019 number allowed is false` 면 `STOAV019 source kind equals integer` 무효다

@@ -2,19 +2,19 @@
 
 data-fetch, data-action or data-logout names an operationId that the OpenAPI document of its app does not have
 
-## tango:Subject
+## tango:주제
 
-- this document is `STOAV010` of `stoa`
+- 이 문서는 `stoa` 의 `STOAV010` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `STOAV010 operation not found` uses `expression`.`IsNotTrue` with {value: ctx["operationFound"]}
+- `STOAV010 operation not found` 는 {value: 맥락["operationFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `STOAV-010`
-  1. `STOAV010 operation not found` is a general rule
+- `STOAV-010` 의 경우에
+  1. `STOAV010 operation not found` 는 일반 규칙이다

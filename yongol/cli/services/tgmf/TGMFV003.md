@@ -2,22 +2,22 @@
 
 claims object of auth.IssueToken or auth.RefreshToken writes a key that backend.auth.claims does not declare
 
-## tango:Subject
+## tango:주제
 
-- this document is `TGMFV003` of `tgmf`
+- 이 문서는 `tgmf` 의 `TGMFV003` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `TGMFV-003 key outside claims` uses `expression`.`IsNotIn` with {value: ctx["key"], list: ctx["claims"]}
-- `TGMFV-003 not auth` uses `expression`.`IsNotTrue` with {value: ctx["auth"]}
+- `TGMFV-003 key outside claims` 는 {value: 맥락["key"], list: 맥락["claims"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `TGMFV-003 not auth` 는 {value: 맥락["auth"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `TGMFV-003`
-  1. `TGMFV-003 key outside claims` is a general rule
-  2. `TGMFV-003 not auth` is an except rule
-  3. don't `TGMFV-003 key outside claims` when `TGMFV-003 not auth`
+- `TGMFV-003` 의 경우에
+  1. `TGMFV-003 key outside claims` 는 일반 규칙이다
+  2. `TGMFV-003 not auth` 는 예외 규칙이다
+  3. `TGMFV-003 not auth` 면 `TGMFV-003 key outside claims` 무효다

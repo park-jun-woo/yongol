@@ -1,20 +1,20 @@
-## tango:Subject
+## tango:주제
 
-- this document is `Diagnostics` of `project`
+- 이 문서는 `project` 의 `Diagnostics` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `errors found` uses `expression`.`IsGreaterThan` with {value: ctx["checks"], target: 0}
-- `warnings found` uses `expression`.`IsGreaterThan` with {value: ctx["lints"], target: 0}
+- `errors found` 는 {value: 맥락["checks"], target: 0} 을 기준으로 하는 `expression`.`IsGreaterThan` 쓰는 규칙이다
+- `warnings found` 는 {value: 맥락["lints"], target: 0} 을 기준으로 하는 `expression`.`IsGreaterThan` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `check failed`
-  1. `errors found` is a general rule
+- `check failed` 의 경우에
+  1. `errors found` 는 일반 규칙이다
 
-- in case of `lint failed`
-  1. `warnings found` is a general rule
+- `lint failed` 의 경우에
+  1. `warnings found` 는 일반 규칙이다

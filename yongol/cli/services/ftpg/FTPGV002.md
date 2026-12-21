@@ -2,25 +2,25 @@
 
 features table B belongs_to A, but DDL table B has no foreign key referencing A
 
-## tango:Subject
+## tango:주제
 
-- this document is `FTPGV002` of `ftpg`
+- 이 문서는 `ftpg` 의 `FTPGV002` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `FTPGV002 foreign key absent` uses `expression`.`IsNotTrue` with {value: ctx["foreignKeyFound"]}
-- `FTPGV002 child table absent` uses `expression`.`IsNotTrue` with {value: ctx["childFound"]}
-- `FTPGV002 parent table absent` uses `expression`.`IsNotTrue` with {value: ctx["parentFound"]}
+- `FTPGV002 foreign key absent` 는 {value: 맥락["foreignKeyFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `FTPGV002 child table absent` 는 {value: 맥락["childFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `FTPGV002 parent table absent` 는 {value: 맥락["parentFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `FTPGV-002`
-  1. `FTPGV002 foreign key absent` is a general rule
-  2. `FTPGV002 child table absent` is an except rule
-  3. `FTPGV002 parent table absent` is an except rule
-  4. don't `FTPGV002 foreign key absent` when `FTPGV002 child table absent`
-  5. don't `FTPGV002 foreign key absent` when `FTPGV002 parent table absent`
+- `FTPGV-002` 의 경우에
+  1. `FTPGV002 foreign key absent` 는 일반 규칙이다
+  2. `FTPGV002 child table absent` 는 예외 규칙이다
+  3. `FTPGV002 parent table absent` 는 예외 규칙이다
+  4. `FTPGV002 child table absent` 면 `FTPGV002 foreign key absent` 무효다
+  5. `FTPGV002 parent table absent` 면 `FTPGV002 foreign key absent` 무효다

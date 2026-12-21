@@ -2,22 +2,22 @@
 
 Diagnostic commands reserve the catalog input.
 
-## tango:Subject
+## tango:주제
 
-- this document is `OCV001Catalog` of `opencli`
+- 이 문서는 `opencli` 의 `OCV001Catalog` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `OCV-001Catalog diagnostics declared` uses `expression`.`IsGreaterThan` with {value: ctx["diagnostics"], target: 0}
-- `OCV-001Catalog catalog free` uses `expression`.`IsEmpty` with {value: ctx["catalog"]}
+- `OCV-001Catalog diagnostics declared` 는 {value: 맥락["diagnostics"], target: 0} 을 기준으로 하는 `expression`.`IsGreaterThan` 쓰는 규칙이다
+- `OCV-001Catalog catalog free` 는 {value: 맥락["catalog"]} 을 기준으로 하는 `expression`.`IsEmpty` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `OCV-001Catalog`
-  1. `OCV-001Catalog diagnostics declared` is a general rule
-  2. `OCV-001Catalog catalog free` is an except rule
-  3. don't `OCV-001Catalog diagnostics declared` when `OCV-001Catalog catalog free`
+- `OCV-001Catalog` 의 경우에
+  1. `OCV-001Catalog diagnostics declared` 는 일반 규칙이다
+  2. `OCV-001Catalog catalog free` 는 예외 규칙이다
+  3. `OCV-001Catalog catalog free` 면 `OCV-001Catalog diagnostics declared` 무효다

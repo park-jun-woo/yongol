@@ -1,31 +1,31 @@
-## tango:Subject
+## tango:주제
 
-- this document is `CSSTL002` of `csst`
+- 이 문서는 `csst` 의 `CSSTL002` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `color token` uses `expression`.`Equals` with {value: ctx["namespace"], target: "color"}
-- `color site missing` uses `expression`.`Equals` with {value: ctx["sites"], target: 0}
-- `color reset` uses `expression`.`IsTrue` with {value: ctx["reset"]}
-- `color subproperty` uses `expression`.`IsNotEmpty` with {value: ctx["sub"]}
-- `color key missing` uses `expression`.`IsEmpty` with {value: ctx["key"]}
-- `color referenced` uses `expression`.`IsTrue` with {value: ctx["used"]}
+- `color token` 는 {value: 맥락["namespace"], target: "color"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `color site missing` 는 {value: 맥락["sites"], target: 0} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `color reset` 는 {value: 맥락["reset"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `color subproperty` 는 {value: 맥락["sub"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+- `color key missing` 는 {value: 맥락["key"]} 을 기준으로 하는 `expression`.`IsEmpty` 쓰는 규칙이다
+- `color referenced` 는 {value: 맥락["used"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `CSSTL-002`
-  1. `color token` is a general rule
-  2. `color site missing` is an except rule
-  3. `color reset` is an except rule
-  4. `color subproperty` is an except rule
-  5. `color key missing` is an except rule
-  6. `color referenced` is an except rule
-  7. don't `color token` when `color site missing`
-  8. don't `color token` when `color reset`
-  9. don't `color token` when `color subproperty`
-  10. don't `color token` when `color key missing`
-  11. don't `color token` when `color referenced`
+- `CSSTL-002` 의 경우에
+  1. `color token` 는 일반 규칙이다
+  2. `color site missing` 는 예외 규칙이다
+  3. `color reset` 는 예외 규칙이다
+  4. `color subproperty` 는 예외 규칙이다
+  5. `color key missing` 는 예외 규칙이다
+  6. `color referenced` 는 예외 규칙이다
+  7. `color site missing` 면 `color token` 무효다
+  8. `color reset` 면 `color token` 무효다
+  9. `color subproperty` 면 `color token` 무효다
+  10. `color key missing` 면 `color token` 무효다
+  11. `color referenced` 면 `color token` 무효다

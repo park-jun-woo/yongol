@@ -2,19 +2,19 @@
 
 Cobra accepts at most one shorthand per flag.
 
-## tango:Subject
+## tango:주제
 
-- this document is `OCV001Aliases` of `opencli`
+- 이 문서는 `opencli` 의 `OCV001Aliases` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `OCV-001Aliases too many aliases` uses `expression`.`IsGreaterThan` with {value: ctx["aliases"], target: 1}
+- `OCV-001Aliases too many aliases` 는 {value: 맥락["aliases"], target: 1} 을 기준으로 하는 `expression`.`IsGreaterThan` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `OCV-001Aliases`
-  1. `OCV-001Aliases too many aliases` is a general rule
+- `OCV-001Aliases` 의 경우에
+  1. `OCV-001Aliases too many aliases` 는 일반 규칙이다

@@ -2,22 +2,22 @@
 
 tests/smoke.hurl has no request that calls an OpenAPI operation
 
-## tango:Subject
+## tango:주제
 
-- this document is `HUOAV007` of `huoa`
+- 이 문서는 `huoa` 의 `HUOAV007` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `HUOAV007 called is false` uses `expression`.`IsNotTrue` with {value: ctx["called"]}
-- `HUOAV007 smoke is false` uses `expression`.`IsNotTrue` with {value: ctx["smoke"]}
+- `HUOAV007 called is false` 는 {value: 맥락["called"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `HUOAV007 smoke is false` 는 {value: 맥락["smoke"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `HUOAV-007`
-  1. `HUOAV007 called is false` is a general rule
-  2. `HUOAV007 smoke is false` is an except rule
-  3. don't `HUOAV007 called is false` when `HUOAV007 smoke is false`
+- `HUOAV-007` 의 경우에
+  1. `HUOAV007 called is false` 는 일반 규칙이다
+  2. `HUOAV007 smoke is false` 는 예외 규칙이다
+  3. `HUOAV007 smoke is false` 면 `HUOAV007 called is false` 무효다

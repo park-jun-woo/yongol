@@ -2,25 +2,25 @@
 
 Hurl JSON request body leaves out a property the request schema requires, yet expects a 2xx status
 
-## tango:Subject
+## tango:주제
 
-- this document is `HUOAV005` of `huoa`
+- 이 문서는 `huoa` 의 `HUOAV005` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `HUOAV005 required key missing` uses `expression`.`IsNotTrue` with {value: ctx["keyFound"]}
-- `HUOAV005 status class differs from 2` uses `expression`.`NotEquals` with {value: ctx["statusClass"], target: 2}
-- `HUOAV005 keys unknown` uses `expression`.`IsNotTrue` with {value: ctx["keysKnown"]}
+- `HUOAV005 required key missing` 는 {value: 맥락["keyFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `HUOAV005 status class differs from 2` 는 {value: 맥락["statusClass"], target: 2} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
+- `HUOAV005 keys unknown` 는 {value: 맥락["keysKnown"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `HUOAV-005`
-  1. `HUOAV005 required key missing` is a general rule
-  2. `HUOAV005 status class differs from 2` is an except rule
-  3. `HUOAV005 keys unknown` is an except rule
-  4. don't `HUOAV005 required key missing` when `HUOAV005 status class differs from 2`
-  5. don't `HUOAV005 required key missing` when `HUOAV005 keys unknown`
+- `HUOAV-005` 의 경우에
+  1. `HUOAV005 required key missing` 는 일반 규칙이다
+  2. `HUOAV005 status class differs from 2` 는 예외 규칙이다
+  3. `HUOAV005 keys unknown` 는 예외 규칙이다
+  4. `HUOAV005 status class differs from 2` 면 `HUOAV005 required key missing` 무효다
+  5. `HUOAV005 keys unknown` 면 `HUOAV005 required key missing` 무효다

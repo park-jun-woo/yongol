@@ -2,25 +2,25 @@
 
 rejection do (errors Response) of an operation document uses a code its operation does not declare, or declares without an application/json body schema
 
-## tango:Subject
+## tango:주제
 
-- this document is `OATGV004` of `oatg`
+- 이 문서는 `oatg` 의 `OATGV004` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `OATGV-004 rejection` uses `expression`.`IsTrue` with {value: true}
-- `OATGV-004 json schema` uses `expression`.`IsTrue` with {value: ctx["hasJsonSchema"]}
-- `OATGV-004 undeclared` uses `expression`.`IsNotTrue` with {value: ctx["declared"]}
+- `OATGV-004 rejection` 는 {value: true} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `OATGV-004 json schema` 는 {value: 맥락["hasJsonSchema"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `OATGV-004 undeclared` 는 {value: 맥락["declared"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `OATGV-004`
-  1. `OATGV-004 rejection` is a general rule
-  2. `OATGV-004 json schema` is an except rule
-  3. `OATGV-004 undeclared` is an except rule
-  4. don't `OATGV-004 rejection` when `OATGV-004 json schema`
-  5. don't `OATGV-004 json schema` when `OATGV-004 undeclared`
+- `OATGV-004` 의 경우에
+  1. `OATGV-004 rejection` 는 일반 규칙이다
+  2. `OATGV-004 json schema` 는 예외 규칙이다
+  3. `OATGV-004 undeclared` 는 예외 규칙이다
+  4. `OATGV-004 json schema` 면 `OATGV-004 rejection` 무효다
+  5. `OATGV-004 undeclared` 면 `OATGV-004 json schema` 무효다

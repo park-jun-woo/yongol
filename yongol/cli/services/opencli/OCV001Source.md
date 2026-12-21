@@ -2,19 +2,19 @@
 
 Only environment variables are supported as alternative flag sources.
 
-## tango:Subject
+## tango:주제
 
-- this document is `OCV001Source` of `opencli`
+- 이 문서는 `opencli` 의 `OCV001Source` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `OCV-001Source unsupported source` uses `expression`.`NotEquals` with {value: ctx["source"], target: "$ENV"}
+- `OCV-001Source unsupported source` 는 {value: 맥락["source"], target: "$ENV"} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `OCV-001Source`
-  1. `OCV-001Source unsupported source` is a general rule
+- `OCV-001Source` 의 경우에
+  1. `OCV-001Source unsupported source` 는 일반 규칙이다

@@ -1,23 +1,23 @@
-## tango:Subject
+## tango:주제
 
-- this document is `Help` of `reference`
+- 이 문서는 `reference` 의 `Help` 이다
 
-## tango:See
+## tango:참조
 
-- see `engine` from `yongolcore/cli`
-- see `expression` from `tangostd/expression`
+- `engine` 는 `yongolcore/cli` 에서 참조한다
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `invocation error` uses `expression`.`IsNotEmpty` with {value: ctx["request"]["usage-error"]}
+- `invocation error` 는 {value: 맥락["request"]["usage-error"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `invalid invocation`
-  1. `invocation error` is a general rule
+- `invalid invocation` 의 경우에
+  1. `invocation error` 는 일반 규칙이다
 
-## tango:Provides
+## tango:업무
 
-- provides `Help`
-  1. do `engine`.`ReportUsage` with {problem: ctx["request"]["usage-error"]} when `invalid invocation`
-  2. do `engine`.`Overview` unless `invalid invocation`
+- `Help` 를 한다면
+  1. `invalid invocation` 면 {problem: 맥락["request"]["usage-error"]} 로 `engine`.`ReportUsage` 한다
+  2. `invalid invocation` 가 아니면 `engine`.`Overview` 한다

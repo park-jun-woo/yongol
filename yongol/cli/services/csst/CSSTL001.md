@@ -1,22 +1,22 @@
-## tango:Subject
+## tango:주제
 
-- this document is `CSSTL001` of `csst`
+- 이 문서는 `csst` 의 `CSSTL001` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `site inspected` uses `expression`.`IsGreaterThan` with {value: ctx["sites"], target: 0}
-- `class referenced` uses `expression`.`IsTrue` with {value: ctx["referenced"]}
-- `implementation names class` uses `expression`.`IsTrue` with {value: ctx["mentioned"]}
+- `site inspected` 는 {value: 맥락["sites"], target: 0} 을 기준으로 하는 `expression`.`IsGreaterThan` 쓰는 규칙이다
+- `class referenced` 는 {value: 맥락["referenced"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `implementation names class` 는 {value: 맥락["mentioned"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `CSSTL-001`
-  1. `site inspected` is a general rule
-  2. `class referenced` is an except rule
-  3. `implementation names class` is an except rule
-  4. don't `site inspected` when `class referenced`
-  5. don't `site inspected` when `implementation names class`
+- `CSSTL-001` 의 경우에
+  1. `site inspected` 는 일반 규칙이다
+  2. `class referenced` 는 예외 규칙이다
+  3. `implementation names class` 는 예외 규칙이다
+  4. `class referenced` 면 `site inspected` 무효다
+  5. `implementation names class` 면 `site inspected` 무효다

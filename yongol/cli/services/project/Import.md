@@ -1,12 +1,12 @@
-## tango:Subject
+## tango:주제
 
-- this document is `Import` of `project`
+- 이 문서는 `project` 의 `Import` 이다
 
-## tango:See
+## tango:참조
 
-- see `engine` from `yongolcore/cli`
+- `engine` 는 `yongolcore/cli` 에서 참조한다
 
-## tango:Provides
+## tango:업무
 
-- provides `Import`
-  1. do `engine`.`Import` with {args: ctx["request"]["paths"]}
+- `Import` 를 한다면
+  1. {args: 맥락["request"]["paths"]} 로 `engine`.`Import` 한다

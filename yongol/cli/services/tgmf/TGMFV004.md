@@ -2,25 +2,25 @@
 
 TANGO document refers to tangostd/session, tangostd/cache or tangostd/file, but manifest.yaml has no session:, cache: or file: block for it
 
-## tango:Subject
+## tango:주제
 
-- this document is `TGMFV004` of `tgmf`
+- 이 문서는 `tgmf` 의 `TGMFV004` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `TGMFV-004 backend outside declared` uses `expression`.`IsNotIn` with {value: ctx["backend"], list: ctx["declared"]}
-- `TGMFV-004 backend outside builtins` uses `expression`.`IsNotIn` with {value: ctx["backend"], list: ctx["builtins"]}
-- `TGMFV-004 not tangostd` uses `expression`.`IsNotTrue` with {value: ctx["standard"]}
+- `TGMFV-004 backend outside declared` 는 {value: 맥락["backend"], list: 맥락["declared"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `TGMFV-004 backend outside builtins` 는 {value: 맥락["backend"], list: 맥락["builtins"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `TGMFV-004 not tangostd` 는 {value: 맥락["standard"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `TGMFV-004`
-  1. `TGMFV-004 backend outside declared` is a general rule
-  2. `TGMFV-004 backend outside builtins` is an except rule
-  3. `TGMFV-004 not tangostd` is an except rule
-  4. don't `TGMFV-004 backend outside declared` when `TGMFV-004 backend outside builtins`
-  5. don't `TGMFV-004 backend outside declared` when `TGMFV-004 not tangostd`
+- `TGMFV-004` 의 경우에
+  1. `TGMFV-004 backend outside declared` 는 일반 규칙이다
+  2. `TGMFV-004 backend outside builtins` 는 예외 규칙이다
+  3. `TGMFV-004 not tangostd` 는 예외 규칙이다
+  4. `TGMFV-004 backend outside builtins` 면 `TGMFV-004 backend outside declared` 무효다
+  5. `TGMFV-004 not tangostd` 면 `TGMFV-004 backend outside declared` 무효다

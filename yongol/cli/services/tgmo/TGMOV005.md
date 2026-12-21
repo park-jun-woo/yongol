@@ -2,22 +2,22 @@
 
 yongol/model do writes an output of a :exec query, which returns nothing
 
-## tango:Subject
+## tango:주제
 
-- this document is `TGMOV005` of `tgmo`
+- 이 문서는 `tgmo` 의 `TGMOV005` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `TGMOV-005 outputs above 0` uses `expression`.`IsGreaterThan` with {value: ctx["outputs"], target: 0}
-- `TGMOV-005 command differs from exec` uses `expression`.`NotEquals` with {value: ctx["command"], target: "exec"}
+- `TGMOV-005 outputs above 0` 은 {value: 맥락["outputs"], target: 0} 을 기준으로 하는 `expression`.`IsGreaterThan` 쓰는 규칙이다
+- `TGMOV-005 command differs from exec` 는 {value: 맥락["command"], target: "exec"} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `TGMOV-005`
-  1. `TGMOV-005 outputs above 0` is a general rule
-  2. `TGMOV-005 command differs from exec` is an except rule
-  3. don't `TGMOV-005 outputs above 0` when `TGMOV-005 command differs from exec`
+- `TGMOV-005` 의 경우에
+  1. `TGMOV-005 outputs above 0` 은 일반 규칙이다
+  2. `TGMOV-005 command differs from exec` 는 예외 규칙이다
+  3. `TGMOV-005 command differs from exec` 면 `TGMOV-005 outputs above 0` 무효다

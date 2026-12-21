@@ -1,13 +1,13 @@
-## tango:Subject
+## tango:주제
 
-- this document is `OpencliCheck` of `project`
+- 이 문서는 `project` 의 `OpencliCheck` 이다
 
-## tango:See
+## tango:참조
 
-- see `engine` from `yongolcore/cli`
+- `engine` 는 `yongolcore/cli` 에서 참조한다
 
-## tango:Provides
+## tango:업무
 
-- provides `OpencliCheck`
-  1. do `engine`.`CheckSSOT` with {name: "opencli", args: ctx["request"]["paths"], query: ctx["query"]} into {checks: ctx["checks"]}
-  2. do `engine`.`RejectCheck` when `check failed`
+- `OpencliCheck` 를 한다면
+  1. {name: "opencli", args: 맥락["request"]["paths"], query: 맥락["query"]} 로 `engine`.`CheckSSOT` 해서 {checks: 맥락["checks"]} 에 쓴다
+  2. `check failed` 면 `engine`.`RejectCheck` 한다

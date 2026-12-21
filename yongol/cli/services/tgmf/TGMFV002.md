@@ -2,22 +2,22 @@
 
 rule using policy.IsInRole names a role literal that is neither in the manifest roles nor a reserved role (guest, signed, admin)
 
-## tango:Subject
+## tango:주제
 
-- this document is `TGMFV002` of `tgmf`
+- 이 문서는 `tgmf` 의 `TGMFV002` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `TGMFV-002 role outside roles` uses `expression`.`IsNotIn` with {value: ctx["role"], list: ctx["roles"]}
-- `TGMFV-002 not role literal` uses `expression`.`IsNotTrue` with {value: ctx["literal"]}
+- `TGMFV-002 role outside roles` 는 {value: 맥락["role"], list: 맥락["roles"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `TGMFV-002 not role literal` 는 {value: 맥락["literal"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `TGMFV-002`
-  1. `TGMFV-002 role outside roles` is a general rule
-  2. `TGMFV-002 not role literal` is an except rule
-  3. don't `TGMFV-002 role outside roles` when `TGMFV-002 not role literal`
+- `TGMFV-002` 의 경우에
+  1. `TGMFV-002 role outside roles` 는 일반 규칙이다
+  2. `TGMFV-002 not role literal` 는 예외 규칙이다
+  3. `TGMFV-002 not role literal` 면 `TGMFV-002 role outside roles` 무효다

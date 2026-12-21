@@ -2,31 +2,31 @@
 
 response do of an operation document answers with a status its operation does not declare, or sends a JSON body where the declared response has none
 
-## tango:Subject
+## tango:주제
 
-- this document is `OATGV003` of `oatg`
+- 이 문서는 `oatg` 의 `OATGV003` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `OATGV-003 response call` uses `expression`.`IsTrue` with {value: true}
-- `OATGV-003 status declared` uses `expression`.`IsTrue` with {value: ctx["declared"]}
-- `OATGV-003 no success status` uses `expression`.`Equals` with {value: ctx["status"], target: 0}
-- `OATGV-003 json absent` uses `expression`.`IsNotTrue` with {value: ctx["hasJson"]}
-- `OATGV-003 no body` uses `expression`.`Equals` with {value: ctx["function"], target: "NoContent"}
+- `OATGV-003 response call` 는 {value: true} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `OATGV-003 status declared` 는 {value: 맥락["declared"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `OATGV-003 no success status` 는 {value: 맥락["status"], target: 0} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `OATGV-003 json absent` 는 {value: 맥락["hasJson"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `OATGV-003 no body` 는 {value: 맥락["function"], target: "NoContent"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `OATGV-003`
-  1. `OATGV-003 response call` is a general rule
-  2. `OATGV-003 status declared` is an except rule
-  3. `OATGV-003 no success status` is an except rule
-  4. `OATGV-003 json absent` is an except rule
-  5. `OATGV-003 no body` is an except rule
-  6. don't `OATGV-003 response call` when `OATGV-003 status declared`
-  7. don't `OATGV-003 status declared` when `OATGV-003 no success status`
-  8. don't `OATGV-003 status declared` when `OATGV-003 json absent`
-  9. don't `OATGV-003 json absent` when `OATGV-003 no body`
+- `OATGV-003` 의 경우에
+  1. `OATGV-003 response call` 는 일반 규칙이다
+  2. `OATGV-003 status declared` 는 예외 규칙이다
+  3. `OATGV-003 no success status` 는 예외 규칙이다
+  4. `OATGV-003 json absent` 는 예외 규칙이다
+  5. `OATGV-003 no body` 는 예외 규칙이다
+  6. `OATGV-003 status declared` 면 `OATGV-003 response call` 무효다
+  7. `OATGV-003 no success status` 면 `OATGV-003 status declared` 무효다
+  8. `OATGV-003 json absent` 면 `OATGV-003 status declared` 무효다
+  9. `OATGV-003 no body` 면 `OATGV-003 json absent` 무효다

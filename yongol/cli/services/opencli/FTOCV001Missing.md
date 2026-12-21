@@ -2,22 +2,22 @@
 
 Each feature operation needs a command in the controller.
 
-## tango:Subject
+## tango:주제
 
-- this document is `FTOCV001Missing` of `opencli`
+- 이 문서는 `opencli` 의 `FTOCV001Missing` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `FTOCV-001Missing feature operation` uses `expression`.`IsTrue` with {value: true}
-- `FTOCV-001Missing bound action` uses `expression`.`HasKey` with {value: ctx["actions"], key: ctx["operation"]}
+- `FTOCV-001Missing feature operation` 는 {value: true} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `FTOCV-001Missing bound action` 는 {value: 맥락["actions"], key: 맥락["operation"]} 을 기준으로 하는 `expression`.`HasKey` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `FTOCV-001Missing`
-  1. `FTOCV-001Missing feature operation` is a general rule
-  2. `FTOCV-001Missing bound action` is an except rule
-  3. don't `FTOCV-001Missing feature operation` when `FTOCV-001Missing bound action`
+- `FTOCV-001Missing` 의 경우에
+  1. `FTOCV-001Missing feature operation` 는 일반 규칙이다
+  2. `FTOCV-001Missing bound action` 는 예외 규칙이다
+  3. `FTOCV-001Missing bound action` 면 `FTOCV-001Missing feature operation` 무효다

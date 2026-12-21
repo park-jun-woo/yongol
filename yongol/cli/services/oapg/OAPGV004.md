@@ -2,34 +2,34 @@
 
 string property of a VARCHAR(n)/CHAR(n) column declares no maxLength or one above n
 
-## tango:Subject
+## tango:주제
 
-- this document is `OAPGV004` of `oapg`
+- 이 문서는 `oapg` 의 `OAPGV004` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `OAPGV-004 string column` uses `expression`.`Equals` with {value: ctx["columnKind"], target: "string"}
-- `OAPGV-004 unbounded` uses `expression`.`Equals` with {value: ctx["length"], target: 0}
-- `OAPGV-004 array` uses `expression`.`IsGreaterThan` with {value: ctx["arrayDims"], target: 0}
-- `OAPGV-004 other property` uses `expression`.`NotEquals` with {value: ctx["propertyType"], target: "string"}
-- `OAPGV-004 within limit` uses `expression`.`IsAtMost` with {value: ctx["maxLength"], target: ctx["length"]}
-- `OAPGV-004 limit omitted` uses `expression`.`IsNotTrue` with {value: ctx["specified"]}
+- `OAPGV-004 string column` 는 {value: 맥락["columnKind"], target: "string"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `OAPGV-004 unbounded` 는 {value: 맥락["length"], target: 0} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
+- `OAPGV-004 array` 는 {value: 맥락["arrayDims"], target: 0} 을 기준으로 하는 `expression`.`IsGreaterThan` 쓰는 규칙이다
+- `OAPGV-004 other property` 는 {value: 맥락["propertyType"], target: "string"} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
+- `OAPGV-004 within limit` 는 {value: 맥락["maxLength"], target: 맥락["length"]} 을 기준으로 하는 `expression`.`IsAtMost` 쓰는 규칙이다
+- `OAPGV-004 limit omitted` 는 {value: 맥락["specified"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `OAPGV-004`
-  1. `OAPGV-004 string column` is a general rule
-  2. `OAPGV-004 unbounded` is an except rule
-  3. `OAPGV-004 array` is an except rule
-  4. `OAPGV-004 other property` is an except rule
-  5. `OAPGV-004 within limit` is an except rule
-  6. `OAPGV-004 limit omitted` is an except rule
-  7. don't `OAPGV-004 string column` when `OAPGV-004 unbounded`
-  8. don't `OAPGV-004 string column` when `OAPGV-004 array`
-  9. don't `OAPGV-004 string column` when `OAPGV-004 other property`
-  10. don't `OAPGV-004 string column` when `OAPGV-004 within limit`
-  11. don't `OAPGV-004 within limit` when `OAPGV-004 limit omitted`
+- `OAPGV-004` 의 경우에
+  1. `OAPGV-004 string column` 는 일반 규칙이다
+  2. `OAPGV-004 unbounded` 는 예외 규칙이다
+  3. `OAPGV-004 array` 는 예외 규칙이다
+  4. `OAPGV-004 other property` 는 예외 규칙이다
+  5. `OAPGV-004 within limit` 는 예외 규칙이다
+  6. `OAPGV-004 limit omitted` 는 예외 규칙이다
+  7. `OAPGV-004 unbounded` 면 `OAPGV-004 string column` 무효다
+  8. `OAPGV-004 array` 면 `OAPGV-004 string column` 무효다
+  9. `OAPGV-004 other property` 면 `OAPGV-004 string column` 무효다
+  10. `OAPGV-004 within limit` 면 `OAPGV-004 string column` 무효다
+  11. `OAPGV-004 limit omitted` 면 `OAPGV-004 within limit` 무효다

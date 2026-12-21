@@ -2,19 +2,19 @@
 
 features tables key names no DDL table of any database
 
-## tango:Subject
+## tango:주제
 
-- this document is `FTPGV001` of `ftpg`
+- 이 문서는 `ftpg` 의 `FTPGV001` 이다
 
-## tango:See
+## tango:참조
 
-- see `expression` from `tangostd/expression`
+- `expression` 는 `tangostd/expression` 에서 참조한다
 
-## tango:Rules
+## tango:규칙
 
-- `FTPGV001 no table definitions` uses `expression`.`Equals` with {value: ctx["definitions"], target: 0}
+- `FTPGV001 no table definitions` 는 {value: 맥락["definitions"], target: 0} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
 
-## tango:Cases
+## tango:사안
 
-- in case of `FTPGV-001`
-  1. `FTPGV001 no table definitions` is a general rule
+- `FTPGV-001` 의 경우에
+  1. `FTPGV001 no table definitions` 는 일반 규칙이다
