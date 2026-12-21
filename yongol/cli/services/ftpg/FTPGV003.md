@@ -2,15 +2,15 @@
 
 상태 전체를 포함하는 CHECK 후보가 있으면 그 열만 본다. 없을 때만 DEFAULT 후보를 본다. 우선하는 후보가 하나일 때 첫 상태와 기본값을 대조한다.
 
-## tango:주제
+## tangdown:주제
 
 - 이 문서는 `ftpg` 의 `FTPGV003` 이다
 
-## tango:참조
+## tangdown:참조
 
-- `expression` 는 `tangostd/expression` 에서 참조한다
+- `expression` 는 `tangstd/expression` 에서 참조한다
 
-## tango:규칙
+## tangdown:규칙
 
 - `FTPGV003 상태 선언` 는 {value: 맥락["stateCount"], target: 0} 을 기준으로 하는 `expression`.`IsGreaterThan` 쓰는 규칙이다
 - `FTPGV003 후보 불명확` 는 {value: 맥락["candidateCount"], target: 1} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
@@ -20,7 +20,7 @@
 - `FTPGV003 문자열 아님` 는 {value: 맥락["literal"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 - `FTPGV003 기본값 없음` 는 {value: 맥락["hasDefault"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:사안
+## tangdown:사안
 
 - `FTPGV-003` 의 경우에
   1. `FTPGV003 상태 선언` 는 일반 규칙이다

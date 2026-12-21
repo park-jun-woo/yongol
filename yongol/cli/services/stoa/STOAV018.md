@@ -2,15 +2,15 @@
 
 조회와 실행의 data-in 값이 OpenAPI 매개변수나 요청 본문 필드의 형에 맞지 않는다. URL 문자열의 정수·숫자·논리값 변환은 매개변수에서만 허용한다.
 
-## tango:주제
+## tangdown:주제
 
 - 이 문서는 `stoa` 의 `STOAV018` 이다
 
-## tango:참조
+## tangdown:참조
 
-- `expression` 는 `tangostd/expression` 에서 참조한다
+- `expression` 는 `tangstd/expression` 에서 참조한다
 
-## tango:규칙
+## tangdown:규칙
 
 - `STOAV018 대상 형 목록에 원본 형 없음` 은 {value: 맥락["sourceKind"], list: 맥락["targetKinds"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
 - `STOAV018 원본 형 미확정` 은 {value: 맥락["sourceKnown"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
@@ -31,7 +31,7 @@
 - `STOAV018 숫자 허용` 은 {value: "number", list: 맥락["targetKinds"]} 을 기준으로 하는 `expression`.`IsIn` 쓰는 규칙이다
 - `STOAV018 논리값 허용` 은 {value: "boolean", list: 맥락["targetKinds"]} 을 기준으로 하는 `expression`.`IsIn` 쓰는 규칙이다
 
-## tango:사안
+## tangdown:사안
 
 - `STOAV-018` 의 경우에
   1. `STOAV018 대상 형 목록에 원본 형 없음` 은 일반 규칙이다

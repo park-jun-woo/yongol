@@ -2,15 +2,15 @@
 
 response do of an operation document answers with a status its operation does not declare, or sends a JSON body where the declared response has none
 
-## tango:주제
+## tangdown:주제
 
 - 이 문서는 `oatg` 의 `OATGV003` 이다
 
-## tango:참조
+## tangdown:참조
 
-- `expression` 는 `tangostd/expression` 에서 참조한다
+- `expression` 는 `tangstd/expression` 에서 참조한다
 
-## tango:규칙
+## tangdown:규칙
 
 - `OATGV-003 response call` 는 {value: true} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 - `OATGV-003 status declared` 는 {value: 맥락["declared"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
@@ -18,7 +18,7 @@ response do of an operation document answers with a status its operation does no
 - `OATGV-003 json absent` 는 {value: 맥락["hasJson"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 - `OATGV-003 no body` 는 {value: 맥락["function"], target: "NoContent"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
 
-## tango:사안
+## tangdown:사안
 
 - `OATGV-003` 의 경우에
   1. `OATGV-003 response call` 는 일반 규칙이다

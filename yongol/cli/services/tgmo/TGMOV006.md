@@ -2,22 +2,22 @@
 
 flow document reads 맥락[key][field] where key holds a model query result that has no column field
 
-## tango:주제
+## tangdown:주제
 
 - 이 문서는 `tgmo` 의 `TGMOV006` 이다
 
-## tango:참조
+## tangdown:참조
 
-- `expression` 는 `tangostd/expression` 에서 참조한다
+- `expression` 는 `tangstd/expression` 에서 참조한다
 
-## tango:규칙
+## tangdown:규칙
 
 - `TGMOV-006 key outside keys` 는 {value: 맥락["key"], list: 맥락["keys"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
 - `TGMOV-006 steps below 2` 는 {value: 맥락["steps"], target: 2} 을 기준으로 하는 `expression`.`IsLessThan` 쓰는 규칙이다
 - `TGMOV-006 opaque` 는 {value: 맥락["opaque"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 - `TGMOV-006 not shapeFound` 는 {value: 맥락["shapeFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:사안
+## tangdown:사안
 
 - `TGMOV-006` 의 경우에
   1. `TGMOV-006 key outside keys` 는 일반 규칙이다

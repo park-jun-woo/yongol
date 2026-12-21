@@ -4,15 +4,15 @@ operation document reads request or query at a name that is no parameter or requ
 
 Check declared inputs against their own names and reads against their operation namespace. Fold names before comparison and retain rawName for reserved spelling.
 
-## tango:주제
+## tangdown:주제
 
 - 이 문서는 `oatg` 의 `OATGV001` 이다
 
-## tango:참조
+## tangdown:참조
 
-- `expression` 는 `tangostd/expression` 에서 참조한다
+- `expression` 는 `tangstd/expression` 에서 참조한다
 
-## tango:규칙
+## tangdown:규칙
 
 - `OATGV-001 known input namespace` 는 {value: 맥락["closed"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 - `OATGV-001 declared input` 는 {value: 맥락["name"], list: 맥락["names"]} 을 기준으로 하는 `expression`.`IsIn` 쓰는 규칙이다
@@ -23,7 +23,7 @@ Check declared inputs against their own names and reads against their operation 
 - `OATGV-001 not request` 는 {value: 맥락["root"], target: "request"} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
 - `OATGV-001 input declaration` 는 {value: 맥락["declaration"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 
-## tango:사안
+## tangdown:사안
 
 - `OATGV-001` 의 경우에
   1. `OATGV-001 known input namespace` 는 일반 규칙이다

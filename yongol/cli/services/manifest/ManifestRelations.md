@@ -4,15 +4,15 @@
 면제 사유와 규칙, 우선하는 규칙과 가려지는 규칙 사이의 간선을 각각 판정한다.
 간선의 방향은 원인에서 대상으로 향한다. 연쇄 억제와 추적은 같은 간선을 사용한다.
 
-## tango:주제
+## tangdown:주제
 
 - 이 문서는 `manifest` 의 `ManifestRelations` 이다
 
-## tango:참조
+## tangdown:참조
 
-- `expression` 는 `tangostd/expression` 에서 참조한다
+- `expression` 는 `tangstd/expression` 에서 참조한다
 
-## tango:규칙
+## tangdown:규칙
 
 - `OpenCLI 컨트롤러` 는 {value: 맥락["controller"], target: "opencli"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
 - `cookie 전송 없음` 은 {value: "cookie", list: 맥락["modes"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
@@ -31,7 +31,7 @@
 - `프런트엔드 지원 컨트롤러` 는 {value: 맥락["controller"], target: "opencli"} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
 - `우선순위 간선의 시작 규칙` 은 {value: 맥락["source"], list: "MFV-006,MFV-010,MFV-023,MFV-046"} 을 기준으로 하는 `expression`.`IsIn` 쓰는 규칙이다
 
-## tango:사안
+## tangdown:사안
 
 - `X-OPENCLI` 의 경우에
   1. `OpenCLI 컨트롤러` 는 일반 규칙이다

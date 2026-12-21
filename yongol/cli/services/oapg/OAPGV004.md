@@ -2,15 +2,15 @@
 
 string property of a VARCHAR(n)/CHAR(n) column declares no maxLength or one above n
 
-## tango:주제
+## tangdown:주제
 
 - 이 문서는 `oapg` 의 `OAPGV004` 이다
 
-## tango:참조
+## tangdown:참조
 
-- `expression` 는 `tangostd/expression` 에서 참조한다
+- `expression` 는 `tangstd/expression` 에서 참조한다
 
-## tango:규칙
+## tangdown:규칙
 
 - `OAPGV-004 string column` 는 {value: 맥락["columnKind"], target: "string"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
 - `OAPGV-004 unbounded` 는 {value: 맥락["length"], target: 0} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
@@ -19,7 +19,7 @@ string property of a VARCHAR(n)/CHAR(n) column declares no maxLength or one abov
 - `OAPGV-004 within limit` 는 {value: 맥락["maxLength"], target: 맥락["length"]} 을 기준으로 하는 `expression`.`IsAtMost` 쓰는 규칙이다
 - `OAPGV-004 limit omitted` 는 {value: 맥락["specified"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:사안
+## tangdown:사안
 
 - `OAPGV-004` 의 경우에
   1. `OAPGV-004 string column` 는 일반 규칙이다

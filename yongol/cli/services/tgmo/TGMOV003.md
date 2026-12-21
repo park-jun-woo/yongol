@@ -2,15 +2,15 @@
 
 yongol/model do supplies no argument for a parameter of the query
 
-## tango:주제
+## tangdown:주제
 
 - 이 문서는 `tgmo` 의 `TGMOV003` 이다
 
-## tango:참조
+## tangdown:참조
 
-- `expression` 는 `tangostd/expression` 에서 참조한다
+- `expression` 는 `tangstd/expression` 에서 참조한다
 
-## tango:규칙
+## tangdown:규칙
 
 - `TGMOV-003 parameter outside arguments` 는 {value: 맥락["parameter"], list: 맥락["arguments"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
 - `TGMOV-003 positional above 0` 은 {value: 맥락["positional"], target: 0} 을 기준으로 하는 `expression`.`IsGreaterThan` 쓰는 규칙이다
@@ -18,7 +18,7 @@ yongol/model do supplies no argument for a parameter of the query
 - `TGMOV-003 nullable` 는 {value: 맥락["nullable"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 - `TGMOV-003 command in copyfrom or batchexec or batchmany or batchone` 는 {value: 맥락["command"], list: "copyfrom,batchexec,batchmany,batchone"} 을 기준으로 하는 `expression`.`IsIn` 쓰는 규칙이다
 
-## tango:사안
+## tangdown:사안
 
 - `TGMOV-003` 의 경우에
   1. `TGMOV-003 parameter outside arguments` 는 일반 규칙이다

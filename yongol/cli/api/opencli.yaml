@@ -7,7 +7,7 @@ info:
 commands:
   yongl init:
     kind: action
-    summary: OpenCLI 프로젝트를 시작할 한국어 TANGO 명세를 만든다.
+    summary: OpenCLI 프로젝트를 시작할 한국어 TANGDOWN 명세를 만든다.
     description: "yongl init [PROJECT_DIR]\n\n현재 또는 지정한 폴더 이름을 사용한다. 기존 yongol/은 덮어쓰지 않는다."
     args:
       - {name: paths, type: string, variadic: true}
@@ -30,8 +30,8 @@ commands:
       - {name: out, type: string, summary: 생성한 단일 진단 매뉴얼을 복사할 파일}
   yongl import:
     kind: action
-    summary: OpenAPI 문서의 작업을 TANGO에서 호출할 Go 함수로 변환한다.
-    description: "yongl import OPENAPI OUT\n\nOpenAPI 문서의 작업을 TANGO에서 호출할 Go 함수로 변환한다."
+    summary: OpenAPI 문서의 작업을 TANGDOWN에서 호출할 Go 함수로 변환한다.
+    description: "yongl import OPENAPI OUT\n\nOpenAPI 문서의 작업을 TANGDOWN에서 호출할 Go 함수로 변환한다."
     args:
       - {name: paths, type: string, variadic: true}
   yongl features:
@@ -105,12 +105,12 @@ commands:
       - {name: paths, type: string, variadic: true}
     flags:
       - {name: json, type: boolean, summary: 진단을 JSON 배열로 출력}
-  yongl tango:
+  yongl tangdown:
     kind: action
-    summary: TANGO 업무와 판정 명령과 경로 안내
-  yongl tango check:
+    summary: TANGDOWN 업무와 판정 명령과 경로 안내
+  yongl tangdown check:
     kind: action
-    summary: TANGO 업무와 판정 단독 검사
+    summary: TANGDOWN 업무와 판정 단독 검사
     args:
       - {name: paths, type: string, variadic: true}
     flags:
@@ -138,7 +138,7 @@ commands:
   yongl:
     kind: action
     summary: 용골 명령 개요
-    x-tango: Overview
+    x-tangdown: Overview
   yongl help:
     kind: action
     summary: 명령과 사용법을 출력한다.
@@ -213,15 +213,15 @@ commands:
   yongl opencli codes:
     kind: action
     summary: CLI 계약 진단 코드 목록
-  yongl tango help:
+  yongl tangdown help:
     kind: action
-    summary: TANGO 업무와 판정 사용법
-  yongl tango grammar:
+    summary: TANGDOWN 업무와 판정 사용법
+  yongl tangdown grammar:
     kind: action
-    summary: TANGO 업무와 판정 문법서
-  yongl tango codes:
+    summary: TANGDOWN 업무와 판정 문법서
+  yongl tangdown codes:
     kind: action
-    summary: TANGO 업무와 판정 진단 코드 목록
+    summary: TANGDOWN 업무와 판정 진단 코드 목록
   yongl ddl help:
     kind: action
     summary: PostgreSQL 스키마 사용법

@@ -2,15 +2,15 @@
 
 fetch or action does not fill a path parameter or required query parameter of its OpenAPI operation in data-in
 
-## tango:주제
+## tangdown:주제
 
 - 이 문서는 `stoa` 의 `STOAV014` 이다
 
-## tango:참조
+## tangdown:참조
 
-- `expression` 는 `tangostd/expression` 에서 참조한다
+- `expression` 는 `tangstd/expression` 에서 참조한다
 
-## tango:규칙
+## tangdown:규칙
 
 - `STOAV014 parameter not supplied` 는 {value: 맥락["inputFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 - `STOAV014 location absent from path,query` 는 {value: 맥락["location"], list: "path,query"} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
@@ -22,7 +22,7 @@ fetch or action does not fill a path parameter or required query parameter of it
 - `STOAV014 attribute equals data-action` 는 {value: 맥락["attribute"], target: "data-action"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
 - `STOAV014 method differs from GET` 는 {value: 맥락["method"], target: "GET"} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
 
-## tango:사안
+## tangdown:사안
 
 - `STOAV-014` 의 경우에
   1. `STOAV014 parameter not supplied` 는 일반 규칙이다

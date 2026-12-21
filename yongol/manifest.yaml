@@ -6,6 +6,6 @@ roles: []
 backend:
   module: github.com/park-jun-woo/yongol/generated
   controller: opencli
-  tango: ko
+  tangdown: ko
 frontend:
   enabled: false

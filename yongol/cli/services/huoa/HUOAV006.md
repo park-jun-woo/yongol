@@ -2,22 +2,22 @@
 
 Hurl jsonpath query reads a field that the expected response schema does not have
 
-## tango:주제
+## tangdown:주제
 
 - 이 문서는 `huoa` 의 `HUOAV006` 이다
 
-## tango:참조
+## tangdown:참조
 
-- `expression` 는 `tangostd/expression` 에서 참조한다
+- `expression` 는 `tangstd/expression` 에서 참조한다
 
-## tango:규칙
+## tangdown:규칙
 
 - `HUOAV006 first missing step differs from -1` 은 {value: 맥락["firstMissingStep"], target: -1} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
 - `HUOAV006 static path is false` 는 {value: 맥락["staticPath"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 - `HUOAV006 rooted is false` 는 {value: 맥락["rooted"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 - `HUOAV006 response schema is false` 는 {value: 맥락["responseSchema"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:사안
+## tangdown:사안
 
 - `HUOAV-006` 의 경우에
   1. `HUOAV006 first missing step differs from -1` 은 일반 규칙이다

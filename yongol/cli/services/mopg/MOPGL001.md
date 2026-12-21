@@ -2,15 +2,15 @@
 
 model query's result * (or t.*, sqlc.embed(t)) takes in @sensitive columns of a DDL table without -- +allow-sensitive
 
-## tango:주제
+## tangdown:주제
 
 - 이 문서는 `mopg` 의 `MOPGL001` 이다
 
-## tango:참조
+## tangdown:참조
 
-- `expression` 는 `tangostd/expression` 에서 참조한다
+- `expression` 는 `tangstd/expression` 에서 참조한다
 
-## tango:규칙
+## tangdown:규칙
 
 - `MOPGL-001 sensitiveCount above 0` 은 {value: 맥락["sensitiveCount"], target: 0} 을 기준으로 하는 `expression`.`IsGreaterThan` 쓰는 규칙이다
 - `MOPGL-001 allowSensitive` 는 {value: 맥락["allowSensitive"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
@@ -18,7 +18,7 @@ model query's result * (or t.*, sqlc.embed(t)) takes in @sensitive columns of a 
 - `MOPGL-001 not star` 는 {value: 맥락["star"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 - `MOPGL-001 not tableFound` 는 {value: 맥락["tableFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:사안
+## tangdown:사안
 
 - `MOPGL-001` 의 경우에
   1. `MOPGL-001 sensitiveCount above 0` 은 일반 규칙이다

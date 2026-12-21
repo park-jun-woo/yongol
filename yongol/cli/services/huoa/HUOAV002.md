@@ -2,22 +2,22 @@
 
 Hurl expects a status that the called OpenAPI operation does not declare
 
-## tango:주제
+## tangdown:주제
 
 - 이 문서는 `huoa` 의 `HUOAV002` 이다
 
-## tango:참조
+## tangdown:참조
 
-- `expression` 는 `tangostd/expression` 에서 참조한다
+- `expression` 는 `tangstd/expression` 에서 참조한다
 
-## tango:규칙
+## tangdown:규칙
 
 - `HUOAV002 response found is true` 는 {value: 맥락["responseFound"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 - `HUOAV002 operation found is false` 는 {value: 맥락["operationFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 - `HUOAV002 status any is true` 는 {value: 맥락["statusAny"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 - `HUOAV002 declared response is true` 는 {value: 맥락["declaredResponse"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 
-## tango:사안
+## tangdown:사안
 
 - `HUOAV-002` 의 경우에
   1. `HUOAV002 response found is true` 는 일반 규칙이다

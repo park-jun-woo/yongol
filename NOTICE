@@ -20,20 +20,20 @@ are those required by go.mod. License and copyright lines are taken from each
 module's LICENSE / NOTICE files. Where a LICENSE file carries no copyright
 line (for example only the Apache-2.0 appendix template), none is given here.
 
-* github.com/toulminhq/toulmin/go  v0.10.1-0.20261211061204-1aaec6bb8e5d
+* github.com/tangine/tangine/go  v0.10.1-0.20261211061204-1aaec6bb8e5d
     License:     MIT
     Copyright:   Copyright (c) 2026 park-jun-woo
-    URL:         https://github.com/toulminhq/toulmin
+    URL:         https://github.com/tangine/tangine
 
-* github.com/toulminhq/tangocore/go  v0.0.0 (local checkout)
+* github.com/tangine/tangcore/go  v0.0.0 (local checkout)
     License:     MIT
     Copyright:   Copyright (c) 2026 park-jun-woo
-    URL:         https://github.com/toulminhq/tangocore
+    URL:         https://github.com/tangine/tangcore
 
-* github.com/toulminhq/tangostd/go  v0.0.0-20261211061255-c8b625820398
+* github.com/tangine/tangstd/go  v0.0.0-20261211061255-c8b625820398
     License:     MIT
     Copyright:   Copyright (c) 2026 park-jun-woo
-    URL:         https://github.com/toulminhq/tangostd
+    URL:         https://github.com/tangine/tangstd
 
 * github.com/geul-org/gogeul  v0.0.0-20261030172829-fa01bc88711c
     License:     CC0 1.0 Universal (public domain dedication)

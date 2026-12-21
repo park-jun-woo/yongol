@@ -5,7 +5,7 @@ features:
     ops:
       - op: Init
         path: yongl init
-        desc: OpenCLI 프로젝트를 시작할 한국어 TANGO 명세를 만든다.
+        desc: OpenCLI 프로젝트를 시작할 한국어 TANGDOWN 명세를 만든다.
         public: true
       - op: Check
         path: yongl check
@@ -17,7 +17,7 @@ features:
         public: true
       - op: Import
         path: yongl import
-        desc: OpenAPI 문서의 작업을 TANGO에서 호출할 Go 함수로 변환한다.
+        desc: OpenAPI 문서의 작업을 TANGDOWN에서 호출할 Go 함수로 변환한다.
         public: true
       - op: Features
         path: yongl features
@@ -75,13 +75,13 @@ features:
         path: yongl opencli check
         desc: CLI 계약 단독 검사
         public: true
-      - op: Tango
-        path: yongl tango
-        desc: TANGO 업무와 판정 명령과 경로 안내
+      - op: Tangdown
+        path: yongl tangdown
+        desc: TANGDOWN 업무와 판정 명령과 경로 안내
         public: true
-      - op: TangoCheck
-        path: yongl tango check
-        desc: TANGO 업무와 판정 단독 검사
+      - op: TangdownCheck
+        path: yongl tangdown check
+        desc: TANGDOWN 업무와 판정 단독 검사
         public: true
       - op: Ddl
         path: yongl ddl
@@ -199,17 +199,17 @@ features:
         path: yongl opencli codes
         desc: CLI 계약 진단 코드 목록
         public: true
-      - op: TangoHelp
-        path: yongl tango help
-        desc: TANGO 업무와 판정 사용법
+      - op: TangdownHelp
+        path: yongl tangdown help
+        desc: TANGDOWN 업무와 판정 사용법
         public: true
-      - op: TangoGrammar
-        path: yongl tango grammar
-        desc: TANGO 업무와 판정 문법서
+      - op: TangdownGrammar
+        path: yongl tangdown grammar
+        desc: TANGDOWN 업무와 판정 문법서
         public: true
-      - op: TangoCodes
-        path: yongl tango codes
-        desc: TANGO 업무와 판정 진단 코드 목록
+      - op: TangdownCodes
+        path: yongl tangdown codes
+        desc: TANGDOWN 업무와 판정 진단 코드 목록
         public: true
       - op: DdlHelp
         path: yongl ddl help

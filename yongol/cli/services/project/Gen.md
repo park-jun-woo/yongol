@@ -1,22 +1,22 @@
-## tango:주제
+## tangdown:주제
 
 - 이 문서는 `project` 의 `Gen` 이다
 
-## tango:참조
+## tangdown:참조
 
 - `engine` 는 `yongolcore/cli` 에서 참조한다
-- `expression` 는 `tangostd/expression` 에서 참조한다
+- `expression` 는 `tangstd/expression` 에서 참조한다
 
-## tango:규칙
+## tangdown:규칙
 
 - `output path present` 는 {value: 맥락["query"]["out"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
 
-## tango:사안
+## tangdown:사안
 
 - `manual requested` 의 경우에
   1. `output path present` 는 일반 규칙이다
 
-## tango:업무
+## tangdown:업무
 
 - `Gen` 를 한다면
   1. {args: 맥락["request"]["paths"]} 로 `engine`.`InspectGeneration` 해서 {project: 맥락["project"], checks: 맥락["checks"], lints: 맥락["lints"]} 에 쓴다

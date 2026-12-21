@@ -4,15 +4,15 @@ response do of an operation document writes a value whose type (or string format
 
 For a literal, sourceFormats lists the formats it parses in. For a field it contains its declared format.
 
-## tango:주제
+## tangdown:주제
 
 - 이 문서는 `oatg` 의 `OATGV006` 이다
 
-## tango:참조
+## tangdown:참조
 
-- `expression` 는 `tangostd/expression` 에서 참조한다
+- `expression` 는 `tangstd/expression` 에서 참조한다
 
-## tango:규칙
+## tangdown:규칙
 
 - `OATGV-006 known schema` 는 {value: 맥락["target"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
 - `OATGV-006 unknown value` 는 {value: 맥락["source"]} 을 기준으로 하는 `expression`.`IsEmpty` 쓰는 규칙이다
@@ -24,7 +24,7 @@ For a literal, sourceFormats lists the formats it parses in. For a field it cont
 - `OATGV-006 integer input` 는 {value: 맥락["source"], target: "integer"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
 - `OATGV-006 not number` 는 {value: 맥락["target"], target: "number"} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
 
-## tango:사안
+## tangdown:사안
 
 - `OATGV-006` 의 경우에
   1. `OATGV-006 known schema` 는 일반 규칙이다

@@ -2,15 +2,15 @@
 
 명령 입력 중 옵션은 request와 query로, 위치 인자는 request로 읽는다. 루트 도움말의 usage-error와 진단 목록은 request 전용이다.
 
-## tango:주제
+## tangdown:주제
 
 - 이 문서는 `opencli` 의 `OCV001Read` 이다
 
-## tango:참조
+## tangdown:참조
 
-- `expression` 는 `tangostd/expression` 에서 참조한다
+- `expression` 는 `tangstd/expression` 에서 참조한다
 
-## tango:규칙
+## tangdown:규칙
 
 - `OCV001Read 명령 입력` 는 {value: 맥락["root"], list: "request,query"} 을 기준으로 하는 `expression`.`IsIn` 쓰는 규칙이다
 - `OCV001Read 업무 외부` 는 {value: 맥락["kind"], target: "flow"} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
@@ -25,7 +25,7 @@
 - `OCV001Read 도움말 명령` 는 {value: 맥락["command"], target: 맥락["help"]} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
 - `OCV001Read 다른 옵션` 는 {value: 맥락["key"], target: "usage-error"} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
 
-## tango:사안
+## tangdown:사안
 
 - `OCV-001Read` 의 경우에
   1. `OCV001Read 명령 입력` 는 일반 규칙이다

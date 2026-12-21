@@ -2,21 +2,21 @@
 
 column of a table is no property of the OpenAPI schema that names the table
 
-## tango:주제
+## tangdown:주제
 
 - 이 문서는 `oapg` 의 `OAPGL002` 이다
 
-## tango:참조
+## tangdown:참조
 
-- `expression` 는 `tangostd/expression` 에서 참조한다
+- `expression` 는 `tangstd/expression` 에서 참조한다
 
-## tango:규칙
+## tangdown:규칙
 
 - `OAPGL-002 column outside properties` 는 {value: 맥락["column"], list: 맥락["properties"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
 - `OAPGL-002 sensitive` 는 {value: 맥락["sensitive"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 - `OAPGL-002 archived` 는 {value: 맥락["archived"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 
-## tango:사안
+## tangdown:사안
 
 - `OAPGL-002` 의 경우에
   1. `OAPGL-002 column outside properties` 는 일반 규칙이다

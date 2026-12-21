@@ -2,20 +2,20 @@
 
 yongol/model do calls a function that is the name of no model query of any database
 
-## tango:주제
+## tangdown:주제
 
 - 이 문서는 `tgmo` 의 `TGMOV001` 이다
 
-## tango:참조
+## tangdown:참조
 
-- `expression` 는 `tangostd/expression` 에서 참조한다
+- `expression` 는 `tangstd/expression` 에서 참조한다
 
-## tango:규칙
+## tangdown:규칙
 
 - `TGMOV-001 no matching query` 는 {value: 맥락["queryFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 - `TGMOV-001 not model` 는 {value: 맥락["model"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:사안
+## tangdown:사안
 
 - `TGMOV-001` 의 경우에
   1. `TGMOV-001 no matching query` 는 일반 규칙이다

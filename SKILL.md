@@ -1,6 +1,6 @@
 ---
 name: yongol
-description: "용골(Yongol) 프로젝트의 명세를 작성하거나 yongl로 검사·생성할 때 사용한다. Use for yongl init, check, gen, import, diagnostic fixes, and changes to OpenCLI, OpenAPI, TANGO, STML or database specs in a Yongol project."
+description: "용골(Yongol) 프로젝트의 명세를 작성하거나 yongl로 검사·생성할 때 사용한다. Use for yongl init, check, gen, import, diagnostic fixes, and changes to OpenCLI, OpenAPI, TANGDOWN, STML or database specs in a Yongol project."
 metadata:
   author: park-jun-woo
   version: "1.0.0"
@@ -16,12 +16,12 @@ metadata:
 
 ## 변경할 명세 찾기
 
-- CLI 명령 또는 HTTP 작업을 변경하면 앱의 `features.yaml`, `api/opencli.yaml` 또는 `api/openapi.yaml`, `services/`의 TANGO 문서에서 같은 작업을 찾아 이름, 입력과 출력을 대조한다.
-- TANGO는 manifest의 언어 설정과 주변 문서 형식을 따른다. 초기화한 CLI는 한국어 `cli/services/app/Run.md`에서 시작한다. 용골 자체의 TANGO 명세도 한국어로 작성한다.
-- OpenCLI와 OpenAPI의 사용자 RuleFunc·DoFunc은 `<app>/custom/pkg/`에 두고 TANGO에서 `consumer/pkg/<패키지>`로 참조한다. `gen`으로 복사된 `backend/pkg/`는 직접 편집하지 않는다.
+- CLI 명령 또는 HTTP 작업을 변경하면 앱의 `features.yaml`, `api/opencli.yaml` 또는 `api/openapi.yaml`, `services/`의 TANGDOWN 문서에서 같은 작업을 찾아 이름, 입력과 출력을 대조한다.
+- TANGDOWN은 manifest의 언어 설정과 주변 문서 형식을 따른다. 초기화한 CLI는 한국어 `cli/services/app/Run.md`에서 시작한다. 용골 자체의 TANGDOWN 명세도 한국어로 작성한다.
+- OpenCLI와 OpenAPI의 사용자 RuleFunc·DoFunc은 `<app>/custom/pkg/`에 두고 TANGDOWN에서 `consumer/pkg/<패키지>`로 참조한다. `gen`으로 복사된 `backend/pkg/`는 직접 편집하지 않는다.
 - 데이터 변경은 `dbs/<DB>/`의 DDL과 `models/<featureId>/`의 sqlc 쿼리를 함께 살핀다. 화면 변경은 앱의 `frontend/`, `style.css`, 관련 API와 Hurl 시험을 대조한다.
-- 외부 OpenAPI 3 작업을 TANGO에서 호출할 때는 `yongl import OPENAPI OUT`으로 Go 패키지를 생성할 수 있다. 입력 문서와 출력 폴더를 먼저 확인한다.
-- 문법과 경로는 설치된 CLI에서 확인한다. 예를 들어 `yongl tango help`와 `yongl tango grammar`를 실행한다. 같은 형식으로 features, manifest, opencli, openapi, ddl, models, stml, style, hurl을 조회할 수 있다.
+- 외부 OpenAPI 3 작업을 TANGDOWN에서 호출할 때는 `yongl import OPENAPI OUT`으로 Go 패키지를 생성할 수 있다. 입력 문서와 출력 폴더를 먼저 확인한다.
+- 문법과 경로는 설치된 CLI에서 확인한다. 예를 들어 `yongl tangdown help`와 `yongl tangdown grammar`를 실행한다. 같은 형식으로 features, manifest, opencli, openapi, ddl, models, stml, style, hurl을 조회할 수 있다.
 
 ## 검사하고 수정하기
 

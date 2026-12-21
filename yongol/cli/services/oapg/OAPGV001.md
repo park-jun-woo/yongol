@@ -2,15 +2,15 @@
 
 OpenAPI schema property's type/format does not match the DDL column it names (TIMESTAMPTZ string/date-time, DATE string/date, UUID string/uuid, BIGINT integer/int64, ...)
 
-## tango:주제
+## tangdown:주제
 
 - 이 문서는 `oapg` 의 `OAPGV001` 이다
 
-## tango:참조
+## tangdown:참조
 
-- `expression` 는 `tangostd/expression` 에서 참조한다
+- `expression` 는 `tangstd/expression` 에서 참조한다
 
-## tango:규칙
+## tangdown:규칙
 
 - `OAPGV-001 mapped column` 는 {value: 맥락["mapped"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 - `OAPGV-001 unknown property type` 는 {value: 맥락["actual"]} 을 기준으로 하는 `expression`.`IsEmpty` 쓰는 규칙이다
@@ -21,7 +21,7 @@ OpenAPI schema property's type/format does not match the DDL column it names (TI
 - `OAPGV-001 not text` 는 {value: 맥락["text"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 - `OAPGV-001 json on text` 는 {value: 맥락["actual"], list: "array,object"} 을 기준으로 하는 `expression`.`IsIn` 쓰는 규칙이다
 
-## tango:사안
+## tangdown:사안
 
 - `OAPGV-001` 의 경우에
   1. `OAPGV-001 mapped column` 는 일반 규칙이다

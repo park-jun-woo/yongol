@@ -2,21 +2,21 @@
 
 transition "A → B" of a resource document names a state that the state column's CHECK (col IN (...)) does not allow
 
-## tango:주제
+## tangdown:주제
 
 - 이 문서는 `tgpg` 의 `TGPGV002` 이다
 
-## tango:참조
+## tangdown:참조
 
-- `expression` 는 `tangostd/expression` 에서 참조한다
+- `expression` 는 `tangstd/expression` 에서 참조한다
 
-## tango:규칙
+## tangdown:규칙
 
 - `TGPGV-002 state outside allowedStates` 는 {value: 맥락["state"], list: 맥락["allowedStates"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
 - `TGPGV-002 emptyColumn` 는 {value: 맥락["column"]} 을 기준으로 하는 `expression`.`IsEmpty` 쓰는 규칙이다
 - `TGPGV-002 not checkFound` 는 {value: 맥락["checkFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:사안
+## tangdown:사안
 
 - `TGPGV-002` 의 경우에
   1. `TGPGV-002 state outside allowedStates` 는 일반 규칙이다

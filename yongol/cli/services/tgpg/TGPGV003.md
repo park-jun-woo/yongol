@@ -2,21 +2,21 @@
 
 resource document reads 맥락["<row key>"]["<column>"] where the row key is a DDL table's and the column is not a column of it
 
-## tango:주제
+## tangdown:주제
 
 - 이 문서는 `tgpg` 의 `TGPGV003` 이다
 
-## tango:참조
+## tangdown:참조
 
-- `expression` 는 `tangostd/expression` 에서 참조한다
+- `expression` 는 `tangstd/expression` 에서 참조한다
 
-## tango:규칙
+## tangdown:규칙
 
 - `TGPGV-003 column outside columns` 는 {value: 맥락["column"], list: 맥락["columns"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
 - `TGPGV-003 steps below 2` 는 {value: 맥락["steps"], target: 2} 을 기준으로 하는 `expression`.`IsLessThan` 쓰는 규칙이다
 - `TGPGV-003 not tableFound` 는 {value: 맥락["tableFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
-## tango:사안
+## tangdown:사안
 
 - `TGPGV-003` 의 경우에
   1. `TGPGV-003 column outside columns` 는 일반 규칙이다

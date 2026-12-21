@@ -1,12 +1,12 @@
-## tango:주제
+## tangdown:주제
 
 - 이 문서는 `project` 의 `DdlCheck` 이다
 
-## tango:참조
+## tangdown:참조
 
 - `engine` 는 `yongolcore/cli` 에서 참조한다
 
-## tango:업무
+## tangdown:업무
 
 - `DdlCheck` 를 한다면
   1. {name: "ddl", args: 맥락["request"]["paths"], query: 맥락["query"]} 로 `engine`.`CheckSSOT` 해서 {checks: 맥락["checks"]} 에 쓴다

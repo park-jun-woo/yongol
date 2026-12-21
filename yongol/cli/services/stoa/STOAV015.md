@@ -2,15 +2,15 @@
 
 data-action does not send a required request body field of its OpenAPI operation
 
-## tango:주제
+## tangdown:주제
 
 - 이 문서는 `stoa` 의 `STOAV015` 이다
 
-## tango:참조
+## tangdown:참조
 
-- `expression` 는 `tangostd/expression` 에서 참조한다
+- `expression` 는 `tangstd/expression` 에서 참조한다
 
-## tango:규칙
+## tangdown:규칙
 
 - `STOAV015 required field absent` 는 {value: 맥락["fieldFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 - `STOAV015 input found is false` 는 {value: 맥락["inputFound"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
@@ -22,7 +22,7 @@ data-action does not send a required request body field of its OpenAPI operation
 - `STOAV015 attribute equals data-action` 는 {value: 맥락["attribute"], target: "data-action"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
 - `STOAV015 method differs from GET` 는 {value: 맥락["method"], target: "GET"} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
 
-## tango:사안
+## tangdown:사안
 
 - `STOAV-015` 의 경우에
   1. `STOAV015 required field absent` 는 일반 규칙이다
