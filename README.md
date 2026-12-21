@@ -36,6 +36,7 @@ yongl gen yongol artifacts
 | opencli | `<app>/api/opencli.yaml` | 명령, 인자, 옵션 |
 | openapi | `<app>/api/openapi.yaml` | HTTP API 계약 |
 | tango | `<app>/services/**/*.md` | 업무 순서와 판단 규칙 |
+| custom | `<app>/custom/pkg/` | TANGO에서 호출하는 사용자 Go 패키지와 테스트 |
 | ddl | `dbs/<DB>/*.sql` | PostgreSQL 테이블과 제약 |
 | models | `dbs/<DB>/models/<featureId>/*.sql` | sqlc 쿼리 |
 | stml | `<app>/frontend/` | 화면, 레이아웃, 컴포넌트 계약 |
@@ -43,6 +44,8 @@ yongl gen yongol artifacts
 | hurl | `<app>/tests/*.hurl` | HTTP 시험 |
 
 `backend.module`을 선언하면 Go 백엔드를 생성한다. 기본 컨트롤러는 Gin이고, 이 저장소처럼 `backend.controller: opencli`를 지정하면 Cobra CLI를 만든다. 생성 과정에서 사용자 Go 코드와 Hurl 시험을 복사하고 생성한 백엔드에서 `go mod tidy`를 실행한다.
+
+OpenCLI와 OpenAPI 모두 사용자 Go 패키지를 `<app>/custom/pkg/`에 둔다. 가령 `cli/custom/pkg/dataset/`은 TANGO에서 `consumer/pkg/dataset`으로 참조한다. `yongl gen yongol artifacts`를 실행하면 `artifacts/backend/pkg/dataset/`에 복사된다. Go 코드에서 다른 사용자 패키지를 가져올 때는 `<backend.module>/pkg/<패키지>`를 쓴다. 생성된 백엔드에서 `go test ./...`로 검증한다.
 
 ## 검사와 진단
 

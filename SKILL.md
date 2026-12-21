@@ -18,6 +18,7 @@ metadata:
 
 - CLI 명령 또는 HTTP 작업을 변경하면 앱의 `features.yaml`, `api/opencli.yaml` 또는 `api/openapi.yaml`, `services/`의 TANGO 문서에서 같은 작업을 찾아 이름, 입력과 출력을 대조한다.
 - TANGO는 manifest의 언어 설정과 주변 문서 형식을 따른다. 초기화한 CLI는 한국어 `cli/services/app/Run.md`에서 시작한다. 용골 자체의 명세는 영어다.
+- OpenCLI와 OpenAPI의 사용자 RuleFunc·DoFunc은 `<app>/custom/pkg/`에 두고 TANGO에서 `consumer/pkg/<패키지>`로 참조한다. `gen`으로 복사된 `backend/pkg/`는 직접 편집하지 않는다.
 - 데이터 변경은 `dbs/<DB>/`의 DDL과 `models/<featureId>/`의 sqlc 쿼리를 함께 살핀다. 화면 변경은 앱의 `frontend/`, `style.css`, 관련 API와 Hurl 시험을 대조한다.
 - 외부 OpenAPI 3 작업을 TANGO에서 호출할 때는 `yongl import OPENAPI OUT`으로 Go 패키지를 생성할 수 있다. 입력 문서와 출력 폴더를 먼저 확인한다.
 - 문법과 경로는 설치된 CLI에서 확인한다. 예를 들어 `yongl tango help`와 `yongl tango grammar`를 실행한다. 같은 형식으로 features, manifest, opencli, openapi, ddl, models, stml, style, hurl을 조회할 수 있다.
