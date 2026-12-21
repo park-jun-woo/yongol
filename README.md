@@ -1,45 +1,109 @@
-# 신용골 · yongl
+# 용골 (Yongol)
 
-이 저장소는 용골 CLI 자체를 용골 명세로 정의한다. [manifest](yongol/manifest.yaml)에서 OpenCLI를 선택하고 [명령 계약](yongol/cli/api/opencli.yaml)과 [기능 목록](yongol/cli/features.yaml)을 TANGO 업무에 연결한다. 빌드한 실행 파일과 Go 소스는 `artifacts/`에만 생성한다.
+[![version](https://img.shields.io/badge/version-1.0.0-blue)](https://github.com/park-jun-woo/yongol/releases/tag/v1.0.0)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
-## 업무를 찾는 법
+용골은 애플리케이션의 기능, 외부 계약, 업무 흐름과 데이터 구조를 명세로 관리하고, 서로 맞는지 검사한 뒤 코드를 생성한다. 실행 명령은 `yongl`이다.
 
-| 명령 | 시작 문서 | 판단과 실행 |
-|---|---|---|
-| `init` | [Init](yongol/cli/services/project/Init.md) | 현재 폴더 또는 지정한 폴더에 OpenCLI 시작 명세를 만든다. |
-| `check` | [Check](yongol/cli/services/project/Check.md) | 검사 진단이 있으면 실패한다. lint만 있으면 성공한다. |
-| `gen` | [Gen](yongol/cli/services/project/Gen.md) | 검사 또는 lint가 남으면 기존 출력 경로를 건드리기 전에 중단한다. `--out`으로 단일 진단 매뉴얼을 내보낼 수 있다. |
-| `import` | [Import](yongol/cli/services/project/Import.md) | OpenAPI 작업을 호출할 수 있는 Go 패키지를 만든다. |
-| 명세별 검사 | [project](yongol/cli/services/project/) | 명세 종류별로 경로와 옵션을 전달한다. |
-| `help`, `explain`, 명세별 안내 | [reference](yongol/cli/services/reference/) | 진단 설명과 사용법, 문법, 코드 목록을 제공한다. |
+이 저장소 자체가 용골로 만든 CLI 프로젝트다. 예를 들어 `check`가 받는 인자는 [OpenCLI 계약](yongol/cli/api/opencli.yaml)에, 수행할 작업은 [기능 목록](yongol/cli/features.yaml)에, 실행 순서와 실패 조건은 [Check.md](yongol/cli/services/project/Check.md)와 [Diagnostics.md](yongol/cli/services/project/Diagnostics.md)에 있다. 용골은 이 명세들로 자신의 Go 소스를 다시 생성한다.
 
-검사와 생성의 종료 조건은 [Diagnostics](yongol/cli/services/project/Diagnostics.md)에서 함께 관리한다. 파싱과 측정, 생성, 파일 입출력 및 명세별 검사는 형제 저장소 `yongolcore`가 제공한다. 신용골의 참조 경로는 `yongolcore/cli`다.
+## 첫 프로젝트
 
-## OpenCLI 프로젝트 시작
-
-`yongl init [PROJECT_DIR]`은 프로젝트 폴더 이름을 바이너리와 Go 모듈 이름으로 사용한다. 이름은 영문 소문자로 시작하고 소문자, 숫자, 하이픈, 밑줄을 쓸 수 있다. 경로를 생략하면 현재 폴더를 사용한다. 기존 `yongol/`이 있으면 중단한다.
+`yongl --version`이 `yongl version 1.0.0`을 출력하는지 확인한다. 처음 설치한다면 [소스에서 설치](#소스에서-설치)를 먼저 따른다.
 
 ```sh
 yongl init demo
 cd demo
 yongl check yongol
 yongl gen yongol artifacts
+(cd artifacts/backend && go run ./cmd/demo)
 ```
 
-생성한 `yongol/cli/services/app/Run.md`는 출력 없이 종료하는 한국어 TANGO 루트 업무다. 명령 계약과 기능 목록에 맞춰 이 업무를 작성한다.
+`check 0, lint 0`이면 검사와 경고가 모두 깨끗하다. 생성한 `demo`는 기본 업무가 비어 있어 아무것도 출력하지 않고 종료한다. `yongol/cli/services/app/Run.md`에 한국어 TANGO로 동작을 작성하고 다시 검사·생성한다.
 
-## 로컬 빌드
+`init`은 폴더 이름을 실행 파일과 Go 모듈 이름으로 쓴다. 영문 소문자로 시작하고 소문자·숫자·하이픈·밑줄만 사용한다. 인자가 없으면 현재 폴더에서 시작하며 기존 `yongol/`은 덮어쓰지 않는다.
 
-Go 1.27.4와 형제 저장소 `yongolcore`, `stml`, 그리고 `../../toulminhq/` 아래 Go 모듈이 필요하다. 최초 빌드이거나 설치된 실행 파일이 구용골이면 먼저 `../yongolcore/README.md`의 부트스트랩 절차를 따른다.
+**생성에 성공할 조건을 충족하면 기존 출력 폴더를 지우고 새로 쓴다.** 직접 작성한 파일은 출력 폴더 밖에 둔다. 입력 폴더와 출력 폴더 이름은 명령 인자로 정한다.
 
-신용골이 설치된 뒤에는 이 저장소에서 실행한다. `gen`은 검사 통과 후 지정한 출력 디렉터리를 교체한다. 출력 경로에 수제 파일을 두지 않는다.
+## 명세 구성
+
+`manifest.yaml`이 있는 폴더가 전체 검사의 기준이다. 아래 경로에서 `<app>`은 앱 이름이며 이 저장소에서는 `cli`다.
+
+| 명세 | 경로 | 역할 |
+|---|---|---|
+| manifest | [manifest.yaml](yongol/manifest.yaml) | 모듈, 컨트롤러, 인증, 역할과 인프라 |
+| features | `<app>/features.yaml` | 기능과 작업, 데이터와 상태 전이 |
+| opencli | `<app>/api/opencli.yaml` | 명령, 인자, 옵션 |
+| openapi | `<app>/api/openapi.yaml` | HTTP API 계약 |
+| tango | `<app>/services/**/*.md` | 업무 순서와 판단 규칙 |
+| ddl | `dbs/<DB>/*.sql` | PostgreSQL 테이블과 제약 |
+| models | `dbs/<DB>/models/<featureId>/*.sql` | sqlc 쿼리 |
+| stml | `<app>/frontend/` | 화면, 레이아웃, 컴포넌트 계약 |
+| style | `<app>/style.css` | Tailwind CSS v4 토큰과 클래스 |
+| hurl | `<app>/tests/*.hurl` | HTTP 시험 |
+
+`backend.module`을 선언하면 Go 백엔드를 생성한다. 기본 컨트롤러는 Gin이고, 이 저장소처럼 `backend.controller: opencli`를 지정하면 Cobra CLI를 만든다. 생성 과정에서 사용자 Go 코드와 Hurl 시험을 복사하고 생성한 백엔드에서 `go mod tidy`를 실행한다.
+
+## 검사와 진단
+
+```sh
+yongl opencli check yongol/cli/api/opencli.yaml
+yongl check --json yongol
+yongl features codes
+yongl explain FTP-002
+```
+
+단독 검사는 한 종류의 명세만 읽는다. 전체 검사는 각 명세와 사용자 코드를 읽고 단독 검사에서 오류가 없는 명세 쌍의 참조를 대조한다. 먼저 단독 오류를 고친 뒤 전체 검사를 다시 실행하면 교차 검사 결과를 볼 수 있다.
+
+| 결과 | `check` 종료 코드 | `gen` 동작 |
+|---|---|---|
+| 진단 없음 | 0 | 생성 진행 |
+| lint만 있음 | 0 | 생성 거부, 종료 코드 1 |
+| check 오류 있음 | 1 | 생성 거부, 종료 코드 1 |
+| 명령 사용법 오류 | 2 | 종료 코드 2 |
+
+- `yongl help`로 전체 명령을 본다. 명세 이름 뒤에 `help`, `grammar`, `codes`를 붙이면 각각 검사 경로와 옵션, 문법, 진단 목록을 볼 수 있다.
+- 스타일 검사에는 Tailwind CSS v4 실행 파일이 필요하다. `check`와 `style check`는 `--tailwind CLI`를 받는다. 생성까지 같은 파일을 쓰려면 `YONGOL_TAILWIND_CLI`를 설정한다.
+- `yongl gen INPUT ARTIFACTS --out FILE`은 진단 매뉴얼이 하나일 때 지정한 파일에도 복사한다.
+- `yongl import OPENAPI OUT`은 OpenAPI 3 파일 또는 URL의 작업을 TANGO에서 호출할 Go 패키지로 만든다. 출력 위치는 보통 `yongol/internal/<이름>`이다.
+
+## 소스에서 설치
+
+첫 빌드에는 [yongolcore](https://github.com/park-jun-woo/yongolcore)의 생성기가 필요하다. Go 1.27.4 이상과 cgo용 C 컴파일러를 준비한다. 로컬 의존성의 Go 요구 버전도 확인한다. 예를 들어 현재 `tangoast/go`에는 Go 1.27.5가 필요하다.
+
+1. 같은 상위 폴더에 `park-jun-woo/`와 `toulminhq/`를 둔다. 전자에 이 저장소와 `yongolcore`, [stml](https://github.com/park-jun-woo/stml)을, 후자에 [go.mod](https://github.com/park-jun-woo/yongolcore/blob/HEAD/go.mod)의 로컬 `replace`가 가리키는 저장소들을 받는다.
+2. `yongolcore/`에서 [최초 부트스트랩](https://github.com/park-jun-woo/yongolcore#최초-부트스트랩)을 따른다. 의존성이 더 높은 Go 버전을 요구하면 해당 버전으로 전환한다. 첫 `go run`에서 모듈 갱신을 요구하면 아래처럼 임시 모듈 파일로 실행한다.
+
+   ```sh
+   export GOTOOLCHAIN=go1.27.5
+   cp go.mod go.sum "$seed/"
+   go run -modfile="$seed/go.mod" -mod=mod "$seed/main.go" "$seed/artifacts"
+   ```
+
+3. 부트스트랩 검증 후 같은 셸에서 `(cd "$seed/next/backend" && go install ./cmd/yongl)`을 실행한다. Go 설치 경로를 `PATH`에 추가하고 `yongl --version`을 확인한다.
+
+## 용골 자체를 변경할 때
+
+명령 동작은 [project](yongol/cli/services/project/), 도움말과 진단 안내는 [reference](yongol/cli/services/reference/)에서 찾는다. 이 저장소의 TANGO는 [manifest](yongol/manifest.yaml)의 `tango: en`을 따른다. 파싱, 검사와 생성은 형제 저장소의 `yongolcore/cli` 참조를 통해 호출한다.
 
 ```sh
 yongl check yongol
 yongl gen yongol artifacts
 (cd artifacts/backend && GOWORK=off go build -o ../yongl ./cmd/yongl)
+./artifacts/yongl --version
 ./artifacts/yongl check yongol
-(cd ../yongolcore && GOWORK=off go test -p 4 -count=1 ./...)
 ```
 
-생성한 모듈에는 로컬 엔진 경로가 들어간다. 저장소를 옮기면 새 위치에서 다시 빌드한다. 자기 재생성 시험은 같은 환경에서 생성 소스와 모듈 파일을 비교한다. 실행 파일의 바이트 일치까지 요구하지 않는다.
+생성 모듈은 로컬 소스 경로를 참조한다. 저장소를 옮기면 다시 생성하고 빌드한다. 자기 재생성 시험은 같은 환경에서 연속으로 생성한 Go 소스와 모듈 파일을 비교한다.
+
+## 에이전트 스킬
+
+저장소 루트에서 다음 명령으로 [용골 스킬](SKILL.md)을 설치한다.
+
+```sh
+npx skills add . --skill yongol
+```
+
+스킬은 명세 편집, 검사, 진단 해석과 재생성 절차를 안내한다. 실행 파일은 위 설치 절차로 준비한다.
+
+[기여자](CONTRIBUTORS.md) · [MIT 라이선스](LICENSE) · [고지](NOTICE)
