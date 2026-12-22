@@ -1,15 +1,17 @@
 # 용골 (Yongol)
 
-[![version](https://img.shields.io/badge/version-v1.0.1-blue)](https://github.com/park-jun-woo/yongol/releases)
+[![version](https://img.shields.io/badge/version-v1.0.2-blue)](https://github.com/park-jun-woo/yongol/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 용골은 애플리케이션의 기능, 외부 계약, 업무 흐름과 데이터 구조를 명세로 관리하고, 서로 맞는지 검사한 뒤 코드를 생성한다. 실행 명령은 `yongl`이다.
 
 이 저장소 자체가 용골로 만든 CLI 프로젝트다. 예를 들어 `check`가 받는 인자는 [OpenCLI 계약](yongol/cli/api/opencli.yaml)에, 수행할 작업은 [기능 목록](yongol/cli/features.yaml)에, 실행 순서와 실패 조건은 [Check.md](yongol/cli/services/project/Check.md)와 [Diagnostics.md](yongol/cli/services/project/Diagnostics.md)에 있다. 용골은 이 명세들로 자신의 Go 소스를 다시 생성한다.
 
+v1.0.2부터 모든 프로젝트에서 `metadata.version`이 필수다. 기존 명세의 `metadata`에 프로젝트의 실제 버전을 문자열로 추가한다. v1.0.1은 이 필드를 인식하지 못하므로 용골과 용골코어를 함께 v1.0.2로 업데이트한다.
+
 ## 첫 프로젝트
 
-`yongl --version`이 `yongl version 1.0.1`을 출력하는지 확인한다. 처음 설치한다면 [소스에서 설치](#소스에서-설치)를 먼저 따른다.
+`yongl --version`이 `yongl version 1.0.2`을 출력하는지 확인한다. 처음 설치한다면 [소스에서 설치](#소스에서-설치)를 먼저 따른다.
 
 ```sh
 yongl init demo
@@ -44,6 +46,8 @@ yongl gen yongol artifacts
 | hurl | `<app>/tests/*.hurl` | HTTP 시험 |
 
 `backend.module`을 선언하면 Go 백엔드를 생성한다. 기본 컨트롤러는 Gin이고, 이 저장소처럼 `backend.controller: opencli`를 지정하면 Cobra CLI를 만든다. 생성 과정에서 사용자 Go 코드와 Hurl 시험을 복사하고 생성한 백엔드에서 `go mod tidy`를 실행한다.
+
+OpenCLI 템플릿을 `extends`로 상속할 때 `manifest.yaml`에 `metadata: {name: tsma, version: "0.8.0"}`을 지정하면 생성한 CLI의 `tsma --version`이 `0.8.0`을 표시한다. 모든 프로젝트가 `metadata.version`을 명시해야 한다. 생략하거나 공백만 쓰면 MFV-003으로 거부한다. 독립 OpenCLI와 OpenAPI의 계약 버전은 각각 `info.version`에 둔다.
 
 OpenCLI와 OpenAPI 모두 사용자 Go 패키지를 `<app>/custom/pkg/`에 둔다. 가령 `cli/custom/pkg/dataset/`은 TANGDOWN에서 `consumer/pkg/dataset`으로 참조한다. `yongl gen yongol artifacts`를 실행하면 `artifacts/backend/pkg/dataset/`에 복사된다. Go 코드에서 다른 사용자 패키지를 가져올 때는 `<backend.module>/pkg/<패키지>`를 쓴다. 생성된 백엔드에서 `go test ./...`로 검증한다.
 
