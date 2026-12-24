@@ -255,7 +255,7 @@ CREATE TABLE api_keys (
 );
 ```
 
-- 키를 받는 곳은 계약이 정한다. OpenAPI는 `type: apiKey` 스킴을 적은 operation(openapi GRAMMAR.md "보안"), AsyncAPI는 `httpApiKey` 스킴을 적은 서버다. `Authorization` 헤더로는 받지 않는다.
+- 키를 받는 곳은 계약이 정한다. OpenAPI는 `type: apiKey` 스킴이나 `bearerFormat`에 접두어를 적은 `http` `bearer` 스킴을 적은 operation(openapi GRAMMAR.md "보안"), AsyncAPI는 `httpApiKey` 스킴을 적은 서버다. `bearer` 스킴으로 적지 않으면 `Authorization` 헤더로는 받지 않는다.
 - 키 헤더가 있으면 키만으로 정한다. 꼴이 틀리거나, 모르거나, 만료됐거나, 폐기된 키는 모두 같은 401이고 토큰으로 넘어가지 않는다. 계약이 적은 권한이나 app의 `roles`가 모자라면 403, DB에 닿지 못하면 503이고 서버 기록에 까닭이 남는다. cookie·hybrid 방식에서 키로 정하는 요청은 CSRF 검사를 받지 않는다.
 - 조회는 생성 코드가 한다. `맥락["current-claim"]`에 키 주인의 클레임(요청 때의 DB 값, `sid`는 없음)과 `api-key-id`, `scopes`를 싣는다.
 - 토큰으로 온 요청에는 `scopes`가 없어서 "권한이 목록에 없음"이 참이 된다. 둘 다 받는 op의 업무가 `scopes`로 막을 때는 "`api-key-id`가 있음"과 함께 본다.
@@ -274,6 +274,27 @@ CREATE TABLE api_keys (
 ```
 
 폐기는 `revoked_at`을 채우는 쿼리다(`UPDATE api_keys SET revoked_at = now() WHERE id = @id AND user_id = @user_id AND revoked_at IS NULL`). 다음 요청부터 401이다. 이미 열린 WebSocket 연결은 닫히지 않는다.
+
+#### 프로젝트가 찾는 키
+
+키를 담는 표가 위의 꼴과 다르거나 발급을 따로 하면 `api_key`를 적지 않는다. OpenAPI에 접두어를 적은 `bearer` 스킴(openapi GRAMMAR.md "보안")이 있으면 생성 서버는 키의 꼴을 확인하고 SHA-256을 구한 뒤, 사용자 패키지가 넣은 함수로 키를 찾는다. 본문은 그다음에 읽는다. `backend.auth`는 그대로 필요하다.
+
+```go
+package broker
+
+import "<backend.module>/internal/apikey"
+
+func init() { apikey.Lookup = lookup }
+
+// hash는 접두어를 포함한 키 전체의 SHA-256(소문자 16진수)이다.
+func lookup(ctx context.Context, hash string) (map[string]any, error)
+```
+
+- 돌려준 맵이 `맥락["current-claim"]`이 된다. 키는 kebab-case로 적는다. TANGDOWN이 읽을 수 있는 것은 `api-key-id`, `scopes`와 `claims`에 선언한 것이다. OpenAPI에 권한을 적었으면 `scopes`(`[]string`)와 견준다.
+- 모르거나 끊기거나 만료된 키는 `nil, nil`이고 401이다. 오류는 503이고 서버 기록에 남으므로 비밀을 담지 않는다.
+- 요청 하나에 한 번 부른다. 꼴이 틀린 키로는 부르지 않는다.
+- 업무가 참조하는 패키지여야 서버에 들어간다. 넣은 함수가 없으면 서버는 시작하지 않는다.
+- `yongol/apikey`는 쓸 수 없다. 사용자 패키지 `internal/apikey`가 있으면 `gen`이 거부한다. WebSocket 서버는 이 키를 받지 않는다(AsyncAPI의 `bearer`는 언제나 JWT다).
 
 #### 2단계 인증 (`backend.auth.mfa`)
 
@@ -493,7 +514,19 @@ OpenAPI에서 키는 operationId다(어느 app의 features op여야 한다, 대�
 | `overrides` | 맵: operationId → `{body_limit, multipart_limit}` | 작업별 크기 한도. HTTP 요청에만 적용되고 WebSocket 프레임에는 적용되지 않는다 |
 | `tls` | 맵 | 있으면 HTTPS로만 연다. 아래 "TLS" |
 
-생성된 Gin 서버는 본문 8 MiB, 멀티파트 요청 전체 32 MiB, 헤더 1 MiB를 기본으로 한다. 본문 한도만 지정하면 멀티파트에도 적용한다. 작업별로 지정한 값이 우선이다. 길이를 알 수 없는 본문은 한도까지 메모리에서 확인하고 처리한다. 초과 시 본문은 413, 헤더는 431이다. 헤더 읽기 10초, 요청 읽기 2분, 유휴 90초 제한을 둔다. 요청 제한 저장소가 오류를 반환하면 503으로 중단한다.
+생성된 Gin 서버는 본문 8 MiB, 멀티파트 요청 전체 32 MiB, 헤더 1 MiB를 기본으로 한다. 본문 한도만 지정하면 멀티파트에도 적용한다. 작업별로 지정한 값이 우선이다. 초과 시 본문은 413, 헤더는 431이다. 헤더 읽기 10초, 요청 읽기 2분, 유휴 90초 제한을 둔다. 인증과 횟수 제한은 본문을 읽기 전에 한다(openapi GRAMMAR.md "요청을 처리하는 순서"). 요청 제한 저장소가 오류를 반환하면 503으로 중단한다.
+
+JSON 본문은 풀면 수십 배로 커진다(1 MiB가 60 MiB 남짓까지). 그래서 본문을 가진 요청은 프로세스 하나의 메모리 자리를 나눠 쓴다. 설정은 없고 본문 한도에서 정해진다.
+
+| 자리 | 크기 | 차지하는 만큼 |
+|---|---|---|
+| 받은 본문 | 8 MiB + 가장 큰 한도 | 도착한 만큼 |
+| 푼 값 | 32 MiB + `body_limit`의 4배 | 본문의 길이와 구조(객체, 배열, 쉼표의 수)로 어림한 크기. 전체보다 크면 혼자 쓴다 |
+
+- 자리는 답할 때까지 쥔다. 자리가 없으면 5초까지 기다리고, 그래도 없으면 503과 `Retry-After`다. 연결이 끊기면 기다림을 그만둔다.
+- 본문이 없는 요청과 `requestBody`가 없는 operation은 자리를 쓰지 않는다. 오래 기다리는 GET이 다른 요청을 막지 않는다.
+- 본문은 10초에 64 KiB마다 1초를 더한 시간(2분까지) 안에 와야 한다. 늦으면 400이다.
+- 한도를 키우면 메모리도 함께 늘린다. 컨테이너에 메모리 상한이 있으면 배포에서 Go의 표준 환경 변수 `GOMEMLIMIT`을 그보다 낮게 적는다.
 
 `backend.auth.mode`가 cookie·hybrid이고 CSRF가 활성화된 경우 HTTPS로 GET 또는 HEAD를 먼저 요청한다. 브라우저는 발급된 `__Host-csrf` 쿠키의 값을 `X-CSRF-Token` 헤더에도 넣는다. GET·HEAD·OPTIONS 및 `exempt_paths`에 지정한 전체 경로와 정확히 일치하는 요청 외에는 쿠키와 헤더가 모두 있어야 하며 값이 다르면 403이다. hybrid에서는 Bearer 요청에도 적용한다. 이름은 `cookie_name`과 `header_name`으로 바꿀 수 있으며 쿠키에는 Secure와 Path=/가 적용된다. `max_age`는 브라우저 쿠키의 수명이다. 서로 다른 출처에서 호출하면 CORS 허용 헤더도 확인한다.
 

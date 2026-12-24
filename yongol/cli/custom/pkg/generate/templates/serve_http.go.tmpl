@@ -3,16 +3,13 @@
 package serve
 
 import (
-	"bytes"
 {{- if .Policy.CSRF}}
 	"crypto/rand"
 {{- end}}
 {{- if .TLS}}
 	"crypto/tls"
 {{- end}}
-	"errors"
 	"fmt"
-	"io"
 	"mime"
 	"net/http"
 	"os"
@@ -38,8 +35,7 @@ import (
 func httpServer(server Handlers) *http.Server {
 {{template "engine" .}}
 
-	// One route group per app (manifest <app>.route_prefix). The strict
-	// middlewares wrap in reverse order: the last listed runs first.
+	// One route group per app (manifest <app>.route_prefix).
 {{- template "routes" .}}
 
 {{template "http-server" .}}
