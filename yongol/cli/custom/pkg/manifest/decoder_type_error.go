@@ -4,7 +4,7 @@ package manifest
 
 import "gopkg.in/yaml.v3"
 
-// typeError reports that n is not what path expects.
+// typeError reports that n is not what path expects (kindAt).
 func (d *decoder) typeError(n *yaml.Node, path, want string) {
-	d.report(n, CodeType, describe(path)+" must be "+want+", got "+nodeKind(n))
+	d.report(n, CodeType, describe(path)+" must be "+want+", got "+kindAt(n, path))
 }

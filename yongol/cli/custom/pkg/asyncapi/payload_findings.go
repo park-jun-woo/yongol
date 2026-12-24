@@ -1,5 +1,5 @@
 //ff:func feature=asyncapi type=rule control=iteration dimension=1
-//ff:what payloadFindings — 글자로 적은 메시지 속성(do 인자의 이름)을 payload 스키마와 대조: 모르는 속성, 빠진 required 속성
+//ff:what payloadFindings — 글자로 적은 메시지 속성(do 인자의 이름)을 payload 스키마와 대조: 모르는 속성, 빠진 required 속성, const나 형이 다른 글자 값(literalFindings)
 package asyncapi
 
 import (
@@ -12,7 +12,8 @@ import (
 
 // payloadFindings compares fields, the properties the statement e writes,
 // with the payload of m. Generated code fills the const properties and the
-// correlation id, so those may be left out.
+// correlation id, so those may be left out. Values written in place are
+// compared with the schema too (literalFindings).
 func payloadFindings(m *Message, e tangdown.OpExec, fields []ast.DoArg, code, op string) []diagnostic.Diagnostic {
 	written := map[string]bool{}
 	var out []diagnostic.Diagnostic
@@ -30,5 +31,5 @@ func payloadFindings(m *Message, e tangdown.OpExec, fields []ast.DoArg, code, op
 			out = append(out, crossIssue(pos, code, op, fmt.Sprintf("required property %s of message %s is not written", p.Name, m.Key), fmt.Sprintf("Write %s: …", p.Key)))
 		}
 	}
-	return out
+	return append(out, literalFindings(m, e, fields, code, op)...)
 }

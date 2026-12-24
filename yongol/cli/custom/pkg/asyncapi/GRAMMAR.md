@@ -432,8 +432,8 @@ components:
 | FTAAV-002 | op의 `public: true`는 서버에 `security`가 없을 때만, 그리고 그때는 모든 op에 쓴다 |
 | AATGV-001 | receive 오퍼레이션마다 같은 이름의 TANGDOWN 업무가 정확히 하나 있다 |
 | AATGV-002 | 업무가 읽는 `맥락["request"]["<키>"]`는 메시지 payload의 최상위 속성이다(kebab-case). 메시지에는 `query`가 없다. features op가 `diagnostics`를 선언하면 키 `catalog`는 예약이다 |
-| AATGV-003 | `reply`가 있으면 업무가 `response`.`JSON`으로 답하고, 없으면 답하지 않는다. 인자는 답 메시지의 속성이고 required를 모두 적는다. `const` 속성과 `correlationId` 속성은 생성 코드가 채우므로 적지 않아도 된다 |
-| AATGV-004 | `yongol/async` do의 `payload`가 send 메시지의 속성과 맞는다 |
+| AATGV-003 | `reply`가 있으면 업무가 `response`.`JSON`으로 답하고, 없으면 답하지 않는다. 인자는 답 메시지의 속성이고 required를 모두 적는다. `const` 속성과 `correlationId` 속성은 생성 코드가 채우므로 적지 않아도 된다. 글자 그대로 적은 값은 `const`와 형이 맞아야 한다(맥락에서 읽은 값은 보지 않는다) |
+| AATGV-004 | `yongol/async` do의 `payload`가 send 메시지의 속성과 맞는다. 글자 그대로 적은 값은 AATGV-003과 같이 본다 |
 | AAMFV-001 | manifest에 `backend.ws`가 있고, `wss`면 `tls`가, `ws`면 `tls` 없음이, `X509`면 `client_ca_env`가, `bearer`면 `backend.auth`가 맞는다 |
 | AAV-014 | app끼리 `route_prefix`와 `address`를 이은 경로가 겹치지 않는다 |
 

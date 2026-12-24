@@ -1,5 +1,5 @@
 //ff:func feature=cli type=command control=iteration dimension=1
-//ff:what checkAsyncAPI — AsyncAPI 파일, app 폴더 또는 명세 폴더의 모든 메시지 계약 검사(명세 폴더면 app끼리 경로 중복도)
+//ff:what checkAsyncAPI — AsyncAPI 파일, app 폴더 또는 명세 폴더의 모든 메시지 계약 검사(명세 폴더면 app끼리 경로 중복도. manifest에 check 진단이 있으면 route_prefix를 알 수 없어 그 대조만 건너뛴다)
 package cli
 
 import (
@@ -29,6 +29,9 @@ func checkAsyncAPI(path string, isDir bool, _ checkOptions) []diagnostic.Diagnos
 		doc, ds := asyncapi.ParseFile(filepath.Join(path, app, filepath.FromSlash(manifest.AppAsyncAPI)))
 		out = append(out, ds...)
 		docs[app], prefixes[app] = doc, eff.App(app).RoutePrefix
+	}
+	if !manifestGenerable(path) {
+		return out // the route_prefix values are not known
 	}
 	return append(out, asyncapi.CheckApps(docs, prefixes)...)
 }

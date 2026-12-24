@@ -18,7 +18,7 @@ func missingPackage(see ast.See) finding {
 		return finding{At: at, Message: fmt.Sprintf("built-in package %s of %q does not exist in this project: it has no server that a command starts", see.Package, see.Alias), Advice: "Declare openapi or asyncapi beside opencli in backend.controller, or remove the reference"}
 	}
 	if see.Package == PathAsync {
-		return finding{At: at, Message: fmt.Sprintf("built-in package %s of %q does not exist in this app: it has no api/asyncapi.yaml with a ws or wss server", see.Package, see.Alias), Advice: "Declare the send operation in the app's api/asyncapi.yaml, or remove the reference"}
+		return finding{At: at, Message: fmt.Sprintf("built-in package %s of %q does not exist in this app: it has no api/asyncapi.yaml with a ws or wss server, or backend.controller does not declare asyncapi", see.Package, see.Alias), Advice: "Declare the send operation in the app's api/asyncapi.yaml and asyncapi in backend.controller of manifest.yaml, or remove the reference"}
 	}
 	return finding{At: at, Message: fmt.Sprintf("user code package %s of %q does not exist under specs/internal", see.Package, see.Alias), Advice: "Add the package folder under specs/internal or fix the path"}
 }

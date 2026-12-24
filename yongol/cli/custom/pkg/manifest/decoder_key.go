@@ -5,8 +5,8 @@ package manifest
 import (
 	"fmt"
 
-	"github.com/tangine/tangstd/go/pkg/expression"
 	"github.com/tangine/tangine/go/pkg/tangine"
+	"github.com/tangine/tangstd/go/pkg/expression"
 	"gopkg.in/yaml.v3"
 )
 
@@ -22,7 +22,7 @@ func (d *decoder) key(at *yaml.Node, path string, seen map[string]*yaml.Node) bo
 		return false
 	}
 	if k.Kind != yaml.ScalarNode || k.Tag != "!!str" {
-		d.report(at, CodeType, "keys in "+describe(path)+" must be strings, got "+nodeKind(k))
+		d.report(at, CodeType, "keys in "+describe(path)+" must be strings, got "+kindAt(k, path))
 		return false
 	}
 	duplicate, _ := expression.HasKey(nil, tangine.Backing{

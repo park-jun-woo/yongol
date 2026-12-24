@@ -17,7 +17,7 @@ func featureFindings(doc *Document, o *Operation, op featureOp, path string, cat
 	head := fmt.Sprintf("features op %q has the message path %q, but ", op.OperationID, path)
 	switch {
 	case doc == nil:
-		return []diagnostic.Diagnostic{crossIssue(at, CodeFeature, op.OperationID, head+"its app has no api/asyncapi.yaml", "Write the AsyncAPI document, or drop the path")}
+		return []diagnostic.Diagnostic{crossIssue(at, CodeFeature, op.OperationID, head+"its app has no api/asyncapi.yaml, or backend.controller does not declare asyncapi", "Write the AsyncAPI document and declare asyncapi in backend.controller of manifest.yaml, or drop the path")}
 	case !doc.IsServer():
 		return []diagnostic.Diagnostic{crossIssue(at, CodeFeature, op.OperationID, head+"the app's AsyncAPI document describes an outside broker, not a ws or wss server", "Declare a ws or wss server, or drop the path")}
 	case o == nil:

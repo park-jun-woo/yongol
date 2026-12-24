@@ -168,7 +168,7 @@ func checkAppCross(fs *yongol.Fullstack, name string, scope []diagnostic.Diagnos
 		return nil
 	}
 	actions["service-hosts"] = func() error {
-		out = append(out, tangdown.CheckFuncs(app.Services, app.Hosts(fs.Custom))...)
+		out = append(out, tangdown.CheckFuncs(app.Services, app.Hosts(fs.Custom), unreadHosts(scope)...)...)
 		return nil
 	}
 	if err := check.InspectPairs(ctx, nil); err != nil {

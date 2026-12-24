@@ -1,8 +1,10 @@
 //ff:func feature=tangdown type=rule control=iteration dimension=2
-//ff:what CheckFuncs — 사용자 코드(internal/<경로>)와 yongol/serve host 참조를 그 패키지 Funcs 레지스트리와 교차 검사(R2) YGV-034, 결과를 버리는 do(YGL-005)
+//ff:what CheckFuncs — 사용자 코드(internal/<경로>)와 yongol/serve host 참조를 그 패키지 Funcs 레지스트리와 교차 검사(R2) YGV-034, 결과를 버리는 do(YGL-005). 읽지 못한 패키지(unread)의 참조는 보지 않는다
 package tangdown
 
 import (
+	"slices"
+
 	policy "github.com/park-jun-woo/yongol/pkg/tangdown/internal/tangdown"
 	"github.com/tangine/tangcore/go/pkg/custom"
 	"github.com/tangine/tangstd/go/pkg/diagnostic"
@@ -15,8 +17,9 @@ import (
 // of a function whose Usage has out: names must write an output
 // (droppedOutputFindings, YGL-005 lint). A reference to yongol/serve or
 // yongol/async is checked the same way: pkgs holds it when the project, or
-// the app of s, has it.
-func CheckFuncs(s *Set, pkgs []custom.Package) []diagnostic.Diagnostic {
+// the app of s, has it. References to the packages of unread are left
+// alone: the document that says what they hold has diagnostics of its own.
+func CheckFuncs(s *Set, pkgs []custom.Package, unread ...string) []diagnostic.Diagnostic {
 	byPath := map[string][]custom.Func{}
 	for _, p := range pkgs {
 		byPath[p.Path] = p.Funcs
@@ -31,6 +34,7 @@ func CheckFuncs(s *Set, pkgs []custom.Package) []diagnostic.Diagnostic {
 		for _, see := range d.AST.Sees {
 			funcs, ok := byPath[see.Package]
 			switch {
+			case slices.Contains(unread, see.Package):
 			case pathClass(see.Package) != classUser && see.Package != PathServe && see.Package != PathAsync && d.Imports[see.Alias] == "":
 			case judge(policy.CheckingYGV034, map[string]any{"packageFound": ok}):
 				found = append(found, missingPackage(see))

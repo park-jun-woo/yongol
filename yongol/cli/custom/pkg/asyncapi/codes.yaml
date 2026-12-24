@@ -1302,7 +1302,11 @@
     in its endpoint or in an endpoint it calls, and one without reply must
     not have it. Every argument is a property of the reply and every
     required property is written, except const properties and the
-    correlation id, which generated code fills. The other functions of
+    correlation id, which generated code fills. A value written in place, at
+    any depth, equals the const of its property and has its type: an integer
+    is a number too, null needs a type that has it, and a string of format
+    date-time, date or uuid has that form. A value read from the context and
+    a property without one type are not judged. The other functions of
     tangstd/response (JSONStatus, NoContent, Redirect, File, Cookie,
     ClearCookie, Header) say things a message has no place for.
   example:
@@ -1318,7 +1322,7 @@
     app. It takes to (a connection id) and payload (the message, in
     kebab-case). A payload written in place has only properties of the
     message and every required one, except const properties, which generated
-    code fills. A name that is not a send operation is YGV-034.
+    code fills. Its literal values are judged as in AATGV-003. A name that is not a send operation is YGV-034.
   example:
     bad: "{to: …, payload: {text: …}} for a message with body"
     good: "{to: …, payload: {body: …}} for a message with body"
