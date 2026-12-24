@@ -14,12 +14,12 @@
 |---|---|---|
 | `yongol/model` | sqlc 쿼리마다 do 하나(이름은 쿼리 이름) | 모델 쿼리가 있을 때 |
 | `yongol/serve` | do `Run`(입력·출력 없음): 프로젝트의 서버를 띄우고 종료 신호까지 막는다 | `backend.controller`에 `opencli`와 서버 계약(`openapi`, `asyncapi`)이 함께 있을 때 |
-| `yongol/async` | send 오퍼레이션마다 do 하나(이름은 오퍼레이션 이름). `{to, payload}`를 받아 `sent`를 낸다 | app의 `api/asyncapi.yaml`이 `ws`·`wss` 서버일 때 |
+| `yongol/async` | send 오퍼레이션마다 do 하나(이름은 오퍼레이션 이름). 서버면 `{to, payload}`를 받아 `sent`를, 클라이언트면 `{payload}`를 받아 `frame`을 낸다. 클라이언트에는 `{address}`를 받아 `receive`와 `send`를 내는 `Frames`가 더 있다 | app의 `api/asyncapi.yaml`이 `ws`·`wss` 문서일 때 |
 | `yongol/apikey` | do `New`(입력 없음): API 키를 만들어 `key`(원문)와 `hash`(저장할 값)를 낸다 | manifest에 `backend.auth.api_key`가 있고 서버 계약(`openapi`, `asyncapi`)이 있을 때 |
 | `yongol/oidc` | do `Start`(`location`을 낸다)와 `Finish`(`{code, state}`를 받아 `identity`를 낸다): 외부 OpenID Connect 로그인 | manifest에 `backend.auth.oidc`가 있을 때 |
 | `yongol/mfa` | 2단계 인증의 do 일곱(아래 표) | manifest `backend.auth.mfa`를 켰을 때 |
 
-`yongol/serve`를 쓸 수 없는 프로젝트에서 참조하면 YGV-034다. 쓰는 법은 opencli GRAMMAR.md의 "서버를 띄우는 명령"에 있다. `yongol/async`는 app마다 다르며 서버 문서가 없는 app에서 참조하면 YGV-034다(asyncapi GRAMMAR.md 10절). `yongol/apikey`와 `yongol/oidc`도 manifest에 그 블록이 없으면, `yongol/mfa`도 2단계 인증이 꺼져 있으면 YGV-034다. 쓰는 법은 manifest GRAMMAR.md의 "API 키", "외부 로그인", "2단계 인증"에 있다.
+`yongol/serve`를 쓸 수 없는 프로젝트에서 참조하면 YGV-034다. 쓰는 법은 opencli GRAMMAR.md의 "서버를 띄우는 명령"에 있다. `yongol/async`는 app마다 다르며 `ws`·`wss` 문서가 없는 app에서 참조하면 YGV-034다(asyncapi GRAMMAR.md 10절). `yongol/apikey`와 `yongol/oidc`도 manifest에 그 블록이 없으면, `yongol/mfa`도 2단계 인증이 꺼져 있으면 YGV-034다. 쓰는 법은 manifest GRAMMAR.md의 "API 키", "외부 로그인", "2단계 인증"에 있다.
 
 `yongol/mfa`의 do:
 
@@ -53,7 +53,7 @@
 
 필요한 표와 쿼리, 트랜잭션, 남는 위험은 manifest GRAMMAR.md의 "2단계 인증"에 있다.
 
-`yongol/async`의 do는 부르는 즉시 WebSocket 프레임을 보낸다. 업무의 트랜잭션이 커밋되기 전에도 나가고, 뒤에 롤백해도 취소되지 않는다. `큐`.`Publish`는 프로세스 안 메모리 큐에 넣는 것이라 이와 별개다.
+서버에서 `yongol/async`의 do는 부르는 즉시 WebSocket 프레임을 보낸다. 업무의 트랜잭션이 커밋되기 전에도 나가고, 뒤에 롤백해도 취소되지 않는다. `큐`.`Publish`는 프로세스 안 메모리 큐에 넣는 것이라 이와 별개다.
 
 ## 맥락 루트
 

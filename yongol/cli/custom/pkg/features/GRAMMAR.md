@@ -188,7 +188,7 @@ op 하나는 OpenAPI operation 하나다. 키는 아래뿐이다.
 
 #### 복합에서의 path
 
-manifest `backend.controller`가 목록(`[openapi, opencli]` 등)이거나 `asyncapi`일 때만 해당한다.
+manifest `backend.controller`가 목록(`[openapi, opencli]` 등)이거나 `asyncapi`일 때, 또는 app이 바깥 WebSocket 서버의 클라이언트일 때(asyncapi GRAMMAR.md 9절)만 해당한다.
 
 | 꼴 | 계약 | 적용 규칙 |
 |---|---|---|
@@ -203,7 +203,7 @@ manifest `backend.controller`가 목록(`[openapi, opencli]` 등)이거나 `asyn
 - {op: Subscribe, path: RECEIVE /ws, desc: 주제를 구독한다}                      # 메시지만
 ```
 
-- 서버가 먼저 보내는 메시지(AsyncAPI의 `action: send`)는 들어오는 입구가 아니므로 op로 적지 않는다.
+- 이 app이 먼저 보내는 메시지(AsyncAPI의 `action: send`)는 들어오는 입구가 아니므로 op로 적지 않는다.
 - `RECEIVE`는 바깥과 주고받는 WebSocket 프레임이다. 아래 `publish`·`topics`는 프로세스 안 큐의 주제다. 둘은 이름이 같아도 이어지지 않는다. 받은 메시지를 큐에 넣거나 큐의 메시지를 내보내려면 업무에 적는다.
 
 - 목록은 서로 다른 계약의 path 둘 이상이다. 계약이 하나인 프로젝트의 목록, 하나짜리 목록, 같은 계약의 path 둘은 FTV-031.

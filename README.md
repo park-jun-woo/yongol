@@ -36,7 +36,7 @@ yongl gen yongol artifacts
 | manifest | [manifest.yaml](yongol/manifest.yaml) | 모듈, 컨트롤러, 인증, 역할과 인프라 |
 | features | `<app>/features.yaml` | 기능과 작업, 데이터와 상태 전이 |
 | opencli | `<app>/api/opencli.yaml` | 명령, 인자, 옵션 |
-| asyncapi | `<app>/api/asyncapi.yaml` | WebSocket으로 받고 답하고 보내는 메시지. `ws`·`wss`가 아닌 protocol은 검사만 한다 |
+| asyncapi | `<app>/api/asyncapi.yaml` | WebSocket으로 받고 답하고 보내는 메시지. `controller`에 `asyncapi`가 있으면 서버, 없으면 바깥 서버에 접속하는 클라이언트의 계약이다. `ws`·`wss`가 아닌 protocol은 코드를 만들지 않는다 |
 | openapi | `<app>/api/openapi.yaml` | HTTP API 계약 |
 | tangdown | `<app>/services/**/*.md` | 업무 순서와 판단 규칙 |
 | custom | `<app>/custom/pkg/` | TANGDOWN에서 호출하는 사용자 Go 패키지와 테스트 |
@@ -55,6 +55,8 @@ yongl gen yongol artifacts
 | `asyncapi` | WebSocket 서버 |
 | `[openapi, asyncapi]` | 한 프로세스에서 도는 HTTP 서버와 WebSocket 서버 |
 | `opencli`를 넣은 목록(예: `[openapi, opencli, asyncapi]`) | CLI. 명령 하나의 업무가 `yongol/serve`의 `Run`을 불러 나머지 계약의 서버를 띄운다 |
+
+`asyncapi`를 선언하지 않은 앱에 `ws`·`wss` 문서가 있으면 위 생성물에 메시지를 검증하고 부호화하는 클라이언트 코드(`internal/async`)를 더한다. 접속은 `custom/pkg`가 한다.
 
 WebSocket 서버는 `backend.ws.port`에 HTTP 서버와 따로 연다. `backend.http.tls`와 `backend.ws.tls`에는 인증서 파일의 경로를 담은 환경 변수의 이름을 적는다. TLS는 1.3 이상만 받는다. AsyncAPI의 메시지는 바깥과 주고받는 WebSocket 프레임이고, features의 `publish`·`topics`는 프로세스 안 메모리 큐다. 둘은 이어지지 않는다. 자세한 문법은 `yongl manifest grammar`와 `yongl asyncapi grammar`로 본다.
 
