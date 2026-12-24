@@ -1,5 +1,5 @@
 //ff:func feature=asyncapi type=rule control=selection
-//ff:what reader.checkScheme — 보안 스킴은 http bearer와 X509만(AAV-006). httpApiKey는 API 키 단계에서 연다
+//ff:what reader.checkScheme — 보안 스킴은 http bearer, 헤더의 httpApiKey, X509만(AAV-006)
 package asyncapi
 
 import (
@@ -11,8 +11,12 @@ import (
 func (r *reader) checkScheme(n *yaml.Node) {
 	kind, scheme, format := find(n, "type").val, find(n, "scheme").val, find(n, "bearerFormat").val
 	switch {
+	case kind.Value == "httpApiKey" && find(n, "in").val.Value != "header":
+		r.report(CodeSecurity, find(n, "in").val, fmt.Sprintf("httpApiKey in %s is not supported", find(n, "in").val.Value), "Write in: header: a key in the URL ends up in logs")
+	case kind.Value == "httpApiKey" && !headerName(find(n, "name").val.Value):
+		r.report(CodeSecurity, find(n, "name").val, fmt.Sprintf("httpApiKey name %q is not supported", find(n, "name").val.Value), "Name a header of its own, e.g. X-API-Key; Authorization carries the bearer token")
 	case kind.Value == "httpApiKey":
-		r.report(CodeSecurity, kind, "security scheme httpApiKey is not supported yet", "It opens together with API keys (manifest backend.auth); use http bearer or X509 until then")
+		r.checkFields(n, "API key scheme")
 	case kind.Value == "http" && scheme.Value != "bearer":
 		r.report(CodeSecurity, scheme, fmt.Sprintf("HTTP security scheme %q is not supported", scheme.Value), "Write scheme: bearer")
 	case kind.Value == "http" && format != nil && format.Value != "JWT":
@@ -20,6 +24,6 @@ func (r *reader) checkScheme(n *yaml.Node) {
 	case kind.Value == "http" || kind.Value == "X509":
 		r.checkFields(n, "security scheme")
 	default:
-		r.report(CodeSecurity, kind, fmt.Sprintf("security scheme type %q is not supported", kind.Value), "Use type: http with scheme: bearer, or type: X509")
+		r.report(CodeSecurity, kind, fmt.Sprintf("security scheme type %q is not supported", kind.Value), "Use type: http with scheme: bearer, type: httpApiKey in a header, or type: X509")
 	}
 }

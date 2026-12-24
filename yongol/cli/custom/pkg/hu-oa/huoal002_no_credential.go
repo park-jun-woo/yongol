@@ -11,13 +11,14 @@ import "fmt"
 // file that sends no Authorization header (bearerFiles) is taken as
 // signed in after its first 2xx call of a public operation, the only kind
 // a file can get its first token from. Variables and cookies do not cross
-// files, so each file has to sign in again.
+// files, so each file has to sign in again. In a project that issues API
+// keys the key header of the operation is a credential too (carriesKey).
 func huoal002NoCredential(in *input) []finding {
 	bearer := bearerFiles(in.Calls)
 	signedIn := map[string]bool{}
 	var out []finding
 	for _, c := range in.Calls {
-		if needsCredential(c, signedIn[c.File], bearer[c.File]) {
+		if !(in.Keys && carriesKey(c)) && needsCredential(c, signedIn[c.File], bearer[c.File]) {
 			out = append(out, finding{Pos: c.Entry.Request.Pos, Message: fmt.Sprintf("%s needs a token (OpenAPI security) and the request carries none: no Authorization or Cookie header, no [Cookies], no earlier sign-in in this file", opLabel(*c.Op)), Advice: "sign in earlier in the same file and send the token (Authorization: Bearer {{token}}, or the cookie the sign-in sets), or expect HTTP 401"})
 		}
 		if c.Op != nil && !c.Op.Protected && expectedClass(c) == 2 {

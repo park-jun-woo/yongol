@@ -170,7 +170,7 @@ payload는 JSON Schema draft-07이다. 프레임 하나가 JSON 객체 하나이
 | `components` | `messages`, `schemas`, `securitySchemes` | 나머지 모두 |
 
 - `contentType`과 `defaultContentType`은 `application/json`만 받는다. 적지 않으면 그것으로 본다.
-- 보안 스킴은 `{type: http, scheme: bearer}`(`bearerFormat`은 생략하거나 `JWT`)와 `{type: X509}`(클라이언트 인증서)만 받는다. `httpApiKey`는 API 키를 지원할 때 연다. 그전에는 거절한다(AAV-006). `security`는 대안 목록이다. 하나만 만족하면 접속된다. 생략하거나 `[]`이면 누구나 접속한다.
+- 보안 스킴은 `{type: http, scheme: bearer}`(`bearerFormat`은 생략하거나 `JWT`)와 `{type: X509}`(클라이언트 인증서), `{type: httpApiKey, in: header, name: X-API-Key}`(API 키)만 받는다. API 키의 자리는 헤더뿐이고 `name`은 `Authorization`이 아니어야 한다(AAV-006). `security`는 대안 목록이다. 하나만 만족하면 접속된다. 생략하거나 `[]`이면 누구나 접속한다.
 - 인증은 접속할 때 한 번이다. 그래서 오퍼레이션에는 `security`를 적지 않는다.
 - `x-yongol`로 시작하는 키는 채널의 `x-yongol-error` 하나뿐이다(AAV-005). 그 밖의 `x-*` 키는 작성자의 것이라 그대로 둔다.
 
@@ -434,7 +434,7 @@ components:
 | AATGV-002 | 업무가 읽는 `맥락["request"]["<키>"]`는 메시지 payload의 최상위 속성이다(kebab-case). 메시지에는 `query`가 없다. features op가 `diagnostics`를 선언하면 키 `catalog`는 예약이다 |
 | AATGV-003 | `reply`가 있으면 업무가 `response`.`JSON`으로 답하고, 없으면 답하지 않는다. 인자는 답 메시지의 속성이고 required를 모두 적는다. `const` 속성과 `correlationId` 속성은 생성 코드가 채우므로 적지 않아도 된다. 글자 그대로 적은 값은 `const`와 형이 맞아야 한다(맥락에서 읽은 값은 보지 않는다) |
 | AATGV-004 | `yongol/async` do의 `payload`가 send 메시지의 속성과 맞는다. 글자 그대로 적은 값은 AATGV-003과 같이 본다 |
-| AAMFV-001 | manifest에 `backend.ws`가 있고, `wss`면 `tls`가, `ws`면 `tls` 없음이, `X509`면 `client_ca_env`가, `bearer`면 `backend.auth`가 맞는다 |
+| AAMFV-001 | manifest에 `backend.ws`가 있고, `wss`면 `tls`가, `ws`면 `tls` 없음이, `X509`면 `client_ca_env`가, `bearer`면 `backend.auth`가, `httpApiKey`면 `backend.auth.api_key`가 맞는다 |
 | AAV-014 | app끼리 `route_prefix`와 `address`를 이은 경로가 겹치지 않는다 |
 
 업무에서 먼저 보내기:
@@ -462,6 +462,7 @@ features의 `publish`와 `topics`는 프로세스 안 메모리 큐다. 이 문�
 
 - 접속 경로는 app의 `route_prefix` + `address`다. app에 `domains`가 있으면 그 호스트로 온 접속만 받는다. 브라우저가 보낸 `Origin`은 접속한 호스트와 같아야 한다.
 - 인증은 연결을 열기 전에 한다. `security`의 대안을 하나도 만족하지 못하면 401이다. `bearer` 토큰은 `Authorization: Bearer` 헤더로만 받는다. app에 `roles`가 있으면 토큰의 역할이 그 안에 있어야 하고 아니면 403이다. 인증서만으로는 이 역할 검사를 통과하지 못한다.
+- `httpApiKey`의 헤더가 있으면 그 키만으로 정한다. 키가 틀리면 맞는 토큰이나 인증서가 함께 있어도 401이고, 역할은 키 주인의 것을 본다. 키를 찾을 DB에 닿지 못하면 503이다. 권한(`scopes`)을 적을 자리는 이 계약에 없으므로 업무가 `맥락["current-claim"]["scopes"]`로 정한다. 이미 열린 연결은 키를 폐기해도 닫히지 않는다.
 - `X509`는 인증서가 `client_ca_env`의 CA로 확인되는지만 본다. 누구를 받아들일지는 업무가 `맥락["client"]`의 `cert-uri`, `cert-sha256`, `cert-subject`로 정한다.
 - `wss`의 최소 버전은 TLS 1.3이다. 인증서와 키의 자리는 manifest에 환경 변수의 이름으로 적는다(manifest GRAMMAR.md "TLS").
 - 한 연결의 메시지는 받은 순서대로 하나씩 처리한다. 입력은 업무를 부르기 전에, 답은 보내기 전에 스키마로 검증한다.

@@ -34,8 +34,8 @@ func TestCodeInfos(t *testing.T) {
 		}
 		delete(table, c.Code)
 	}
-	if len(table) != 0 || len(infos) != 103 {
-		t.Errorf("rules missing from codes.yaml: %v; %d codes, want 103", table, len(infos))
+	if len(table) != 0 || len(infos) != 106 {
+		t.Errorf("rules missing from codes.yaml: %v; %d codes, want 106", table, len(infos))
 	}
 	for _, c := range infos {
 		if c.Example.Bad != "" && c.Code != CodeRead && !exampleCodes(t, c.Example.Bad)[c.Code] {

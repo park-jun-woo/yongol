@@ -28,6 +28,10 @@ func generateServer(backend, module string, m *manifest.Manifest, apps []backend
 	auth := authFor(m, docs, module)
 	if auth != nil {
 		auth.Detached = packaged
+		auth.APIKey = apiKeyFor(m, apps, module)
+		if err := generateAPIKey(backend, auth.APIKey); err != nil {
+			return mainData{}, err
+		}
 	}
 	limits, err := rateLimitsFor(m.Backend.RateLimit)
 	if err != nil {

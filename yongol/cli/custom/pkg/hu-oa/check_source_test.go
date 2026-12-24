@@ -23,5 +23,5 @@ func checkSource(t *testing.T, src string) []diagnostic.Diagnostic {
 	if !ok || !named {
 		t.Fatalf("example has no \"# tests/<file>.hurl\" or \"# api/openapi.yaml\" line:\n%s", src)
 	}
-	return Check([]hurl.File{parseHurl(t, path, hsrc)}, map[string]*openapi.Document{"shop": parseAPI(t, asrc)})
+	return Check([]hurl.File{parseHurl(t, path, hsrc)}, map[string]*openapi.Document{"shop": parseAPI(t, asrc)}, false)
 }

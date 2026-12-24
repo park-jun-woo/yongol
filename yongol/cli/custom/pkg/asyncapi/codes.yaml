@@ -593,11 +593,13 @@
 
 - code: AAV-006
   name: CodeSecurity
-  summary: 'AsyncAPI security scheme is not http bearer or X509'
+  summary: 'AsyncAPI security scheme is not http bearer, httpApiKey in a header or X509'
   explain: |
     A connection is authenticated once, when it opens, by the JWT of manifest
-    backend.auth (http with scheme bearer, bearerFormat JWT or left out) or by a
-    client certificate (X509). httpApiKey is refused until API keys are supported.
+    backend.auth (http with scheme bearer, bearerFormat JWT or left out), by an
+    API key of manifest backend.auth.api_key (httpApiKey with in: header and a
+    header other than Authorization) or by a client certificate (X509). A key in
+    the query is refused: URLs end up in logs.
   example:
     bad: |
       asyncapi: 3.1.0
@@ -616,7 +618,7 @@
           messages: [{$ref: '#/channels/relay/messages/subscribe'}]
       components:
         securitySchemes:
-          user: {type: httpApiKey, name: X-Key, in: header}
+          user: {type: httpApiKey, name: key, in: query}
         messages:
           subscribe:
             payload:
@@ -1335,7 +1337,8 @@
     A ws or wss server document opens the listener backend.ws. With wss the
     listener has tls, with ws it has none. X509 needs
     backend.ws.tls.client_ca_env, the CA that client certificates are
-    verified with, and http bearer needs backend.auth.
+    verified with, http bearer needs backend.auth, and httpApiKey needs
+    backend.auth.api_key.
   example:
     bad: "protocol: wss, and backend.ws {port: 8443}"
     good: "protocol: wss, and backend.ws {port: 8443, tls: {cert_env: WS_CERT, key_env: WS_KEY}}"

@@ -1,6 +1,8 @@
 //ff:type feature=cli type=test-helper
-//ff:what trioVariants — trioSpecs의 네 꼴: 평문과 토큰(그대로), HTTPS와 상호 TLS, 명령 없음(토큰 또는 인증서), 메시지 계약뿐(인증 없음)
+//ff:what trioVariants — trioSpecs의 다섯 꼴: 평문과 토큰(그대로), HTTPS와 상호 TLS, 명령 없음(토큰 또는 인증서), 거기에 API 키와 DB, 메시지 계약뿐(인증 없음)
 package cli_test
+
+import "slices"
 
 const (
 	trioTLS     = "  http: {port: 8080, tls: {cert_env: HTTP_CERT, key_env: HTTP_KEY}, body_limit"
@@ -9,6 +11,21 @@ const (
 	trioBearer  = "    bearer: {type: http, scheme: bearer}"
 	trioSchemes = "security: [{$ref: '#/components/securitySchemes/bearer'}]"
 )
+
+// trioNoCommand is the variant "no command", which "API keys" builds on.
+var trioNoCommand = []string{
+	"manifest.yaml", "[openapi, opencli, asyncapi]", "[openapi, asyncapi]",
+	"manifest.yaml", "  ws: {port: 8443}", trioWSS,
+	"manifest.yaml", "hub: {roles: [member]}\n", "",
+	"hub/features.yaml", ", hub hello", "",
+	"hub/features.yaml", "      - {op: Serve, path: hub serve, desc: 서버를 띄운다}\n", "",
+	"hub/api/opencli.yaml", "", "",
+	"hub/services/room/Serve.md", "", "",
+	"hub/api/asyncapi.yaml", "protocol: ws", "protocol: wss",
+	"hub/api/asyncapi.yaml", trioSchemes, "security: [{$ref: '#/components/securitySchemes/bearer'}, {$ref: '#/components/securitySchemes/cert'}]",
+	"hub/api/asyncapi.yaml", trioBearer, trioBearer + "\n" + trioCert,
+	"hub/services/room/Join.md", `맥락["current-claim"]["id"]`, `맥락["client"]["ip"]`,
+}
 
 // trioVariants are edits for trioTree (file, from, to; repeated).
 var trioVariants = map[string][]string{
@@ -22,19 +39,8 @@ var trioVariants = map[string][]string{
 		"hub/api/asyncapi.yaml", trioBearer, trioCert,
 		"hub/services/room/Join.md", `맥락["current-claim"]["id"]`, `맥락["client"]["cert-uri"]`,
 	},
-	"no command": {
-		"manifest.yaml", "[openapi, opencli, asyncapi]", "[openapi, asyncapi]",
-		"manifest.yaml", "  ws: {port: 8443}", trioWSS,
-		"manifest.yaml", "hub: {roles: [member]}\n", "",
-		"hub/features.yaml", ", hub hello", "",
-		"hub/features.yaml", "      - {op: Serve, path: hub serve, desc: 서버를 띄운다}\n", "",
-		"hub/api/opencli.yaml", "", "",
-		"hub/services/room/Serve.md", "", "",
-		"hub/api/asyncapi.yaml", "protocol: ws", "protocol: wss",
-		"hub/api/asyncapi.yaml", trioSchemes, "security: [{$ref: '#/components/securitySchemes/bearer'}, {$ref: '#/components/securitySchemes/cert'}]",
-		"hub/api/asyncapi.yaml", trioBearer, trioBearer + "\n" + trioCert,
-		"hub/services/room/Join.md", `맥락["current-claim"]["id"]`, `맥락["client"]["ip"]`,
-	},
+	"no command": trioNoCommand,
+	"API keys":   slices.Concat(trioNoCommand, trioKeys),
 	"messages only": {
 		"manifest.yaml", "controller: [openapi, opencli, asyncapi]", "controller: asyncapi",
 		"manifest.yaml", "  auth: {type: jwt, secret_env: JWT_SECRET, user_table: users, claims: {ID: \"id:int64\", Role: \"role:string\"}}\n  rate_limit: {Login: {rate: 100, period: 1m}}\n", "",

@@ -179,7 +179,7 @@ func browserPolicy(c *gin.Context){
  case http.MethodOptions:
  default:
  exempt:={{printf "%#v" .Policy.Exempt}}
- if !exempt[c.Request.URL.Path] && (err!=nil||token.Value==""||token.Value!=c.GetHeader(header)){
+ if {{if and .Auth .Auth.APIKey .Auth.APIKey.Routes}}!middleware.HasKey(c) && {{end}}!exempt[c.Request.URL.Path] && (err!=nil||token.Value==""||token.Value!=c.GetHeader(header)){
  c.AbortWithStatus(http.StatusForbidden);return
  }
  }

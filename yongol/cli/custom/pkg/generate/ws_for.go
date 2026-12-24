@@ -24,6 +24,9 @@ func wsFor(m *manifest.Manifest, apps []backendApp) (*wsData, error) {
 		if w.Bearer && m.Backend.Auth == nil {
 			return nil, fmt.Errorf("app %q: its AsyncAPI server takes bearer tokens, but there is no backend.auth", a.Name)
 		}
+		if w.Keys != "" && m.APIKeys() == nil {
+			return nil, fmt.Errorf("app %q: its AsyncAPI server takes API keys, but there is no backend.auth.api_key", a.Name)
+		}
 		d.Hosts = d.Hosts || w.Hosts != ""
 		d.Apps = append(d.Apps, w)
 	}

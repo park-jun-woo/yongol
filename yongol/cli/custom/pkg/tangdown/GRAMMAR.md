@@ -15,8 +15,9 @@
 | `yongol/model` | sqlc 쿼리마다 do 하나(이름은 쿼리 이름) | 모델 쿼리가 있을 때 |
 | `yongol/serve` | do `Run`(입력·출력 없음): 프로젝트의 서버를 띄우고 종료 신호까지 막는다 | `backend.controller`에 `opencli`와 서버 계약(`openapi`, `asyncapi`)이 함께 있을 때 |
 | `yongol/async` | send 오퍼레이션마다 do 하나(이름은 오퍼레이션 이름). `{to, payload}`를 받아 `sent`를 낸다 | app의 `api/asyncapi.yaml`이 `ws`·`wss` 서버일 때 |
+| `yongol/apikey` | do `New`(입력 없음): API 키를 만들어 `key`(원문)와 `hash`(저장할 값)를 낸다 | manifest에 `backend.auth.api_key`가 있고 서버 계약(`openapi`, `asyncapi`)이 있을 때 |
 
-`yongol/serve`를 쓸 수 없는 프로젝트에서 참조하면 YGV-034다. 쓰는 법은 opencli GRAMMAR.md의 "서버를 띄우는 명령"에 있다. `yongol/async`는 app마다 다르며 서버 문서가 없는 app에서 참조하면 YGV-034다(asyncapi GRAMMAR.md 10절).
+`yongol/serve`를 쓸 수 없는 프로젝트에서 참조하면 YGV-034다. 쓰는 법은 opencli GRAMMAR.md의 "서버를 띄우는 명령"에 있다. `yongol/async`는 app마다 다르며 서버 문서가 없는 app에서 참조하면 YGV-034다(asyncapi GRAMMAR.md 10절). `yongol/apikey`도 `api_key` 블록 없이 참조하면 YGV-034다(manifest GRAMMAR.md "API 키").
 
 `yongol/async`의 do는 부르는 즉시 WebSocket 프레임을 보낸다. 업무의 트랜잭션이 커밋되기 전에도 나가고, 뒤에 롤백해도 취소되지 않는다. `큐`.`Publish`는 프로세스 안 메모리 큐에 넣는 것이라 이와 별개다.
 
@@ -30,6 +31,8 @@
 | `query` | 쿼리·헤더 | 플래그 | 없음 |
 | `current-claim` | 토큰의 클레임 | 없음 | 연결을 연 토큰의 클레임 |
 | `client` | `ip`, `user-agent` | 없음 | `ip`, `user-agent`, `connection`(연결 id). 클라이언트 인증서가 있으면 `cert-uri`(URI SAN이 정확히 하나일 때 그 값, 아니면 빈 문자열), `cert-sha256`(인증서 DER의 SHA-256, 소문자 16진수), `cert-subject` |
+
+API 키로 온 요청이나 연결이면 `current-claim`은 키 주인의 클레임에 `api-key-id`와 `scopes`를 더한 것이다. 둘은 키를 받는 op에서만 읽는다(TGMFV-001).
 
 `message`는 큐 처리기에만 있다. 두 길로 나가는 op의 문서는 하나이고 두 계약의 대조를 모두 통과해야 한다. 그래서 읽는 `request` 키는 양쪽에 다 있어야 한다.
 

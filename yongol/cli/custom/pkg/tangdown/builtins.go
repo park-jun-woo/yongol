@@ -1,5 +1,5 @@
 //ff:type feature=tangdown type=model
-//ff:what builtins — yongol 내장 host 패키지 경로(yongol/model·yongol/serve, GRAMMAR.md)
+//ff:what builtins — yongol 내장 host 패키지 경로(yongol/model·yongol/serve·yongol/async·yongol/apikey, GRAMMAR.md)
 package tangdown
 
 // pathModel is the reference path of the yongol built-in host
@@ -19,3 +19,8 @@ const PathServe = "yongol/serve"
 // document. Every app has its own; an app without a server document has
 // none.
 const PathAsync = "yongol/async"
+
+// PathAPIKey is the reference path of the yongol built-in host package
+// that makes API keys: the do New. Only a project with
+// backend.auth.api_key and a server has it.
+const PathAPIKey = "yongol/apikey"

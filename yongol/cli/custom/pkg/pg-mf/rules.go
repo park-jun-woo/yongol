@@ -8,4 +8,6 @@ var rules = []rule{
 	{ID: CodePGMFV002, Detect: pgmfv002UnknownClaimColumn},
 	{ID: CodePGMFV003, Detect: pgmfv003ClaimColumnType},
 	{ID: CodePGMFV004, Detect: pgmfv004RoleCheckValues},
+	{ID: CodePGMFV005, Detect: pgmfv005UnknownKeyTable},
+	{ID: CodePGMFV006, Detect: pgmfv006KeyTableColumn},
 }

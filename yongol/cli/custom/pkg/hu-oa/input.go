@@ -6,10 +6,11 @@ package huoa
 // {{host}}, in file and source order, each matched to its operation; the
 // operations of the app's OpenAPI document in app, route and method
 // order; the path of every .hurl file; and whether a smoke.hurl is among
-// the files.
+// the files. Keys says that the project issues API keys.
 type input struct {
 	Paths      []string
 	Calls      []call
 	Operations []operation
 	Smoke      bool
+	Keys       bool
 }

@@ -19,7 +19,8 @@ import (
 // and runs it with args and env. A server without HTTP listens at ws only.
 func startTrio(t *testing.T, variant, pkg string, args, env []string) *trioServer {
 	t.Helper()
-	specs, arts := trioTree(t, trioVariants[variant]...), t.TempDir()
+	specs := trioTree(t, trioVariants[variant]...)
+	arts := filepath.Join(filepath.Dir(specs), "arts") // where the sqlc.yaml of the variant "API keys" writes
 	for _, step := range [][]string{{"check", specs}, {"gen", specs, arts}} {
 		var stdout, stderr bytes.Buffer
 		if code := run(t, step, &stdout, &stderr); code != exitOK {

@@ -21,7 +21,8 @@ import (
 // their fixed places (parseApp). A manifest that does not parse is read as
 // empty (the defaults), as the single-SSOT checks do. When a command
 // starts the servers (Fullstack.hasServer), Custom also holds the
-// built-in package yongol/serve. Style and STML are
+// built-in package yongol/serve, and with backend.auth.api_key and a server
+// yongol/apikey. Style and STML are
 // read only when the frontend is on. Every parse diagnostic is kept in
 // ParseDiagnostics; the single-SSOT checks are not run here.
 func ParseAll(specsDir string) *Fullstack {
@@ -37,6 +38,9 @@ func ParseAll(specsDir string) *Fullstack {
 	pkgs, customDiags := custom.ParseDir(specsDir)
 	fs.Custom = pkgs
 	fs.ParseDiagnostics = append(fs.ParseDiagnostics, customDiags...)
+	if m.APIKeys() != nil && !eff.Only(manifest.ControllerOpenCLI) {
+		fs.Custom = append(fs.Custom, apiKeyHost())
+	}
 
 	if doc != nil {
 		fs.ParseDiagnostics = append(fs.ParseDiagnostics, misplacedTangdown(specsDir)...)

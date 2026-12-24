@@ -216,3 +216,139 @@
     - the manifest declares no Role or Roles claim, or its column is missing (PGMFV-002)
   why: "단순: 역할 클레임 열의 enum CHECK 값 집합에 루트 역할마다 있는지 본다(if 2단계 이내)"
   basis: "구 yongol XDP-65(Rego가 비교하는 역할 값이 DDL role 열 CHECK에 없음, 오류)를 옮겼다. 구 규칙은 이름이 role인 열을 아무 테이블에서나 찾았지만, 새 구조에서는 역할 클레임(Role·Roles)의 키가 user_table의 역할 열을 정하므로 그 열만 보고, 정책 역할 대신 역할 어휘(루트 roles)를 대조한다(정책 역할 ⊆ roles는 tg-mf). CHECK가 막는 역할은 누구에게도 저장될 수 없어 그 역할에 준 권한이 영영 쓰이지 않는다."
+
+- code: PGMFV-005
+  summary: backend.auth.api_key.table is no DDL table of the database of the user_table, or that database has no sqlc.yaml
+  explain: |
+    The generated server looks an API key up by its hash in this table and
+    joins the user_table for the owner's claims, so one database creates
+    both. The database needs its sqlc.yaml: without it yongl gen writes no
+    database code. The table is named as the DDL folds it (api_keys) or
+    schema-qualified (public.api_keys). The diagnostic is at the table key.
+  example:
+    bad: |
+      === manifest.yaml
+      roles: []
+      backend:
+        auth:
+          type: jwt
+          secret_env: JWT_SECRET
+          user_table: users
+          claims:
+            ID: id:int64
+          api_key: {prefix: shop_, table: api_keys}
+      === dbs/main/users.sql
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY
+      );
+      === dbs/main/sqlc.yaml
+      version: "2"
+    good: |
+      === manifest.yaml
+      roles: []
+      backend:
+        auth:
+          type: jwt
+          secret_env: JWT_SECRET
+          user_table: users
+          claims:
+            ID: id:int64
+          api_key: {prefix: shop_, table: api_keys}
+      === dbs/main/users.sql
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY
+      );
+      === dbs/main/api_keys.sql
+      CREATE TABLE api_keys (
+          id BIGINT PRIMARY KEY,
+          user_id BIGINT NOT NULL REFERENCES users(id),
+          key_hash TEXT NOT NULL UNIQUE, -- @sensitive
+          scopes TEXT[] NOT NULL DEFAULT '{}',
+          expires_at TIMESTAMPTZ, -- @nullable
+          revoked_at TIMESTAMPTZ -- @nullable
+      );
+      === dbs/main/sqlc.yaml
+      version: "2"
+  fix: Add the CREATE TABLE of the key table and sqlc.yaml under specs/dbs/<DB>/ beside the user_table, or correct the name.
+  except:
+    - the manifest has no backend.auth.api_key
+    - the table is empty (MFV-082)
+  why: "단순: user_table을 만드는 DB에 그 테이블과 sqlc.yaml이 있는지만 본다(if 2단계 이내)"
+  basis: "생성 서버가 두 테이블을 한 쿼리로 읽는다. 테이블이나 DB 코드가 없으면 생성물이 빌드되지 않거나 모든 키 요청이 503이 된다"
+
+- code: PGMFV-006
+  summary: a column of the API key table (backend.auth.api_key.table) is missing or does not fit
+  explain: |
+    The generated server reads six columns of the key table. Other columns
+    (a name, the time of issue) are free. The key itself has no column: only
+    its SHA-256 hash is stored.
+
+    | column | form |
+    |---|---|
+    | id | integer, UUID or text |
+    | user_id | NOT NULL, the type of the ID claim's user_table column |
+    | key_hash | TEXT NOT NULL, UNIQUE by itself without a WHERE |
+    | scopes | TEXT[] NOT NULL |
+    | expires_at | TIMESTAMPTZ; NULL is a key without an end |
+    | revoked_at | TIMESTAMPTZ that may be NULL; set, it ends the key |
+
+    The diagnostic is at the table key, one for each column.
+  example:
+    bad: |
+      === manifest.yaml
+      roles: []
+      backend:
+        auth:
+          type: jwt
+          secret_env: JWT_SECRET
+          user_table: users
+          claims:
+            ID: id:int64
+          api_key: {prefix: shop_, table: api_keys}
+      === dbs/main/users.sql
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY
+      );
+      === dbs/main/api_keys.sql
+      CREATE TABLE api_keys (
+          id BIGINT PRIMARY KEY,
+          user_id BIGINT NOT NULL REFERENCES users(id),
+          key_hash TEXT NOT NULL, -- @sensitive
+          scopes TEXT[] NOT NULL DEFAULT '{}',
+          expires_at TIMESTAMPTZ, -- @nullable
+          revoked_at TIMESTAMPTZ -- @nullable
+      );
+      === dbs/main/sqlc.yaml
+      version: "2"
+    good: |
+      === manifest.yaml
+      roles: []
+      backend:
+        auth:
+          type: jwt
+          secret_env: JWT_SECRET
+          user_table: users
+          claims:
+            ID: id:int64
+          api_key: {prefix: shop_, table: api_keys}
+      === dbs/main/users.sql
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY
+      );
+      === dbs/main/api_keys.sql
+      CREATE TABLE api_keys (
+          id BIGINT PRIMARY KEY,
+          user_id BIGINT NOT NULL REFERENCES users(id),
+          key_hash TEXT NOT NULL UNIQUE, -- @sensitive
+          scopes TEXT[] NOT NULL DEFAULT '{}',
+          expires_at TIMESTAMPTZ, -- @nullable
+          revoked_at TIMESTAMPTZ -- @nullable
+      );
+      === dbs/main/sqlc.yaml
+      version: "2"
+  fix: Declare the column as the table above says.
+  except:
+    - the manifest has no backend.auth.api_key
+    - the key table is no table (PGMFV-005)
+  why: "단순: 열 여섯의 꼴을 표 하나로 본다(if 2단계 이내)"
+  basis: "만료·폐기·주인을 확인하지 못하면 끝난 키가 통과하고, 해시가 유일하지 않으면 키 하나가 두 사람이 된다"

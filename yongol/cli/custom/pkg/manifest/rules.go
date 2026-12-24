@@ -39,6 +39,9 @@ var rules = withCodeMeta([]rule{
 	{ID: CodeMFL004, Detect: ma17CookiePrefix},
 	{ID: CodeMFV019, Detect: ma18FrontendStore},
 	{ID: CodeMFV020, Detect: ma19RoleField},
+	{ID: CodeMFV081, Detect: ma20APIKeyPrefix},
+	{ID: CodeMFV082, Detect: ma21APIKeyTable},
+	{ID: CodeMFV083, Detect: ma22APIKeyClaims},
 
 	{ID: CodeMFV021, Detect: mt01TokenTTL},
 	{ID: CodeMFL005, Detect: mt02AccessTTLLong},

@@ -206,6 +206,7 @@ OpenAPI 백엔드는 `auth` 블록이 필수다.
 | `cookie` | 맵 | `access_name`, `refresh_name`(문자열, `__Host-`/`__Secure-`로 시작 권장), `same_site`(`Lax`/`Strict`/`None`, 대소문자 그대로, 기본 `Lax`) |
 | `csrf` | 맵 | `enabled`(불, 기본 켜짐), `cookie_name`, `header_name`(문자열), `exempt_paths`(문자열 목록), `max_age`(정수, 초) |
 | `mfa` | 맵 | 아래 "2단계 인증" |
+| `api_key` | 맵 | 아래 "API 키" |
 
 Go duration은 `ns`, `us`, `ms`, `s`, `m`, `h` 단위만 있다. `7d`는 안 된다(`168h`로 쓴다).
 
@@ -224,6 +225,52 @@ claims:
 - 이름이 뜻을 가진 필드: `ID`(사용자 키, 2FA·감사 로그가 읽는다. 선언 권장), `Role`(단일 역할, `string`), `Roles`(다중 역할, `[]string`), `Email`(2FA 계정 표시).
 - 역할 어휘(`Role`·`Roles`에 들어갈 값)는 `backend.auth` 아래가 아니라 manifest 루트 `roles:`가 SSOT다(위 "roles"). 옛 `backend.auth.roles`는 없앤 키라 MFP-003이다.
 - 열 이름으로 `typ`, `jti`, `iat`, `exp`, `nbf`는 쓸 수 없다(런타임 예약).
+
+#### API 키 (`backend.auth.api_key`)
+
+사용자가 만들어 프로그램에 쥐여 주는 키다. 블록이 없으면 키를 받지 않는다.
+
+```
+api_key:
+  prefix: shop_
+  table: api_keys
+```
+
+| 키 | 값 | 기본값·뜻 |
+|---|---|---|
+| `prefix` | `^[a-z][a-z0-9]*_$`, 필수 | 키의 앞글자(MFV-081). 키는 접두어와 소문자 16진수 64자다. 바꾸면 이전 키는 모두 401이 된다 |
+| `table` | 문자열, 필수 | 키를 담는 DDL 테이블(MFV-082). `user_table`과 같은 DB에 있고 그 DB 폴더에 `sqlc.yaml`이 있어야 한다(PGMFV-005) |
+
+클레임 `ID`가 있어야 하고, 클레임의 키가 `scopes`나 `api-key-id`와 겹치면 안 된다(MFV-083). 테이블에는 다음 열이 있어야 한다(PGMFV-006). 다른 열은 자유롭게 더한다. 키 원문을 담는 열은 두지 않는다.
+
+```sql
+CREATE TABLE api_keys (
+    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id    BIGINT NOT NULL REFERENCES users(id),
+    key_hash   TEXT NOT NULL UNIQUE, -- @sensitive
+    scopes     TEXT[] NOT NULL DEFAULT '{}',
+    expires_at TIMESTAMPTZ, -- @nullable
+    revoked_at TIMESTAMPTZ -- @nullable
+);
+```
+
+- 키를 받는 곳은 계약이 정한다. OpenAPI는 `type: apiKey` 스킴을 적은 operation(openapi GRAMMAR.md "보안"), AsyncAPI는 `httpApiKey` 스킴을 적은 서버다. `Authorization` 헤더로는 받지 않는다.
+- 키 헤더가 있으면 키만으로 정한다. 꼴이 틀리거나, 모르거나, 만료됐거나, 폐기된 키는 모두 같은 401이고 토큰으로 넘어가지 않는다. 계약이 적은 권한이나 app의 `roles`가 모자라면 403, DB에 닿지 못하면 503이다. cookie·hybrid 방식에서 키로 정하는 요청은 CSRF 검사를 받지 않는다.
+- 조회는 생성 코드가 한다. `맥락["current-claim"]`에 키 주인의 클레임(요청 때의 DB 값, `sid`는 없음)과 `api-key-id`, `scopes`를 싣는다.
+- 토큰으로 온 요청에는 `scopes`가 없어서 "권한이 목록에 없음"이 참이 된다. 둘 다 받는 op의 업무가 `scopes`로 막을 때는 "`api-key-id`가 있음"과 함께 본다.
+- 사용자를 정지하거나 탈퇴시키는 업무는 그 사용자의 키도 함께 폐기한다. 조회는 사용자의 상태를 보지 않는다.
+
+발급은 `yongol/apikey`.`New`로 한다. `hash`만 저장하고 `key`는 응답에 한 번 싣는다. 응답에는 `Cache-Control: no-store`를 싣는 것이 좋다.
+
+```
+- `IssueKey` 를 한다면
+  1. `키`.`New` 해서 {key: 맥락["key"], hash: 맥락["hash"]} 에 쓴다
+  2. {user-id: 맥락["current-claim"]["id"], key-hash: 맥락["hash"], scopes: 맥락["request"]["scopes"]} 로 `모델`.`APIKeyCreate` 해서 {result: 맥락["created"]} 에 쓴다
+  3. `저장 확인` 이 아니면 {code: 404, message: "Not found"} 로 `error`.`Response` 한다
+  4. {id: 맥락["created"]["id"], key: 맥락["key"]} 로 `response`.`JSON` 한다
+```
+
+폐기는 `revoked_at`을 채우는 쿼리다(`UPDATE api_keys SET revoked_at = now() WHERE id = @id AND user_id = @user_id AND revoked_at IS NULL`). 다음 요청부터 401이다. 이미 열린 WebSocket 연결은 닫히지 않는다.
 
 #### 2단계 인증 (`backend.auth.mfa`)
 

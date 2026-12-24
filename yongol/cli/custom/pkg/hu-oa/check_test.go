@@ -43,16 +43,16 @@ paths:
 `
 
 func TestCheck(t *testing.T) {
-	if d := Check(nil, nil); d != nil {
+	if d := Check(nil, nil, false); d != nil {
 		t.Fatalf("no files: %v", d)
 	}
 	files := []hurl.File{parseHurl(t, "tests/scenario-post.hurl", checkHurl)}
 	site, admin := parseAPI(t, checkSite), parseAPI(t, checkAdmin)
-	d := Check(files, map[string]*openapi.Document{"shop": site, "admin": admin, "nil": nil, "empty": {File: "x.yaml"}})
+	d := Check(files, map[string]*openapi.Document{"shop": site, "admin": admin, "nil": nil, "empty": {File: "x.yaml"}}, false)
 	if len(d) != 2 || d[0].Code != CodeHUOAL001 || d[0].Level != diagnostic.LevelLint || d[0].Phase != diagnostic.PhaseValidate || d[0].Line != 9 || d[1].Code != CodeHUOAV008 || d[1].Level != diagnostic.LevelCheck || d[1].File != "tests" {
 		t.Fatalf("apps: %v", d)
 	}
-	d = Check(files, map[string]*openapi.Document{"shop": site})
+	d = Check(files, map[string]*openapi.Document{"shop": site}, false)
 	if len(d) != 3 || d[0].Code != CodeHUOAL001 || d[1].Code != CodeHUOAV008 || d[2].Code != CodeHUOAV001 || d[2].File != "tests/scenario-post.hurl" || d[2].Line != 4 || d[2].Col != 6 {
 		t.Fatalf("one app: %v", d)
 	}

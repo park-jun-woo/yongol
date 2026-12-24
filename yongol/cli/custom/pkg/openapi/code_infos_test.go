@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/park-jun-woo/yongol/pkg/manifest"
 	"github.com/tangine/tangstd/go/pkg/diagnostic"
 )
 
@@ -36,12 +37,18 @@ func TestCodeInfos(t *testing.T) {
 		if c.Code == CodeOperationIDApps {
 			parse = func(src string) []diagnostic.Diagnostic { return CheckApps(exampleApps(t, src)) }
 		}
+		if c.Code == CodeKeySecurity {
+			parse = func(src string) []diagnostic.Diagnostic {
+				doc, ds := Parse("api/openapi.yaml", []byte(src))
+				return append(ds, CheckManifest(doc, &manifest.Manifest{Backend: manifest.Backend{Auth: &manifest.Auth{APIKey: &manifest.APIKey{}}}})...)
+			}
+		}
 		bad, good := parse(c.Example.Bad), parse(c.Example.Good)
 		if !slices.ContainsFunc(bad, func(d diagnostic.Diagnostic) bool { return d.Code == c.Code }) || len(good) != 0 {
 			t.Errorf("%s: bad example gives %v, good example gives %v", c.Code, bad, good)
 		}
 	}
-	if want := []string{"OAP-001", "OAP-002", "OAP-003", "OAP-004", "OAP-005", "OAV-001", "OAV-002", "OAV-003", "OAV-004", "OAV-005", "OAV-006", "OAV-007", "OAV-008", "OAL-001", "OAL-002"}; !slices.Equal(got, want) {
+	if want := []string{"OAP-001", "OAP-002", "OAP-003", "OAP-004", "OAP-005", "OAV-001", "OAV-002", "OAV-003", "OAV-004", "OAV-005", "OAV-006", "OAV-007", "OAV-008", "OAL-001", "OAL-002", "OAMFV-001"}; !slices.Equal(got, want) {
 		t.Errorf("codes %v, want %v (P, V, L in order, by number, no repeats, none skipped)", got, want)
 	}
 	if _, ds := ParseFile(t.TempDir()); len(ds) != 1 || ds[0].Code != CodeRead {

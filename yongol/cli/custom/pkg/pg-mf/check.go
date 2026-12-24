@@ -13,14 +13,16 @@ import (
 // Check runs every DDL ↔ Manifest rule on the parsed manifest doc (its
 // backend.auth user_table and claims, and its root roles) and the DDL
 // tables of every database (keyed by the specs/dbs/<DB>/ folder name), and
-// returns the diagnostics in position order. A nil doc, a manifest without
-// backend.auth, or nil tables gives no diagnostics. Call it with both SSOTs
+// returns the diagnostics in position order. sqlc names the databases that
+// have a sqlc.yaml. A nil doc or a manifest without backend.auth gives no
+// diagnostics, and neither do nil tables unless backend.auth.api_key needs
+// one. Call it with both SSOTs
 // parsed and checked without check-level problems.
-func Check(doc *manifest.Document, tables map[string][]schema.Table) []diagnostic.Diagnostic {
-	if doc == nil || doc.Manifest == nil || doc.Manifest.Backend.Auth == nil || tables == nil {
+func Check(doc *manifest.Document, tables map[string][]schema.Table, sqlc []string) []diagnostic.Diagnostic {
+	if doc == nil || doc.Manifest == nil || doc.Manifest.Backend.Auth == nil || tables == nil && doc.Manifest.APIKeys() == nil {
 		return nil
 	}
-	in := newInput(doc, tables)
+	in := newInput(doc, tables, sqlc)
 	return ground.Evaluate(check.InspectRules, rules, true, func(r rule) []diagnostic.Diagnostic {
 		return ground.Positioned(r.ID, r.Detect(in))
 	})

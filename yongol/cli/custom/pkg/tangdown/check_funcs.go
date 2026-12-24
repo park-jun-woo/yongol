@@ -15,9 +15,9 @@ import (
 // YGV-034): the package exists and the function is in its Funcs
 // registry with a matching kind and in/out names (funcFindings). A do
 // of a function whose Usage has out: names must write an output
-// (droppedOutputFindings, YGL-005 lint). A reference to yongol/serve or
-// yongol/async is checked the same way: pkgs holds it when the project, or
-// the app of s, has it. References to the packages of unread are left
+// (droppedOutputFindings, YGL-005 lint). A reference to yongol/serve,
+// yongol/async or yongol/apikey is checked the same way: pkgs holds it when
+// the project, or the app of s, has it. References to the packages of unread are left
 // alone: the document that says what they hold has diagnostics of its own.
 func CheckFuncs(s *Set, pkgs []custom.Package, unread ...string) []diagnostic.Diagnostic {
 	byPath := map[string][]custom.Func{}
@@ -35,7 +35,7 @@ func CheckFuncs(s *Set, pkgs []custom.Package, unread ...string) []diagnostic.Di
 			funcs, ok := byPath[see.Package]
 			switch {
 			case slices.Contains(unread, see.Package):
-			case pathClass(see.Package) != classUser && see.Package != PathServe && see.Package != PathAsync && d.Imports[see.Alias] == "":
+			case pathClass(see.Package) != classUser && see.Package != PathServe && see.Package != PathAsync && see.Package != PathAPIKey && d.Imports[see.Alias] == "":
 			case judge(policy.CheckingYGV034, map[string]any{"packageFound": ok}):
 				found = append(found, missingPackage(see))
 			case done[see.Package]:

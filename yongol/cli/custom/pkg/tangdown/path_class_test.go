@@ -8,6 +8,7 @@ func TestPathClass(t *testing.T) {
 	cases := map[string]string{
 		"yongol/model":            classYongol,
 		"yongol/serve":            classYongol,
+		"yongol/apikey":           classYongol,
 		"yongol/queue":            classBad,
 		"yongol/auth":             classBad,
 		pathQueue:                 classGo,

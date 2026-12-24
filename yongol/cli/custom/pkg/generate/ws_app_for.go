@@ -15,9 +15,16 @@ func wsAppFor(a backendApp) wsApp {
 	if len(a.Eff.Roles) > 0 {
 		w.Roles = fmt.Sprintf("%#v", a.Eff.Roles)
 	}
+	var keys []string
 	for _, s := range doc.Servers[0].Security {
 		w.Cert = w.Cert || s.Type == "X509"
 		w.Bearer = w.Bearer || s.Scheme == "bearer"
+		if s.Type == "httpApiKey" {
+			keys = append(keys, s.Name)
+		}
+	}
+	if keys != nil {
+		w.Keys = fmt.Sprintf("%#v", keys)
 	}
 	for _, ch := range doc.Channels {
 		w.Channels = append(w.Channels, wsChannelFor(a, ch))

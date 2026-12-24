@@ -24,5 +24,5 @@ func checkSource(t *testing.T, src string) []diagnostic.Diagnostic {
 		}
 		set.Docs = append(set.Docs, parseDoc(t, f[0], f[1]))
 	}
-	return Check(set, m)
+	return Check(set, m, nil)
 }

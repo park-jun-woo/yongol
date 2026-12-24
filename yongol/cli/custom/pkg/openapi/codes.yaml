@@ -10,6 +10,7 @@
 # and then no document; OAV-001 to OAV-007 and OAL-001 to OAL-002 are the
 # rules of the 3.1.0 rule set and come from a loaded document. OAV-008 is
 # the cross-app rule over the loaded documents of every app (CheckApps).
+# OAMFV-001 is the cross rule with manifest.yaml (CheckManifest).
 
 - code: OAP-001
   name: CodeRead
@@ -604,3 +605,44 @@
             responses:
               "201": {description: created}
   fix: 'Add format: email to the field.'
+
+- code: OAMFV-001
+  name: CodeKeySecurity
+  summary: operation security uses API keys in a way the generated server does not (manifest backend.auth.api_key)
+  explain: |
+    With backend.auth.api_key in manifest.yaml, a scheme of type apiKey in a
+    header other than Authorization takes an issued API key. The security
+    list of an operation is a list of alternatives and one of them is
+    enough. A key stands alone in its alternative: requiring it together
+    with another scheme, or reading keys from two headers in one operation,
+    is not generated. Without the block nothing is judged.
+  example:
+    bad: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths:
+        /orders:
+          get:
+            operationId: ListOrders
+            security: [{bearerAuth: [], apiKey: []}]
+            responses:
+              "204": {description: none}
+      components:
+        securitySchemes:
+          bearerAuth: {type: http, scheme: bearer}
+          apiKey: {type: apiKey, in: header, name: X-API-Key}
+    good: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths:
+        /orders:
+          get:
+            operationId: ListOrders
+            security: [{bearerAuth: []}, {apiKey: []}]
+            responses:
+              "204": {description: none}
+      components:
+        securitySchemes:
+          bearerAuth: {type: http, scheme: bearer}
+          apiKey: {type: apiKey, in: header, name: X-API-Key}
+  fix: 'Write each scheme as an alternative of its own and use one API key scheme: security: [{bearerAuth: []}, {apiKey: []}].'

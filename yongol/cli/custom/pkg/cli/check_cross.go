@@ -71,6 +71,7 @@ func checkCross(fs *yongol.Fullstack, single []diagnostic.Diagnostic) []diagnost
 	ctx.Set("apiCount", len(apis))
 	ctx.Set("tables", tables != nil)
 	ctx.Set("queries", queries != nil)
+	ctx.Set("apiKeys", declaredManifest(fs).APIKeys() != nil)
 	ctx.Set("manifest", fs.Manifest != nil)
 	ctx.Set("features", fts != nil)
 	ctx.Set("blockedFT", !generableFor(single, "FT"))
@@ -90,7 +91,7 @@ func checkCross(fs *yongol.Fullstack, single []diagnostic.Diagnostic) []diagnost
 		return nil
 	}
 	actions["schema-auth"] = func() error {
-		out = append(out, pgmf.Check(fs.Manifest, tables)...)
+		out = append(out, pgmf.Check(fs.Manifest, tables, sqlcDatabases(fs))...)
 		return nil
 	}
 	actions["feature-auth"] = func() error {

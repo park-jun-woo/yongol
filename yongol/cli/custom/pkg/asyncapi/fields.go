@@ -14,6 +14,7 @@ var fields = map[string][]string{
 	"correlationId":   {"location"},
 	"components":      {"messages", "schemas", "securitySchemes"},
 	"security scheme": {"type", "description", "scheme", "bearerFormat"},
+	"API key scheme":  {"type", "description", "name", "in"},
 }
 
 // fieldAdvice says what to do instead of the keys authors reach for most.

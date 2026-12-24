@@ -1,5 +1,5 @@
 //ff:type feature=manifest type=model
-//ff:what Auth — 인증 결정(jwt, 서명 키 환경 변수, 사용자 테이블, 클레임, 토큰 수명, 전송 방식, 2FA). 역할 어휘는 features roles
+//ff:what Auth — 인증 결정(jwt, 서명 키 환경 변수, 사용자 테이블, 클레임, 토큰 수명, 전송 방식, 2FA, API 키). 역할 어휘는 features roles
 package manifest
 
 // Auth is backend.auth.
@@ -22,4 +22,5 @@ type Auth struct {
 	Cookie *Cookie `yaml:"cookie"`
 	CSRF   *CSRF   `yaml:"csrf"`
 	MFA    *MFA    `yaml:"mfa"`
+	APIKey *APIKey `yaml:"api_key"`
 }

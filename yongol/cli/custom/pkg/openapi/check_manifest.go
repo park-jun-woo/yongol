@@ -1,0 +1,38 @@
+//ff:func feature=openapi type=rule control=iteration dimension=2
+//ff:what CheckManifest — manifest에 backend.auth.api_key가 있으면 operation마다 생성 서버가 키를 받을 수 있는 보안 요구인지 본다(OAMFV-001)
+package openapi
+
+import (
+	"maps"
+	"slices"
+
+	"github.com/park-jun-woo/yongol/pkg/manifest"
+	"github.com/tangine/tangstd/go/pkg/diagnostic"
+)
+
+// CheckManifest compares the security of every operation of doc with
+// backend.auth.api_key of m (keyProblem, OAMFV-001). Without that block an
+// apiKey scheme opens nothing to keys, the generated server asks for the
+// token as before, and nothing is judged. The diagnostics are at the
+// operationId.
+func CheckManifest(doc *Document, m *manifest.Manifest) []diagnostic.Diagnostic {
+	if doc == nil || doc.T == nil || m.APIKeys() == nil {
+		return nil
+	}
+	src := readSource(doc.File)
+	var out []diagnostic.Diagnostic
+	for _, key := range pathKeys(doc.T) {
+		ops := doc.T.Paths.Value(key).Operations()
+		for _, method := range slices.Sorted(maps.Keys(ops)) {
+			msg, advice := keyProblem(KeyUseOf(doc.T, ops[method]))
+			if msg == "" {
+				continue
+			}
+			pos := operationIDPos(doc.File, ops[method])
+			pos.Col = diagnostic.ByteCol(src, pos.Line, pos.Col)
+			out = append(out, diagnostic.Diagnostic{Pos: pos, Phase: diagnostic.PhaseValidate, Level: diagnostic.LevelCheck, Code: CodeKeySecurity, OperationID: ops[method].OperationID, Message: "operation " + ops[method].OperationID + " " + msg, Advice: advice})
+		}
+	}
+	diagnostic.Sort(out)
+	return out
+}

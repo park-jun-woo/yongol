@@ -11,8 +11,8 @@ import (
 // (Auth false when m has no backend.auth), the known roles (the ids of
 // the root roles and the reserved roles) and which of the built-in
 // backend blocks session:, cache: and file: m declares.
-func newInput(s *tangdown.Set, m *manifest.Manifest) *input {
-	in := &input{Roles: map[string]bool{}, Backends: map[string]bool{"session": m.Session != nil, "cache": m.Cache != nil, "file": m.File != nil}}
+func newInput(s *tangdown.Set, m *manifest.Manifest, keyOps map[string]bool) *input {
+	in := &input{KeyOps: keyOps, Roles: map[string]bool{}, Backends: map[string]bool{"session": m.Session != nil, "cache": m.Cache != nil, "file": m.File != nil}}
 	for _, d := range s.Docs {
 		if d.AST != nil {
 			in.Docs = append(in.Docs, d)

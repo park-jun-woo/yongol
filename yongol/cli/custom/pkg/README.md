@@ -79,15 +79,15 @@ TANGDOWN 문서가 지휘자다. model을 불러 데이터를 가져오고, 함�
 
 ## 교차 검사 간선 (안)
 
-교차 검사는 모든 SSOT 짝을 잇지 않는다(짝마다 이으면 N²로 불어난다). OpenAPI와 TANGDOWN을 중심으로 잇는다. 아래는 2026-12-11 논의의 안이다. 약자는 진단 접두사의 두 글자다. 구 yongol 규칙을 옮기며 MF와 맞대는 간선 둘(ST ↔ MF, PG ↔ MF)을 더했다. 열네 간선이 모두 패키지로 구현되어 `yongl check`(명세 전체)에서 돈다(조건은 `yongol/cli/services/check/`의 `inspect-*` 사안).
+교차 검사는 모든 SSOT 짝을 잇지 않는다(짝마다 이으면 N²로 불어난다). OpenAPI와 TANGDOWN을 중심으로 잇는다. 아래는 2026-12-11 논의의 안이다. 약자는 진단 접두사의 두 글자다. 구 yongol 규칙을 옮기며 MF와 맞대는 간선 둘(ST ↔ MF, PG ↔ MF)을, API 키를 더하며 OA ↔ MF를 더했다. 열다섯 간선이 모두 패키지로 구현되어 `yongl check`(명세 전체)에서 돈다(조건은 `yongol/cli/services/check/`의 `inspect-*` 사안).
 
 | SSOT | 간선 | 상대 |
 |---|---|---|
-| OA | 5 | ST, FT, TG, HU, PG |
+| OA | 6 | ST, FT, TG, HU, PG, MF |
 | TG | 4 | OA, MO, PG, MF |
 | PG | 5 | OA, TG, MO, FT, MF |
 | FT | 3 | OA, PG, MF |
-| MF | 4 | TG, FT, ST, PG |
+| MF | 5 | TG, FT, ST, PG, OA |
 
 ```
 CS ─ ST ─┐
@@ -102,6 +102,7 @@ CS ─ ST ─┐
 | HU ↔ OA | `hu-oa` (`huoa`) | `HUOA` |
 | FT ↔ OA | `ft-oa` (`ftoa`) | `FTOA` |
 | OA ↔ TG | `oa-tg` (`oatg`) | `OATG` |
+| OA ↔ MF | `openapi`(`CheckManifest`) | `OAMF` |
 | OA ↔ PG | `oa-pg` (`oapg`) | `OAPG` |
 | TG ↔ MO | `tg-mo` (`tgmo`) | `TGMO` |
 | TG ↔ PG | `tg-pg` (`tgpg`) | `TGPG` |
@@ -116,7 +117,7 @@ OpenCLI와 AsyncAPI의 교차 검사는 따로 패키지를 두지 않고 계약
 
 ## CLI `yongl`
 
-`yongl`은 SSOT를 다루는 CLI다(명령 진입점은 생성한 `cmd/yongl`, 명령이 부르는 호스트 함수는 `cli` 패키지): `yongl check PATH`(명세 폴더 전체를 `yongol.ParseAll`로 읽고 SSOT마다 단독 검사, 그 뒤 교차 검사: TANGDOWN의 YGV-033·YGV-034와 위 간선 열넷, OpenCLI·AsyncAPI의 교차 검사. 양쪽 SSOT에 check 진단이 없을 때만), `yongl <SSOT> check PATH`(파싱 + 단독 검사, 교차 검사 아님), `yongl <SSOT> help`, `yongl <SSOT> grammar`(패키지 `GRAMMAR.md`, `go:embed`한 `Grammar`), `yongl <SSOT> codes`(패키지 `codes.yaml`, `CodeInfos()`), `yongl explain <CODE>`(교차 코드와 TS 코드도 찾는다. 교차 패키지의 하위 명령은 없다). SSOT 이름은 `features`, `manifest`, `hurl`, `style`, `stml`, `openapi`, `opencli`, `asyncapi`, `tangdown`, `ddl`, `models`. TS는 아직 `yongl <SSOT>` 명령이 없다(`yongl check`가 `ParseAll`로 읽어 검사하고, `explain`이 코드를 찾는다). 검사 로직은 CLI에 없고 패키지 공개 API를 그대로 부른다. 종료 코드는 0(check 진단 없음, lint만 있어도 0), 1(check 진단 있음), 2(사용법 오류). 명령 계약은 `yongol/cli/api/opencli.yaml`, 명령마다의 업무는 `yongol/cli/services/project/`에 있다. 각 패키지의 `GRAMMAR.md`는 AI가 그 SSOT를 처음부터 바르게 쓰기 위한 문법서이고, 그 안의 바른 예(```` ```<lang> ok ````)는 패키지 시험이 실제 파서·검사에 돌려 check 진단 0을 확인한다.
+`yongl`은 SSOT를 다루는 CLI다(명령 진입점은 생성한 `cmd/yongl`, 명령이 부르는 호스트 함수는 `cli` 패키지): `yongl check PATH`(명세 폴더 전체를 `yongol.ParseAll`로 읽고 SSOT마다 단독 검사, 그 뒤 교차 검사: TANGDOWN의 YGV-033·YGV-034와 위 간선 열다섯, OpenCLI·AsyncAPI의 교차 검사. 양쪽 SSOT에 check 진단이 없을 때만), `yongl <SSOT> check PATH`(파싱 + 단독 검사, 교차 검사 아님), `yongl <SSOT> help`, `yongl <SSOT> grammar`(패키지 `GRAMMAR.md`, `go:embed`한 `Grammar`), `yongl <SSOT> codes`(패키지 `codes.yaml`, `CodeInfos()`), `yongl explain <CODE>`(교차 코드와 TS 코드도 찾는다. 교차 패키지의 하위 명령은 없다). SSOT 이름은 `features`, `manifest`, `hurl`, `style`, `stml`, `openapi`, `opencli`, `asyncapi`, `tangdown`, `ddl`, `models`. TS는 아직 `yongl <SSOT>` 명령이 없다(`yongl check`가 `ParseAll`로 읽어 검사하고, `explain`이 코드를 찾는다). 검사 로직은 CLI에 없고 패키지 공개 API를 그대로 부른다. 종료 코드는 0(check 진단 없음, lint만 있어도 0), 1(check 진단 있음), 2(사용법 오류). 명령 계약은 `yongol/cli/api/opencli.yaml`, 명령마다의 업무는 `yongol/cli/services/project/`에 있다. 각 패키지의 `GRAMMAR.md`는 AI가 그 SSOT를 처음부터 바르게 쓰기 위한 문법서이고, 그 안의 바른 예(```` ```<lang> ok ````)는 패키지 시험이 실제 파서·검사에 돌려 check 진단 0을 확인한다.
 
 ## 공용 패키지
 

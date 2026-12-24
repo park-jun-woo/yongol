@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/park-jun-woo/yongol/pkg/manifest"
 	policy "github.com/park-jun-woo/yongol/pkg/tg-mf/internal/tgmf"
 	"github.com/tangine/tangcore/go/pkg/ast"
 	"github.com/tangine/tangine/go/pkg/tangine"
@@ -14,11 +15,15 @@ import (
 // tgmfv001UnknownClaim finds context paths 맥락["current-claim"]["x"],
 // in rule and do arguments at any depth, whose x is the kebab-case name of
 // no backend.auth.claims key: the generated server fills current-claim
-// with the declared claims only. Nothing is judged without backend.auth.
+// with the declared claims only, and with manifest.KeyClaims for an
+// operation that takes API keys (readsKeys). Nothing is judged without backend.auth.
 func tgmfv001UnknownClaim(in *input) []finding {
-	known := sortedKeys(claimKebabs(in.Claims))
 	var out []finding
 	for _, d := range in.Docs {
+		known := sortedKeys(claimKebabs(in.Claims))
+		if readsKeys(d, in.KeyOps) {
+			known = append(known, manifest.KeyClaims...)
+		}
 		for _, a := range docArgs(d) {
 			x := a.Arg
 			ctx := tangine.NewContext()

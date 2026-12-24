@@ -12,7 +12,7 @@ func wsClientAuth(apps []backendApp) string {
 	for _, a := range apps {
 		w := wsAppFor(a)
 		named = named || w.Cert
-		other = other || w.Bearer || !w.Cert
+		other = other || w.Bearer || w.Keys != "" || !w.Cert
 	}
 	if named && other {
 		return "VerifyClientCertIfGiven"

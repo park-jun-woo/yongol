@@ -29,5 +29,8 @@ func CheckManifest(doc *Document, m *manifest.Manifest) []diagnostic.Diagnostic 
 	if bearer && m.Backend.Auth == nil {
 		out = append(out, crossIssue(s.SecurityPos, CodeListener, "", "security has http bearer, but manifest.yaml has no backend.auth to verify tokens with", "Write backend.auth"))
 	}
+	if doc.TakesKeys() && m.APIKeys() == nil {
+		out = append(out, crossIssue(s.SecurityPos, CodeListener, "", "security has httpApiKey, but manifest.yaml has no backend.auth.api_key to look keys up with", "Write backend.auth.api_key"))
+	}
 	return out
 }

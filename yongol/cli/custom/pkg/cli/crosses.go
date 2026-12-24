@@ -1,5 +1,5 @@
 //ff:type feature=cli type=model
-//ff:what crosses — SSOT 짝 교차 검사 패키지 열여섯(cs-st … mo-pg)을 explain·고치는 법이 SSOT처럼 찾도록 한 항목. SSOT 목록(ssots)에도 하위 명령에도 없다
+//ff:what crosses — SSOT 짝 교차 검사 패키지 (cs-st … mo-pg)을 explain·고치는 법이 SSOT처럼 찾도록 한 항목. SSOT 목록(ssots)에도 하위 명령에도 없다
 package cli
 
 import (
@@ -12,6 +12,7 @@ import (
 	"github.com/park-jun-woo/yongol/pkg/mo-pg"
 	"github.com/park-jun-woo/yongol/pkg/oa-pg"
 	"github.com/park-jun-woo/yongol/pkg/oa-tg"
+	"github.com/park-jun-woo/yongol/pkg/openapi"
 	"github.com/park-jun-woo/yongol/pkg/opencli"
 	"github.com/park-jun-woo/yongol/pkg/pg-mf"
 	"github.com/park-jun-woo/yongol/pkg/st-mf"
@@ -40,6 +41,7 @@ var crosses = []ssot{
 	{Name: "ft-mf", Title: "Features ↔ Manifest 교차 검사", Prefixes: []string{"FTMF"}, Codes: ftmf.CodeInfos},
 	{Name: "st-mf", Title: "STML ↔ Manifest 교차 검사", Prefixes: []string{"STMF"}, Codes: stmf.CodeInfos},
 	{Name: "oa-tg", Title: "OpenAPI ↔ TANGDOWN 교차 검사", Prefixes: []string{"OATG"}, Codes: oatg.CodeInfos},
+	{Name: "oa-mf", Title: "OpenAPI ↔ Manifest 교차 검사", Prefixes: []string{"OAMF"}, Codes: openapi.CodeInfos},
 	{Name: "oa-pg", Title: "OpenAPI ↔ DDL 교차 검사", Prefixes: []string{"OAPG"}, Codes: oapg.CodeInfos},
 	{Name: "tg-mo", Title: "TANGDOWN ↔ Models 교차 검사", Prefixes: []string{"TGMO"}, Codes: tgmo.CodeInfos},
 	{Name: "tg-pg", Title: "TANGDOWN ↔ DDL 교차 검사", Prefixes: []string{"TGPG"}, Codes: tgpg.CodeInfos},

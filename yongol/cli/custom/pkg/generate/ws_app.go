@@ -10,7 +10,8 @@ type wsApp struct {
 	Pkg      string
 	Hosts    string
 	Roles    string
-	Cert     bool // X509
-	Bearer   bool // http bearer
+	Cert     bool   // X509
+	Bearer   bool   // http bearer
+	Keys     string // httpApiKey: Go expression of the key headers ("" without one)
 	Channels []wsChannel
 }

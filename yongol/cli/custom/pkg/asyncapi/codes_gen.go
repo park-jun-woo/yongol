@@ -17,7 +17,7 @@ const (
 	CodeServer           = "AAV-003"   // AsyncAPI servers do not settle whether this app is the WebSocket server, or declare it wrongly
 	CodeUnsupported      = "AAV-004"   // AsyncAPI document uses a key or a content type outside the subset yongol reads
 	CodeExtension        = "AAV-005"   // AsyncAPI document has an unknown x-yongol* key, or x-yongol-error outside a channel
-	CodeSecurity         = "AAV-006"   // AsyncAPI security scheme is not http bearer or X509
+	CodeSecurity         = "AAV-006"   // AsyncAPI security scheme is not http bearer, httpApiKey in a header or X509
 	CodeAddress          = "AAV-007"   // AsyncAPI channel address is missing, not a fixed path, or used by another channel of the document
 	CodeOperationName    = "AAV-008"   // AsyncAPI operation key is not PascalCase, or a send operation is named Funcs or Hub
 	CodeOperationMessage = "AAV-009"   // AsyncAPI operation or reply does not come down to one message, or a channel or message is used by no operation

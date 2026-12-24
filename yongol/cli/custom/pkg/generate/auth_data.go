@@ -7,7 +7,8 @@ package generate
 // durations as written), transport mode, claims, the current-claim keys of
 // the role claims (Role, Roles: the app roles middleware reads them) and
 // the public operations of every app. Detached says that the middleware must
-// not import internal/service (generateServer).
+// not import internal/service (generateServer). APIKey is nil without
+// backend.auth.api_key.
 type authData struct {
 	Module        string
 	SecretEnv     string
@@ -21,4 +22,5 @@ type authData struct {
 	RoleClaims    []string
 	PublicOps     []string
 	Detached      bool
+	APIKey        *apiKeyData
 }

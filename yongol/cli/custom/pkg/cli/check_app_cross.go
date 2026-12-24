@@ -1,5 +1,5 @@
 //ff:func feature=cli type=command control=sequence
-//ff:what checkAppCross — app 하나 안의 짝 교차 검사(cs-st, st-oa, st-mf, hu-oa, ft-oa, ft-oc, oc-tg, ft-aa, aa-tg, aa-mf, ft-pg, oa-tg, oa-pg, tg-mo, tg-pg, tg-mf, TANGDOWN op·Funcs). 간선마다 양쪽이 있고 그 app 범위에 양쪽의 check 수준 진단이 없을 때만
+//ff:what checkAppCross — app 하나 안의 짝 교차 검사(cs-st, st-oa, st-mf, hu-oa, ft-oa, ft-oc, oc-tg, ft-aa, aa-tg, aa-mf, ft-pg, oa-tg, oa-mf, oa-pg, tg-mo, tg-pg, tg-mf, TANGDOWN op·Funcs). 간선마다 양쪽이 있고 그 app 범위에 양쪽의 check 수준 진단이 없을 때만
 package cli
 
 import (
@@ -42,6 +42,8 @@ import (
 // (with this app's OpenAPI security) with the shared manifest auth and
 // roles, and tg-mf the TANGDOWN claim reads, role literals and token
 // claims with the shared manifest auth and roles.
+// oa-mf compares the API key schemes of the OpenAPI operations with
+// backend.auth.api_key.
 // tg-mo also
 // reads the DDL tables, this app's OpenAPI and the manifest claims that
 // are clean (tgmoSources) to trace argument value kinds (TGMOV-010).
@@ -127,7 +129,7 @@ func checkAppCross(fs *yongol.Fullstack, name string, scope []diagnostic.Diagnos
 		return nil
 	}
 	actions["hurl-api"] = func() error {
-		out = append(out, huoa.Check(app.HurlFiles, apis)...)
+		out = append(out, huoa.Check(app.HurlFiles, apis, declaredManifest(fs).APIKeys() != nil)...)
 		return nil
 	}
 	actions["features-api"] = func() error {
@@ -146,6 +148,10 @@ func checkAppCross(fs *yongol.Fullstack, name string, scope []diagnostic.Diagnos
 		out = append(out, oatg.Check(app.Services, apis, catalogs)...)
 		return nil
 	}
+	actions["api-auth"] = func() error {
+		out = append(out, openapi.CheckManifest(app.OpenAPI, fs.Manifest.Manifest)...)
+		return nil
+	}
 	actions["api-schema"] = func() error {
 		out = append(out, oapg.Check(apis, tables)...)
 		return nil
@@ -160,7 +166,7 @@ func checkAppCross(fs *yongol.Fullstack, name string, scope []diagnostic.Diagnos
 		return nil
 	}
 	actions["services-auth"] = func() error {
-		out = append(out, tgmf.Check(app.Services, fs.Manifest.Manifest)...)
+		out = append(out, tgmf.Check(app.Services, fs.Manifest.Manifest, keyOps(app, fs.Manifest.Manifest))...)
 		return nil
 	}
 	actions["service-operations"] = func() error {

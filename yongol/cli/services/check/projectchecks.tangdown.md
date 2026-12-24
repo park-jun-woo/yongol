@@ -49,6 +49,7 @@
 - `features absent` 는 {value: 맥락["features"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 - `blockedTS present` 는 {value: 맥락["blockedTS"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 - `apiCount above 1` 은 {value: 맥락["apiCount"], target: 1} 을 기준으로 하는 `expression`.`IsGreaterThan` 쓰는 규칙이다
+- `apiKeys present` 는 {value: 맥락["apiKeys"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 - `tables present` 는 {value: 맥락["tables"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 - `graph evaluation` 는 {value: true} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 - `no exceptions` 는 {value: 맥락["exceptions"], target: 0} 을 기준으로 하는 `expression`.`IsNotGreaterThan` 쓰는 규칙이다
@@ -295,6 +296,15 @@
   8. `blockedTG present` 면 `serviceCount above 0` 무효다
   9. `blockedYG present` 면 `serviceCount above 0` 무효다
 
+- `inspect-api-auth` 의 경우에
+  1. `api present` 는 일반 규칙이다
+  2. `auth absent` 는 예외 규칙이다
+  3. `blockedOA present` 는 예외 규칙이다
+  4. `blockedMF present` 는 예외 규칙이다
+  5. `auth absent` 면 `api present` 무효다
+  6. `blockedOA present` 면 `api present` 무효다
+  7. `blockedMF present` 면 `api present` 무효다
+
 - `inspect-api-schema` 의 경우에
   1. `api present` 는 일반 규칙이다
   2. `tables absent` 는 예외 규칙이다
@@ -372,13 +382,15 @@
   7. `blockedPG present` 면 `tables present` 무효다
 
 - `inspect-schema-auth` 의 경우에
-  1. `tables present` 는 일반 규칙이다
-  2. `manifest absent` 는 예외 규칙이다
-  3. `blockedMF present` 는 예외 규칙이다
-  4. `blockedPG present` 는 예외 규칙이다
-  5. `manifest absent` 면 `tables present` 무효다
-  6. `blockedMF present` 면 `tables present` 무효다
-  7. `blockedPG present` 면 `tables present` 무효다
+  1. `manifest present` 는 일반 규칙이다
+  2. `tables absent` 는 예외 규칙이다
+  3. `apiKeys present` 는 예외 규칙이다
+  4. `blockedMF present` 는 예외 규칙이다
+  5. `blockedPG present` 는 예외 규칙이다
+  6. `tables absent` 면 `manifest present` 무효다
+  7. `apiKeys present` 면 `tables absent` 무효다
+  8. `blockedMF present` 면 `manifest present` 무효다
+  9. `blockedPG present` 면 `manifest present` 무효다
 
 - `inspect-feature-auth` 의 경우에
   1. `features present` 는 일반 규칙이다
@@ -511,6 +523,7 @@
   44. `inspect-async-services` 면 {action: 맥락["actions"]["async-services"]} 로 `ground`.`Apply` 한다
   45. `inspect-async-features` 면 {action: 맥락["actions"]["async-features"]} 로 `ground`.`Apply` 한다
   46. `inspect-async-auth` 면 {action: 맥락["actions"]["async-auth"]} 로 `ground`.`Apply` 한다
+  47. `inspect-api-auth` 면 {action: 맥락["actions"]["api-auth"]} 로 `ground`.`Apply` 한다
 
 - `inspect shared` 를 한다면
   1. `apps` 는 필수다
@@ -533,16 +546,17 @@
   18. `asyncCount` 는 필수다
   19. `serverCount` 는 필수다
   20. `blockedAA` 는 필수다
-  21. 맥락["apps"] 의 각 `app` 에 대하여
+  21. `apiKeys` 는 필수다
+  22. 맥락["apps"] 의 각 `app` 에 대하여
     1. {action: 맥락["app"]} 로 `ground`.`Apply` 한다
-  22. `inspect-across-apps` 면 {action: 맥락["actions"]["across-apps"]} 로 `ground`.`Apply` 한다
-  23. `inspect-models-schema` 면 {action: 맥락["actions"]["models-schema"]} 로 `ground`.`Apply` 한다
-  24. `inspect-schema-auth` 면 {action: 맥락["actions"]["schema-auth"]} 로 `ground`.`Apply` 한다
-  25. `inspect-feature-auth` 면 {action: 맥락["actions"]["feature-auth"]} 로 `ground`.`Apply` 한다
+  23. `inspect-across-apps` 면 {action: 맥락["actions"]["across-apps"]} 로 `ground`.`Apply` 한다
+  24. `inspect-models-schema` 면 {action: 맥락["actions"]["models-schema"]} 로 `ground`.`Apply` 한다
+  25. `inspect-schema-auth` 면 {action: 맥락["actions"]["schema-auth"]} 로 `ground`.`Apply` 한다
+  26. `inspect-feature-auth` 면 {action: 맥락["actions"]["feature-auth"]} 로 `ground`.`Apply` 한다
 
-  26. `inspect-cli-binaries` 면 {action: 맥락["actions"]["cli-binaries"]} 로 `ground`.`Apply` 한다
-  27. `inspect-cli-server` 면 {action: 맥락["actions"]["cli-server"]} 로 `ground`.`Apply` 한다
-  28. `inspect-async-routes` 면 {action: 맥락["actions"]["async-routes"]} 로 `ground`.`Apply` 한다
+  27. `inspect-cli-binaries` 면 {action: 맥락["actions"]["cli-binaries"]} 로 `ground`.`Apply` 한다
+  28. `inspect-cli-server` 면 {action: 맥락["actions"]["cli-server"]} 로 `ground`.`Apply` 한다
+  29. `inspect-async-routes` 면 {action: 맥락["actions"]["async-routes"]} 로 `ground`.`Apply` 한다
 
 - `inspect rules` 를 한다면
   1. `detectors` 는 필수다

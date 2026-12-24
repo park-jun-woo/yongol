@@ -63,6 +63,9 @@ func wsServer(server Handlers) *http.Server {
 {{- if $a.Bearer}}
 			bearer: true,
 {{- end}}
+{{- if $a.Keys}}
+			keys: {{$a.Keys}},
+{{- end}}
 {{- if $a.Roles}}
 			roles: {{$a.Roles}},
 {{- end}}
@@ -93,10 +96,16 @@ func wsServer(server Handlers) *http.Server {
 // alternatives of the AsyncAPI server's security: a client certificate the
 // TLS listener has verified (cert) or a bearer token (bearer). Without
 // either the channel is public.
+{{- if and .Auth .Auth.APIKey}} An API key in one of the headers of keys is an
+// alternative too, and decides alone when it is there.
+{{- end}}
 type socket struct {
 	hub          *async.Hub
 	address      string
 	cert, bearer bool
+{{- if and .Auth .Auth.APIKey}}
+	keys         []string // headers of the API key schemes
+{{- end}}
 	roles        []string // the token's role must be one of them (manifest <app>.roles); nil: any
 	operations   []string // of the channel; the session checks of the token go by them
 	handlers     map[string]async.Handler
@@ -123,9 +132,16 @@ func (s socket) serve(c *gin.Context) {
 // claims of its token (nil without one) and 200, or the status that refuses
 // it. A certificate has no role: with roles only a token passes.
 func (s socket) admit(r *http.Request, certified bool) (map[string]any, int) {
-	if !s.cert && !s.bearer {
+	if !s.cert && !s.bearer{{if and .Auth .Auth.APIKey}} && s.keys == nil{{end}} {
 		return nil, http.StatusOK
 	}
+{{- if and .Auth .Auth.APIKey}}
+	for _, header := range s.keys {
+		if claim, presented, status := s.admitKey(r, header); presented {
+			return claim, status
+		}
+	}
+{{- end}}
 	var claim map[string]any
 	signed := false
 {{- if .Auth}}
@@ -146,6 +162,23 @@ func (s socket) admit(r *http.Request, certified bool) (map[string]any, int) {
 	return claim, http.StatusOK
 }
 
+{{if and .Auth .Auth.APIKey}}// admitKey checks the API key of r in header as admit does. Without the
+// header presented is false; with it nothing else of r is an alternative.
+func (s socket) admitKey(r *http.Request, header string) (claim map[string]any, presented bool, status int) {
+	claim, presented, valid, err := middleware.APIKey(r, header)
+	switch {
+	case err != nil:
+		slog.Error("ws: API key", "err", err)
+		return nil, presented, http.StatusServiceUnavailable
+	case !valid:
+		return nil, presented, http.StatusUnauthorized
+	case s.roles != nil && !middleware.Allowed(claim, s.roles):
+		return nil, presented, http.StatusForbidden
+	}
+	return claim, true, http.StatusOK
+}
+
+{{end -}}
 // certFacts adds the facts of the client certificate to client, the root
 // client of the flows, and reports whether r has one that TLS verified.
 func certFacts(r *http.Request, client map[string]any) bool {

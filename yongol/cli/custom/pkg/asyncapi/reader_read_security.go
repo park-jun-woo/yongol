@@ -22,5 +22,5 @@ func (r *reader) readSecurity(item *yaml.Node) {
 		r.checkScheme(item)
 	}
 	server := &r.doc.Servers[0]
-	server.Security = append(server.Security, SecurityScheme{Key: key, Type: text(find(body, "type").val), Scheme: text(find(body, "scheme").val), Pos: r.pos(item)})
+	server.Security = append(server.Security, SecurityScheme{Key: key, Type: text(find(body, "type").val), Scheme: text(find(body, "scheme").val), Name: text(find(body, "name").val), Pos: r.pos(item)})
 }

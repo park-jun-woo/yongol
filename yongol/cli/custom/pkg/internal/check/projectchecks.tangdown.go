@@ -113,6 +113,19 @@ func CheckingInspectacrossapps(ctx tangine.Context, backing tangine.Backing) (fl
 	return v, results
 }
 
+// Tangdown case "inspect-api-auth"
+func CheckingInspectapiauth(ctx tangine.Context, backing tangine.Backing) (float64, any) {
+	v, results, err := tangdownCaseVerdict(inspectapiauthGraph, ctx)
+	if err != nil {
+		collect, _ := tangine.GoContext(ctx).Value(tangdownCaseErrorKey{}).(func(tangine.Context, string, error) bool)
+		if collect != nil && collect(ctx, "inspect-api-auth", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
 // Tangdown case "inspect-api-schema"
 func CheckingInspectapischema(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(inspectapischemaGraph, ctx)
@@ -995,6 +1008,21 @@ func newInspectapiservicesGraph() *tangine.Graph {
 
 var inspectapiservicesGraph = newInspectapiservicesGraph()
 
+func newInspectapiauthGraph() *tangine.Graph {
+	g := tangine.NewGraph("inspect-api-auth")
+	apiPresent := g.Rule(expression.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"api"}}})
+	authAbsent := g.Except(expression.IsNotTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"auth"}}})
+	blockedOAPresent := g.Except(expression.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"blockedOA"}}})
+	blockedMFPresent := g.Except(expression.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"blockedMF"}}})
+	authAbsent.Attacks(apiPresent)
+	blockedOAPresent.Attacks(apiPresent)
+	blockedMFPresent.Attacks(apiPresent)
+
+	return g
+}
+
+var inspectapiauthGraph = newInspectapiauthGraph()
+
 func newInspectapischemaGraph() *tangine.Graph {
 	g := tangine.NewGraph("inspect-api-schema")
 	apiPresent := g.Rule(expression.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"api"}}})
@@ -1121,13 +1149,15 @@ var inspectmodelsschemaGraph = newInspectmodelsschemaGraph()
 
 func newInspectschemaauthGraph() *tangine.Graph {
 	g := tangine.NewGraph("inspect-schema-auth")
-	tablesPresent := g.Rule(expression.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"tables"}}})
-	manifestAbsent := g.Except(expression.IsNotTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"manifest"}}})
+	manifestPresent := g.Rule(expression.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"manifest"}}})
+	tablesAbsent := g.Except(expression.IsNotTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"tables"}}})
+	apiKeysPresent := g.Except(expression.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"apiKeys"}}})
 	blockedMFPresent := g.Except(expression.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"blockedMF"}}})
 	blockedPGPresent := g.Except(expression.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"blockedPG"}}})
-	manifestAbsent.Attacks(tablesPresent)
-	blockedMFPresent.Attacks(tablesPresent)
-	blockedPGPresent.Attacks(tablesPresent)
+	tablesAbsent.Attacks(manifestPresent)
+	apiKeysPresent.Attacks(tablesAbsent)
+	blockedMFPresent.Attacks(manifestPresent)
+	blockedPGPresent.Attacks(manifestPresent)
 
 	return g
 }
@@ -1629,6 +1659,15 @@ func InspectPairs(ctx tangine.Context, backing tangine.Backing) error {
 			return err
 		}
 	}
+	inspectapiauthVerdict, _, err := tangdownCaseVerdict(inspectapiauthGraph, ctx)
+	if err != nil {
+		return err
+	}
+	if inspectapiauthVerdict > 0 {
+		if err := ground.Apply(ctx, tangine.Backing{tangine.InSpec{Name: "action", Value: tangine.CtxRef{Path: []string{"actions", "api-auth"}}}}); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -1692,6 +1731,9 @@ func InspectShared(ctx tangine.Context, backing tangine.Backing) error {
 		return err
 	}
 	if err := tangdown.Required(ctx, "blockedAA"); err != nil {
+		return err
+	}
+	if err := tangdown.Required(ctx, "apiKeys"); err != nil {
 		return err
 	}
 	if err := tangdown.Each(ctx, "apps", "app", func(ctx tangine.Context) error {

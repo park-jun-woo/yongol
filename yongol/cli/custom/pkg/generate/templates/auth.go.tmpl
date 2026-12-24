@@ -72,6 +72,18 @@ type sessionContext struct{ context.Context; *tangine.MapContext }
 func BearerAuth() StrictMiddlewareFunc {
 	return func(handler StrictHandlerFunc, operationID string) StrictHandlerFunc {
 		return func(c *gin.Context, request any) (any, error) {
+{{- if .APIKey}}
+			if op, ok := keyOps[operationID]; ok {
+				claims, done := judgeKey(c, op)
+				if done && claims == nil {
+					return nil, nil
+				}
+				if done {
+					c.Set({{template "claim-key" .}}, claims)
+					return handler(c, request)
+				}
+			}
+{{- end}}
 			claims, ok := verify(accessToken(c))
 			{{if .SessionChecks}}
  if (sessionChecks[operationID] || (sessionChecks["*"] && !publicOps[operationID])) {

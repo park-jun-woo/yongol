@@ -18,7 +18,7 @@ func appOperations(app string, doc *openapi.Document) []operation {
 	for _, route := range slices.Sorted(maps.Keys(paths)) {
 		ops := paths[route].Operations()
 		for _, method := range slices.Sorted(maps.Keys(ops)) {
-			out = append(out, operation{App: app, Method: method, Route: route, ID: ops[method].OperationID, Op: ops[method], Protected: protected(doc.T, ops[method])})
+			out = append(out, operation{App: app, Method: method, Route: route, ID: ops[method].OperationID, Op: ops[method], Protected: protected(doc.T, ops[method]), KeyHeaders: openapi.KeyUseOf(doc.T, ops[method]).Headers})
 		}
 	}
 	return out
