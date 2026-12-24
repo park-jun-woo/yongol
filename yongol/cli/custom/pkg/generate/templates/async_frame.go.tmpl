@@ -7,8 +7,13 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"unicode/utf8"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 // maxExponent bounds the exponent of a number in a frame as maxNumber does
@@ -17,37 +22,43 @@ const maxExponent = 1000
 
 var errNumber = errors.New("number out of range")
 
-// distinct reports whether no object in data, one valid JSON value, has a
-// key twice. Which of the two a reader takes would be its own choice.
-func distinct(data []byte) bool {
+// scan reads data, one JSON value, without keeping it. unique is false when
+// an object has a key twice: which of the two a reader takes would be its
+// own choice. bounded is false when a number is too long to compute with.
+func scan(data []byte) (unique, bounded bool) {
 	type level struct {
 		seen map[string]bool // nil: an array
 		key  bool            // the next token is a key
 	}
+	bounded = true
 	var open []level
 	d := json.NewDecoder(bytes.NewReader(data))
 	d.UseNumber()
 	for {
 		token, err := d.Token()
 		if err != nil {
-			return err == io.EOF
+			return err == io.EOF, bounded
 		}
 		if text, ok := token.(string); ok && len(open) > 0 && open[len(open)-1].key {
 			top := &open[len(open)-1]
 			if top.seen[text] {
-				return false
+				return false, bounded
 			}
 			top.seen[text], top.key = true, false
 			continue
 		}
-		switch token {
-		case json.Delim('{'):
-			open = append(open, level{seen: map[string]bool{}, key: true})
-			continue
-		case json.Delim('['):
-			open = append(open, level{})
-			continue
-		case json.Delim('}'), json.Delim(']'):
+		switch x := token.(type) {
+		case json.Number:
+			bounded = bounded && short(x)
+		case json.Delim:
+			switch x {
+			case '{':
+				open = append(open, level{seen: map[string]bool{}, key: true})
+				continue
+			case '[':
+				open = append(open, level{})
+				continue
+			}
 			open = open[:len(open)-1]
 		}
 		if len(open) > 0 && open[len(open)-1].seen != nil { // a value has ended
@@ -56,28 +67,264 @@ func distinct(data []byte) bool {
 	}
 }
 
-// bounded reports whether every number in v, a value of object, is short
-// enough to compute with.
-func bounded(v any) bool {
-	switch x := v.(type) {
-	case json.Number:
-		_, exponent, _ := strings.Cut(strings.ToLower(x.String()), "e")
-		n, err := strconv.Atoi(exponent)
-		return len(x) <= maxNumber && (exponent == "" || err == nil && n >= -maxExponent && n <= maxExponent)
-	case map[string]any:
-		for _, e := range x {
-			if !bounded(e) {
-				return false
-			}
+func short(n json.Number) bool {
+	_, exponent, _ := strings.Cut(strings.ToLower(n.String()), "e")
+	e, err := strconv.Atoi(exponent)
+	return len(n) <= maxNumber && (exponent == "" || err == nil && e >= -maxExponent && e <= maxExponent)
+}
+
+// split returns the properties of one UTF-8 JSON object as text. Numbers
+// and strings in dense data take many times their size once they are Go
+// values, so a frame is not taken apart further than its schema asks.
+func split(data []byte) (map[string]json.RawMessage, error) {
+	if !utf8.Valid(data) {
+		return nil, errors.New("not UTF-8")
+	}
+	var parts map[string]json.RawMessage
+	if err := json.Unmarshal(data, &parts); err != nil {
+		return nil, err
+	}
+	if parts == nil {
+		return nil, errors.New("not a JSON object")
+	}
+	return parts, nil
+}
+
+// scalar is the value of text, nil for null, an array or an object.
+func scalar(text json.RawMessage) any {
+	switch kindOf(text) {
+	case "object", "array":
+		return nil
+	}
+	v, _ := jsonschema.UnmarshalJSON(bytes.NewReader(text))
+	return v
+}
+
+func kindOf(text json.RawMessage) string {
+	switch text[0] {
+	case '{':
+		return "object"
+	case '[':
+		return "array"
+	}
+	return ""
+}
+
+// property returns the schemas of the property key of the payload.
+func (m *Message) property(key string) []any {
+	flat := m.flatten([]any{m.root})
+	if s, declared := namesOf(flat).schemas[key]; declared {
+		return s
+	}
+	return additionalSchemas(flat, key)
+}
+
+// annotations are the keywords that ask nothing of a value.
+var annotations = map[string]bool{"title": true, "description": true, "default": true, "examples": true, "$comment": true, "deprecated": true, "readOnly": true, "writeOnly": true, "externalDocs": true}
+
+// opaque are the keywords the payload's own schema may have for its
+// properties to be judged by their own schemas alone.
+var opaque = map[string]bool{"type": true, "properties": true, "required": true, "additionalProperties": true, "definitions": true, "$schema": true, "$id": true}
+
+// leaves reports whether the message asks nothing of an object or array
+// under schemas but its type: then the value need not be looked into.
+func (m *Message) leaves(schemas []any) bool {
+	for keyword := range m.root {
+		if !annotations[keyword] && !opaque[keyword] {
+			return false
 		}
-	case []any:
-		for _, e := range x {
-			if !bounded(e) {
+	}
+	for _, s := range m.flatten(schemas) {
+		for keyword := range s {
+			if keyword != "type" && !annotations[keyword] {
 				return false
 			}
 		}
 	}
 	return true
+}
+
+// value reads text for the validator. A value the message leaves open is an
+// empty one of its kind and open is true.
+func (m *Message) value(text json.RawMessage, schemas []any) (v any, open bool, err error) {
+	if kind := kindOf(text); kind != "" && m.leaves(schemas) {
+		if kind == "object" {
+			return map[string]any{}, true, nil
+		}
+		return []any{}, true, nil
+	}
+	d := json.NewDecoder(bytes.NewReader(text))
+	d.UseNumber()
+	v, _, err = m.build(d, schemas)
+	return v, false, err
+}
+
+// build reads the next value of d. Where the value is not of the type its
+// schema asks for, fits is false, and what it holds is left out, as are the
+// further items of its array: the validator refuses it anyway, and should
+// not do so a hundred thousand times.
+func (m *Message) build(d *json.Decoder, schemas []any) (v any, fits bool, err error) {
+	token, err := d.Token()
+	if err != nil {
+		return nil, false, err
+	}
+	flat := m.flatten(schemas)
+	switch token {
+	case json.Delim('{'):
+		if !m.mayBe("object", schemas) {
+			return map[string]any{}, false, skip(d)
+		}
+		n, out := namesOf(flat), map[string]any{}
+		for d.More() {
+			key, err := d.Token()
+			if err != nil {
+				return nil, false, err
+			}
+			name := key.(string)
+			inner, declared := n.schemas[name]
+			if !declared {
+				inner = additionalSchemas(flat, name)
+			}
+			if out[name], _, err = m.build(d, inner); err != nil {
+				return nil, false, err
+			}
+		}
+		_, err = d.Token()
+		return out, true, err
+	case json.Delim('['):
+		if !m.mayBe("array", schemas) {
+			return []any{}, false, skip(d)
+		}
+		out := []any{}
+		for i := 0; d.More(); i++ {
+			e, fits, err := m.build(d, itemSchemas(flat, i))
+			if err != nil {
+				return nil, false, err
+			}
+			out = append(out, e)
+			if !fits {
+				return out, true, skip(d)
+			}
+		}
+		_, err = d.Token()
+		return out, true, err
+	}
+	_, text := token.(string)
+	_, digits := token.(json.Number)
+	fits = !text && !digits || text && m.mayBe("string", schemas) || digits && (m.mayBe("number", schemas) || m.mayBe("integer", schemas))
+	return token, fits, nil
+}
+
+// skip reads to the end of the object or array d is in.
+func skip(d *json.Decoder) error {
+	for depth := 1; depth > 0; {
+		token, err := d.Token()
+		if err != nil {
+			return err
+		}
+		switch token {
+		case json.Delim('{'), json.Delim('['):
+			depth++
+		case json.Delim('}'), json.Delim(']'):
+			depth--
+		}
+	}
+	return nil
+}
+
+// mayBe is false when a value of kind cannot satisfy schemas. It follows
+// what always holds, $ref and allOf, and no alternatives.
+func (m *Message) mayBe(kind string, schemas []any) bool {
+	definitions, _ := m.root["definitions"].(map[string]any)
+	for followed := 0; len(schemas) > 0 && followed < 100; followed++ {
+		schema, _ := schemas[0].(map[string]any)
+		schemas = schemas[1:]
+		if ref, ok := schema["$ref"].(string); ok {
+			schemas = append([]any{definitions[strings.TrimPrefix(ref, "#/definitions/")]}, schemas...)
+			continue
+		}
+		switch t := schema["type"].(type) {
+		case string:
+			if t != kind {
+				return false
+			}
+		case []any:
+			if !slices.Contains(t, any(kind)) {
+				return false
+			}
+		}
+		if all, ok := schema["allOf"].([]any); ok {
+			schemas = append(slices.Clone(all), schemas...)
+		}
+	}
+	return true
+}
+
+// request is a payload taken apart as far as the message asks. The rest is
+// read when an operation wants the request, which many never do.
+type request struct {
+	message *Message
+	values  map[string]any             // what the validator sees
+	open    map[string]json.RawMessage // of these only the kind
+}
+
+func (m *Message) take(parts map[string]json.RawMessage) (*request, error) {
+	r := &request{m, make(map[string]any, len(parts)), map[string]json.RawMessage{}}
+	for key, text := range parts {
+		v, open, err := m.value(text, m.property(key))
+		if err != nil {
+			return nil, err
+		}
+		if r.values[key] = v; open {
+			r.open[key] = text
+		}
+	}
+	return r, nil
+}
+
+// read returns the function that makes Call.Request. The numbers the schema
+// describes are read now: one of them may be out of range.
+func (r *request) read() (func() map[string]any, error) {
+	known, err := r.message.numbers(r.values)
+	if err != nil {
+		return nil, err
+	}
+	return sync.OnceValue(func() map[string]any {
+		out := r.message.rename(known, true).(map[string]any)
+		n := namesOf(r.message.flatten([]any{r.message.root}))
+		for key, text := range r.open {
+			name, declared := key, false
+			if _, declared = n.schemas[key]; declared {
+				name = n.key(key)
+			}
+			if !declared && n.taken(key) {
+				continue // as in rename
+			}
+			v, err := jsonschema.UnmarshalJSON(bytes.NewReader(text))
+			if err != nil {
+				panic(err) // the frame has been read
+			}
+			out[name] = owned(v)
+		}
+		return out
+	}), nil
+}
+
+// owned turns the numbers in v, in place, to the ones own makes of them.
+func owned(v any) any {
+	switch x := v.(type) {
+	case json.Number:
+		return own(x)
+	case map[string]any:
+		for k, e := range x {
+			x[k] = owned(e)
+		}
+	case []any:
+		for i, e := range x {
+			x[i] = owned(e)
+		}
+	}
+	return v
 }
 
 // numbers copies a payload with the numbers its schema describes as plain

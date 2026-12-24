@@ -4,6 +4,7 @@ package async
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -259,14 +260,61 @@ func TestOutboxRoom(t *testing.T) {
 	}
 }
 
-func TestDistinct(t *testing.T) {
+func TestScan(t *testing.T) {
 	for text, want := range map[string]bool{
 		`{}`: true, `{"a":"a","b":{"a":["a","a",{}]},"c":[]}`: true, `{"a":{},"b":"a"}`: true, `[{"a":1},{"a":1}]`: true,
 		`{"a":1,"a":1}`: false, `{"a":[],"b":1,"a":1}`: false, `[[{"x":{"a":1,"\u0061":2}}]]`: false,
 		strings.Repeat("[", 9000) + strings.Repeat("]", 9000): true,
 	} {
-		if got := distinct([]byte(text)); got != want {
+		if got := one(scan([]byte(text))); got != want {
 			t.Errorf("%.40s: %v", text, got)
+		}
+	}
+}
+
+func one[A, B any](a A, _ B) A { return a }
+
+// What the schema leaves open is not taken apart before somebody asks, and
+// a value of the wrong type is not taken apart at all.
+func TestDenseFrame(t *testing.T) {
+	m := NewMessage("put", "", "{}", `{"type":"object","required":["names","body"],"additionalProperties":false,"properties":{"names":{"type":"array","items":{"$ref":"#/definitions/name"}},"body":{"type":"object","description":"any"},"pair":{"type":"object","properties":{"a_b":{"type":"integer"}}}},"definitions":{"name":{"type":"string"}}}`)
+	dense := strings.Repeat(`{"a":1},`, 1<<17) + `{"a":1.0}`
+	take := func(text string) (*request, error) {
+		parts, err := split([]byte(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := m.take(parts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r, m.validate(r.values)
+	}
+	var r *request
+	var err error
+	if n := testing.AllocsPerRun(1, func() { r, err = take(`{"names":["x"],"body":{"n":[` + dense + `]},"pair":{"a_b":1.0}}`) }); n > 1000 || err != nil {
+		t.Errorf("%v allocations, %v", n, err)
+	}
+	read, err := r.read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := read()
+	items := got["body"].(map[string]any)["n"].([]any)
+	if len(items) != 1<<17+1 || items[0].(map[string]any)["a"] != int64(1) || items[1<<17].(map[string]any)["a"] != json.Number("1.0") || got["pair"].(map[string]any)["a-b"] != int64(1) {
+		t.Errorf("request: %d items", len(items))
+	}
+	for text, want := range map[string]string{
+		`{"names":[` + dense + `],"body":{}}`: "at '/names/0': got object, want string",
+		`{"names":["x"],"body":[` + dense + `]}`: "at '/body': got array, want object",
+		`{"names":["x"],"body":{},"pair":[` + dense + `]}`: "at '/pair': got array, want object",
+	} {
+		r, err := take(text)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%.30s: %v, want %s", text, err, want)
+		}
+		if names := r.values["names"].([]any); len(names) != 1 {
+			t.Errorf("%d names after one that does not fit", len(names))
 		}
 	}
 }
