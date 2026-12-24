@@ -87,7 +87,8 @@ var receiveStubs = map[string]string{
 
 type Call struct {
 	Operation              string
-	Request, Claim, Client map[string]any
+	Request       func() map[string]any
+	Claim, Client map[string]any
 }
 
 type Refusal struct {
@@ -178,7 +179,7 @@ func TestReceive(t *testing.T) {
 	client := map[string]any{"connection": "c1"}
 	opaque := map[string]any{"occurredAt": int64(1), "n": int32(2), "row": []row{{UserID: 7}}}
 	request := map[string]any{"user-id": int64(1) << 60, "email": "a@b", "body": opaque}
-	got, err := s.Receive_chatroom_Join(ctx, async.Call{Request: request, Claim: map[string]any{"sub": "kim"}, Client: client})
+	got, err := s.Receive_chatroom_Join(ctx, async.Call{Request: func() map[string]any { return request }, Claim: map[string]any{"sub": "kim"}, Client: client})
 	want := map[string]any{"user-id": int64(1) << 60, "by": "kim", "connection": "c1", "body": map[string]any{
 		"occurredAt": int64(1), "n": int64(2), "row": []any{map[string]any{"user-id": int64(7), "at": "0001-01-01T00:00:00Z"}}}}
 	if err != nil || !reflect.DeepEqual(got, want) || !reflect.DeepEqual(model.Rows, []any{int64(1) << 60}) {
@@ -188,7 +189,7 @@ func TestReceive(t *testing.T) {
 		t.Errorf("the call was changed: %v %v", request, client)
 	}
 
-	got, err = s.Receive_chatroom_Join(ctx, async.Call{Request: map[string]any{"user-id": int64(2)}, Client: client})
+	got, err = s.Receive_chatroom_Join(ctx, async.Call{Request: func() map[string]any { return map[string]any{"user-id": int64(2)} }, Client: client})
 	var refused *async.Refusal
 	if !errors.As(err, &refused) || *refused != (async.Refusal{Status: 409, Message: "No email"}) || got != nil {
 		t.Errorf("refusal: %v %#v", got, err)
@@ -198,7 +199,7 @@ func TestReceive(t *testing.T) {
 	}
 
 	say := func(to string) error {
-		got, err := s.Receive_chatroom_Say(ctx, async.Call{Request: map[string]any{"to": to, "body": opaque}})
+		got, err := s.Receive_chatroom_Say(ctx, async.Call{Request: func() map[string]any { return map[string]any{"to": to, "body": opaque} }})
 		if got != nil {
 			t.Errorf("an operation without a reply answered %v", got)
 		}

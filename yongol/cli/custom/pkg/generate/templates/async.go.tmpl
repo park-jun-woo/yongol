@@ -20,15 +20,17 @@ package async
 
 import "context"
 
-// Call is one received message. Request holds the payload: properties the
+// Call is one received message. Request returns the payload, the same map
+// every time: properties the
 // schema declares have lower kebab-case keys (the root correlation and const
 // properties included), other keys stay as they came, and integers are
 // int64. A number the schema does not describe is a json.Number when int64
 // or float64 would not write it the way it came. {{if .Dials}}Claim and Client are of a server and stay nil.{{else}}Claim is the token the connection was opened with, nil without
 // one. Client describes the connection; "connection" is its id.{{end}}
 type Call struct {
-	Operation              string
-	Request, Claim, Client map[string]any
+	Operation     string
+	Request       func() map[string]any
+	Claim, Client map[string]any
 }
 
 type frameKey struct{}

@@ -129,7 +129,7 @@ func TestReply(t *testing.T) {
 	calls := make(chan async.Call, 1)
 	_, url := serve(t, func(_ context.Context, call async.Call) (map[string]any, error) {
 		calls <- call
-		return map[string]any{"user-name": call.Request["user-name"], "profile": call.Request["profile"], "visits": call.Request["visits"], "body": call.Request["body"]}, nil
+		return map[string]any{"user-name": call.Request()["user-name"], "profile": call.Request()["profile"], "visits": call.Request()["visits"], "body": call.Request()["body"]}, nil
 	})
 	c := dial(t, url+"/ws")
 	write(t, c, `{"type":"join","version":1.0,"request_id":"r<1","user_name":"kim","user-name":"spoof","age":3.0,"other_key":1,
@@ -145,8 +145,8 @@ func TestReply(t *testing.T) {
 		"visits": map[string]any{"home_page": map[string]any{"last-seen": int64(5), "a_b": int64(6)}},
 		"body":   map[string]any{"user_name": "raw", "first_name": []any{1.5}},
 	}
-	if call.Operation != "Join" || !reflect.DeepEqual(call.Request, want) {
-		t.Errorf("request\n got %#v\nwant %#v", call.Request, want)
+	if call.Operation != "Join" || !reflect.DeepEqual(call.Request(), want) {
+		t.Errorf("request\n got %#v\nwant %#v", call.Request(), want)
 	}
 	if id, _ := call.Client["connection"].(string); id == "" || call.Client["ip"] != "192.0.2.1" || call.Claim["id"] != int64(7) {
 		t.Errorf("client %v, claim %v", call.Client, call.Claim)
@@ -161,7 +161,7 @@ func TestNoReplyAndOrder(t *testing.T) {
 	var got []string
 	_, url := serve(t, func(_ context.Context, call async.Call) (map[string]any, error) {
 		if call.Operation == "Note" {
-			got = append(got, call.Request["text"].(string))
+			got = append(got, call.Request()["text"].(string))
 			return map[string]any{"ignored": true}, nil
 		}
 		return map[string]any{"connection": strings.Join(got, "")}, nil
@@ -176,7 +176,7 @@ func TestNoReplyAndOrder(t *testing.T) {
 
 func TestRefusal(t *testing.T) {
 	_, url := serve(t, func(_ context.Context, call async.Call) (map[string]any, error) {
-		switch call.Request["user-name"] {
+		switch call.Request()["user-name"] {
 		case "taken":
 			return nil, fmt.Errorf("wrapped: %w", &async.Refusal{Status: 409, Code: "taken", Message: "Name taken"})
 		case "broken":
@@ -230,7 +230,7 @@ func TestNumbers(t *testing.T) {
 	calls := make(chan async.Call, 1)
 	_, url := serve(t, func(_ context.Context, call async.Call) (map[string]any, error) {
 		calls <- call
-		return map[string]any{"user-name": "kim", "body": call.Request["body"]}, nil
+		return map[string]any{"user-name": "kim", "body": call.Request()["body"]}, nil
 	})
 	c := dial(t, url+"/ws")
 	body := `{"Key_a":18446744073709551616,"b":[1.50,1e3,-0,7,2.5,1e400],"c":{"a":1,"b":{"a":1}}}`
@@ -240,7 +240,7 @@ func TestNumbers(t *testing.T) {
 		"b":     []any{json.Number("1.50"), json.Number("1e3"), json.Number("-0"), int64(7), 2.5, json.Number("1e400")},
 		"c":     map[string]any{"a": int64(1), "b": map[string]any{"a": int64(1)}},
 	}
-	if got := receive(t, calls).Request["body"]; !reflect.DeepEqual(got, want) {
+	if got := receive(t, calls).Request()["body"]; !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %#v\nwant %#v", got, want)
 	}
 	if _, data, err := c.Read(limited(t)); err != nil || !strings.Contains(string(data), `"body":`+body) {
@@ -251,7 +251,7 @@ func TestNumbers(t *testing.T) {
 // Without x-yongol-error a refusal closes the connection.
 func TestRefusalCloses(t *testing.T) {
 	_, url := serve(t, func(_ context.Context, call async.Call) (map[string]any, error) {
-		if call.Request["n"] == int64(1) {
+		if call.Request()["n"] == int64(1) {
 			return nil, &async.Refusal{Status: 403, Message: strings.Repeat("가", 100)}
 		}
 		return nil, errors.New("secret detail")
@@ -645,7 +645,7 @@ func TestOnUpgrade(t *testing.T) {
 // OnAnswer hears of every message after its answer.
 func TestOnRefuseOnAnswer(t *testing.T) {
 	hub, url := serve(t, func(_ context.Context, call async.Call) (map[string]any, error) {
-		switch call.Request["user-name"] {
+		switch call.Request()["user-name"] {
 		case "taken":
 			return nil, &async.Refusal{Status: 409, Code: "taken", Message: "Name taken"}
 		case "broken":
@@ -758,7 +758,7 @@ func TestHold(t *testing.T) {
 		if _, err := hub.Send(tx, id, "Notice", nil); err == nil {
 			t.Error("a payload that does not fit: want an error at the call")
 		}
-		switch call.Request["text"] {
+		switch call.Request()["text"] {
 		case "refused":
 			return nil, &async.Refusal{Status: 409, Code: "no"}
 		case "panics":

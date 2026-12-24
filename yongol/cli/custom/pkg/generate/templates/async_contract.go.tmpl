@@ -108,25 +108,30 @@ func (c *Contract) receive(ctx context.Context, ch *Channel, data []byte) (reply
 			err = fmt.Errorf("async: %s: panic: %v\n%s", name, p, debug.Stack())
 		}
 	}()
-	raw, err := object(data)
+	parts, err := split(data)
 	if err != nil {
 		return nil, invalid("Not a JSON object")
 	}
-	if !distinct(data) {
+	unique, bounded := scan(data)
+	if !unique {
 		return nil, invalid("Duplicate key")
 	}
-	i := slices.IndexFunc(ch.Operations, func(op *Operation) bool { return carries(raw, c.signatures[op]) })
+	i := slices.IndexFunc(ch.Operations, func(op *Operation) bool { return carries(parts, c.signatures[op]) })
 	if i < 0 {
 		return nil, invalid("Unknown message")
 	}
 	op := ch.Operations[i]
 	name = op.Name
-	if !bounded(raw) {
+	if !bounded {
 		return nil, invalid("Invalid message: " + errNumber.Error())
 	}
-	body, err := op.Message.numbers(raw)
+	taken, err := op.Message.take(parts)
+	var request func() map[string]any
 	if err == nil {
-		err = op.Message.validate(raw)
+		request, err = taken.read()
+	}
+	if err == nil {
+		err = op.Message.validate(taken.values)
 	}
 	if err != nil {
 		return nil, invalid("Invalid message: " + err.Error())
@@ -135,7 +140,7 @@ func (c *Contract) receive(ctx context.Context, ch *Channel, data []byte) (reply
 	if handle == nil {
 		return nil, fmt.Errorf("async: %s: Init has not been called", name)
 	}
-	out, err := handle(context.WithValue(ctx, frameKey{}, data), Call{Operation: name, Request: op.Message.rename(body, true).(map[string]any)})
+	out, err := handle(context.WithValue(ctx, frameKey{}, data), Call{Operation: name, Request: request})
 	var refusal *Refusal
 	if errors.As(err, &refusal) {
 		return nil, &service.ServiceError{Status: refusal.Status, Code: refusal.Code, Message: refusal.Message}
@@ -148,7 +153,9 @@ func (c *Contract) receive(ctx context.Context, ch *Channel, data []byte) (reply
 	}
 	var id any
 	if op.Message.correlation != "" {
-		id = raw[op.Message.correlation]
+		if text, ok := parts[op.Message.correlation]; ok {
+			id = scalar(text)
+		}
 	}
 	if reply, err = op.Reply.encode(out, id); err != nil {
 		return nil, fmt.Errorf("async: %s: reply: %w", name, err)

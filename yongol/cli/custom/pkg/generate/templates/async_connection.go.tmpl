@@ -5,6 +5,7 @@ package async
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -217,32 +218,38 @@ func (c *connection) process(f frame, handle Handler) (name string, reply []byte
 	if f.kind != websocket.MessageText {
 		return "", nil, nil, &misread{websocket.StatusUnsupportedData, "Not a text frame"}
 	}
-	raw, err := object(f.data)
+	parts, err := split(f.data)
 	if err != nil {
 		return "", nil, nil, &misread{websocket.StatusInvalidFramePayloadData, "Not a JSON object"}
 	}
-	if !distinct(f.data) {
+	unique, bounded := scan(f.data)
+	if !unique {
 		return "", nil, nil, &misread{websocket.StatusInvalidFramePayloadData, "Duplicate key"}
 	}
-	op := c.match(raw)
+	op := c.match(parts)
 	if op == nil {
 		return "", nil, nil, &Refusal{http.StatusBadRequest, "", "Unknown message"}
 	}
 	name = op.Name
-	if _, err := plain(raw[op.Message.correlation]); err == nil && op.Message.correlation != "" {
-		id = raw[op.Message.correlation]
+	if text, ok := parts[op.Message.correlation]; ok && op.Message.correlation != "" {
+		if _, err := plain(scalar(text)); err == nil {
+			id = scalar(text)
+		}
 	}
-	if !bounded(raw) {
+	if !bounded {
 		return name, nil, id, &Refusal{http.StatusBadRequest, "", "Invalid message: " + errNumber.Error()}
 	}
-	body, err := op.Message.numbers(raw)
+	taken, err := op.Message.take(parts)
+	var request func() map[string]any
 	if err == nil {
-		err = op.Message.validate(raw)
+		request, err = taken.read()
+	}
+	if err == nil {
+		err = op.Message.validate(taken.values)
 	}
 	if err != nil {
 		return name, nil, id, &Refusal{http.StatusBadRequest, "", "Invalid message: " + err.Error()}
 	}
-	request := op.Message.rename(body, true).(map[string]any)
 	out, err := handle(context.WithValue(c.ctx, frameKey{}, f.data), Call{Operation: name, Request: request, Claim: maps.Clone(c.client.Claim), Client: maps.Clone(c.client.Facts)})
 	if err != nil {
 		return name, nil, id, fmt.Errorf("%s: %w", name, err)
@@ -258,9 +265,9 @@ func (c *connection) process(f frame, handle Handler) (name string, reply []byte
 
 // match returns the operation whose signature the payload carries, nil when
 // there is none.
-func (c *connection) match(raw map[string]any) *Operation {
+func (c *connection) match(parts map[string]json.RawMessage) *Operation {
 	for _, op := range c.channel.Operations {
-		if carries(raw, c.hub.signatures[op]) {
+		if carries(parts, c.hub.signatures[op]) {
 			return op
 		}
 	}

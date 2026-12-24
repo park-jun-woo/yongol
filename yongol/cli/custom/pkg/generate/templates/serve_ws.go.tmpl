@@ -11,7 +11,10 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-{{- if .Auth}}
+{{- if .UsesTLS}}
+	"log"
+{{- end}}
+{{- if or .Auth .UsesTLS}}
 	"log/slog"
 {{- end}}
 {{- if .WS.TLS}}
@@ -21,6 +24,8 @@ import (
 {{- if not .Apps}}
 	"os"
 	"strconv"
+{{- end}}
+{{- if or .UsesTLS (not .Apps)}}
 	"strings"
 {{- end}}
 	"time"
@@ -91,10 +96,27 @@ func listeners(server Handlers) []*http.Server {
 	if len(servers) == 0 {
 		fail("listen", errors.New("every server is closed"))
 	}
+{{- if .UsesTLS}}
+	for _, srv := range servers {
+		srv.ErrorLog = log.New(serverLog{}, "", 0)
+	}
+{{- end}}
 	return servers
 }
 
-// wsServer builds the WebSocket server: a route per channel, the app's
+{{if .UsesTLS}}// serverLog takes what net/http logs. A client that connects and leaves
+// before TLS begins, as a health check of the port does, is no news.
+type serverLog struct{}
+
+func (serverLog) Write(line []byte) (int, error) {
+	text := strings.TrimSpace(string(line))
+	if !strings.HasPrefix(text, "http: TLS handshake error") || !strings.HasSuffix(text, ": EOF") {
+		slog.Warn(text)
+	}
+	return len(line), nil
+}
+
+{{end}}// wsServer builds the WebSocket server: a route per channel, the app's
 // route prefix before the channel address. A WebSocket connection starts
 // as an HTTP/1.1 request, so HTTP/2 is off.
 func wsServer(server Handlers, l *Listener) *http.Server {

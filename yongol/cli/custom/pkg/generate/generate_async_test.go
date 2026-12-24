@@ -28,7 +28,7 @@ func TestGenerateAsync(t *testing.T) {
 		"internal/async/hub.go":        "func NewHub(channels []*Channel, sends map[string]*Message) *Hub",
 		"internal/async/connection.go": "websocket.StatusMessageTooBig",
 		"internal/async/message.go":    "func NewMessage(",
-		"internal/async/frame.go":      "func distinct(",
+		"internal/async/frame.go":      "func scan(",
 		"internal/async/outbox.go":     "func Hold(",
 		"internal/async/names.go":      "func (m *Message) rename(",
 		"internal/async/chat/chat.go":  "async.NewMessage(\"join\", \"request_id\", `{\"type\":\"join\",\"version\":1}`, `{\"definitions\":",

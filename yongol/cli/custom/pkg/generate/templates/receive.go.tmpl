@@ -11,6 +11,7 @@ import (
 	"maps"
 	"net/http"
 	"reflect"
+	"sync"
 
 	tangineerrors "github.com/tangine/tangstd/go/pkg/errors"
 	"github.com/tangine/tangine/go/pkg/tangine"
@@ -24,18 +25,30 @@ import (
 // request (the properties of the message), client (the facts of the
 // connection) and, when the connection was opened with a valid token,
 // current-claim. A message has no query. The maps are copies: the flow
-// may write to them, and the connection outlives the message.
+// may write to them, and the connection outlives the message. The request is
+// made when the flow first reads it.
 func newReceiveContext(ctx context.Context, call async.Call) *flowContext {
-	request, client := map[string]any{}, map[string]any{}
-	maps.Copy(request, call.Request)
+	client := map[string]any{}
 	maps.Copy(client, call.Client)
 	fc := &flowContext{Context: ctx, MapContext: tangine.NewContext()}
-	fc.Set("request", request)
+	fc.Set("request", lateRequest(sync.OnceValue(func() map[string]any { return maps.Clone(call.Request()) })))
 	fc.Set("client", client)
 	if call.Claim != nil {
 		fc.Set("current-claim", maps.Clone(call.Claim))
 	}
 	return fc
+}
+
+// lateRequest stands in the context for a request nobody has read yet.
+type lateRequest func() map[string]any
+
+// Get returns the value of key; the request of a message is made here.
+func (fc *flowContext) Get(key string) (any, bool) {
+	v, ok := fc.MapContext.Get(key)
+	if late, is := v.(lateRequest); is {
+		return late(), ok
+	}
+	return v, ok
 }
 
 // answer reads the payload of the reply from the response the flow wrote.

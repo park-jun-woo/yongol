@@ -66,8 +66,32 @@ func (m *Message) validate(payload map[string]any) error {
 func (m *Message) encode(payload map[string]any, id any) ([]byte, error) {
 	out := maps.Clone(m.consts)
 	raw := map[string]json.RawMessage{}
-	if len(payload) > 0 {
-		data, err := json.Marshal(payload)
+	rest := map[string]any{}
+	n := namesOf(m.flatten([]any{m.root}))
+	for key, v := range payload {
+		text, ok := v.(json.RawMessage)
+		if !ok {
+			rest[key] = v
+			continue
+		}
+		name, declared := n.lookup(key, false)
+		if _, both := payload[n.key(name)]; declared && both && key != n.key(name) || !declared && n.taken(key) {
+			continue // as in rename
+		}
+		if !declared {
+			name = key
+		}
+		if text = bytes.TrimSpace(text); !json.Valid(text) || !utf8.Valid(text) {
+			return nil, fmt.Errorf("message %s: %s is not JSON", m.name, key)
+		}
+		value, _, err := m.value(text, m.property(name))
+		if err != nil {
+			return nil, err
+		}
+		out[name], raw[name] = value, text
+	}
+	if len(rest) > 0 {
+		data, err := json.Marshal(rest)
 		if err != nil {
 			return nil, err
 		}
@@ -77,16 +101,6 @@ func (m *Message) encode(payload map[string]any, id any) ([]byte, error) {
 		}
 		renamed, _ := m.rename(value, false).(map[string]any)
 		maps.Copy(out, renamed)
-		n := namesOf(m.flatten([]any{m.root}))
-		for key, v := range payload {
-			name, _ := n.lookup(key, false)
-			if _, both := payload[n.key(name)]; both && key != n.key(name) {
-				continue // as in rename
-			}
-			if text, ok := v.(json.RawMessage); ok && out[name] != nil {
-				out[name], raw[name] = value[key], text
-			}
-		}
 	}
 	if m.correlation != "" && id != nil {
 		out[m.correlation] = id
