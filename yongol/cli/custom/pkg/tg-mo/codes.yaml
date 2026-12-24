@@ -870,13 +870,15 @@
   why: "TANGDOWN TGMOV011.md — 판정한 전이의 테이블마다 UPDATE가 상태 열에 넣는 매개변수를 찾아 그 매개변수로 가는 문자열 리터럴이 to 집합에 있는지 본다"
   basis: "구 yongol XSM-71을 X6(전이 판정 ↔ 상태 변경 일치)로 옮겼다. 옛 XSM-71(@state 입력이 문자열과 맞는가)은 새 구조에서 TGMOV-010(인자 값 꼴 ↔ 매개변수 꼴)이 이미 막으므로, 더 큰 사고인 '전이 A → B를 판정해 놓고 다른 상태를 쓰는 것'을 막는 쪽을 택했다. 그러면 사람이 승인한 전이 그래프에 없는 A → C가 판정 없이 일어나거나, B로 가야 할 행이 엉뚱한 상태에 머물러 다음 전이가 영영 판정되지 않는다. 상태 열은 이름으로 짐작하지 않고 자원 문서 전이 규칙이 읽는 열로 정한다."
 - code: TGMOV-012
-  summary: "a do of yongol/mfa is called, but a model query that package runs is missing or has another kind or other parameters"
+  summary: "a do of yongol/mfa is called, but a model query that package runs is missing or has another kind, other parameters or another result"
   explain: |
     The generated package behind yongol/mfa keeps the secrets, the tries
     and the backup codes through nine model queries of fixed names. The
     tables and columns are the project's, the names, the kind (:one,
     :exec) and the named parameters are not. The package runs all nine, so
-    each one is needed as soon as one of its dos is called. The SQL of
+    each one is needed as soon as one of its dos is called. MfaEnabled
+    returns one boolean: a column of another type or a whole row is
+    reported, an expression is not traced (the do fails on it). The SQL of
     every query is in the manifest grammar (backend.auth.mfa). The
     diagnostic is at the first call of the app.
   example:

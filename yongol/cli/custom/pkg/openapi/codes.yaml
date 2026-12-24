@@ -661,7 +661,10 @@
     list of an operation is a list of alternatives and one of them is
     enough. A key stands alone in its alternative: requiring it together
     with another scheme, or reading keys from two headers in one operation,
-    is not generated. Without the block nothing is judged.
+    is not generated. Nor is a key read from the query, from Authorization
+    or from a name no header can have: such a scheme would open nothing.
+    A scheme in: cookie describes the session cookie and is not judged.
+    Without the block nothing is judged.
   example:
     bad: |
       openapi: 3.1.0

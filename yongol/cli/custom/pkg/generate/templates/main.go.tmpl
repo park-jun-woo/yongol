@@ -21,6 +21,9 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+{{- if and .Auth (or .Auth.APIKey .Auth.OIDC .Auth.MFA)}}
+	"runtime/debug"
+{{- end}}
 	"strconv"
 	"strings"
 	"syscall"
@@ -126,6 +129,10 @@ func fail(stage string, err error) {
 }
 
 {{template "duration" .}}
+{{- if and .Auth (or .Auth.APIKey .Auth.OIDC .Auth.MFA)}}
+
+{{template "recovery" .}}
+{{- end}}
 {{- if .TLS}}
 
 {{template "tls" .}}

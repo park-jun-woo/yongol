@@ -5,9 +5,8 @@ package generate
 // mfaData fills templates/mfa.go.tmpl (internal/mfa) and
 // templates/mfa_auth.go.tmpl (the token types of the middleware) from
 // manifest backend.auth.mfa with its defaults applied. KeyEnvs are the env
-// names of the encryption keys, the current one first. UserClaim, RoleClaim
-// and AccountClaim are JWT claim keys, RoleKebab the role's key in
-// current-claim. Everyone says that the reserved role signed is required;
+// names of the encryption keys, the current one first. UserClaim, RoleClaims
+// (mfaRoleClaims) and AccountClaim are JWT claim keys. Everyone says that the reserved role signed is required;
 // Roles are the other required roles. TokenTypes maps the operations of
 // every app that take a restricted token to its type.
 type mfaData struct {
@@ -20,8 +19,7 @@ type mfaData struct {
 	LockoutSeconds int64
 	BackupCodes    int
 	UserClaim      string
-	RoleClaim      string
-	RoleKebab      string
+	RoleClaims     []claimData
 	AccountClaim   string
 	Everyone       bool
 	Roles          []string

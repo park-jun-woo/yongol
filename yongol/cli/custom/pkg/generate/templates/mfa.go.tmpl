@@ -43,7 +43,6 @@ const (
 
 	// The JWT keys of the claims the dos read.
 	userClaim    = {{printf "%q" .UserClaim}}
-	roleClaim    = {{printf "%q" .RoleClaim}}
 	accountClaim = {{printf "%q" .AccountClaim}}
 
 	// everyone says that every signed-in user must use a second factor.
@@ -53,6 +52,9 @@ const (
 // keyEnvs name the environment variables of the encryption keys, the
 // current one first.
 var keyEnvs = []string{ {{- range $i, $e := .KeyEnvs}}{{if $i}}, {{end}}{{printf "%q" $e}}{{end -}} }
+
+// roleClaims are the JWT keys of the claims that hold the user's roles.
+var roleClaims = []string{ {{- range $i, $c := .RoleClaims}}{{if $i}}, {{end}}{{printf "%q" $c.Key}}{{end -}} }
 
 // requiredRoles are the roles that must use a second factor.
 var requiredRoles = []string{ {{- range $i, $r := .Roles}}{{if $i}}, {{end}}{{printf "%q" $r}}{{end -}} }
@@ -338,7 +340,8 @@ func attempt(ctx tangine.Context, backing tangine.Backing) (*user, string, error
 }
 
 // required reports whether the user must have a second factor. Claims
-// without the role claim are an error: they would hide a required role.
+// without one of the role claims are an error: they would hide a required
+// role.
 func (u *user) required() (bool, error) {
 	if everyone {
 		return true, nil
@@ -346,26 +349,43 @@ func (u *user) required() (bool, error) {
 	if len(requiredRoles) == 0 {
 		return false, nil
 	}
-	v, ok := u.claims[roleClaim]
-	if !ok {
-		return false, fmt.Errorf("mfa: claim %s (the role) is missing", roleClaim)
+	found := false
+	for _, claim := range roleClaims {
+		v, ok := u.claims[claim]
+		if !ok {
+			return false, fmt.Errorf("mfa: claim %s (the role) is missing", claim)
+		}
+		switch roles := v.(type) {
+		case string:
+			found = found || slices.Contains(requiredRoles, roles)
+		case []string:
+			found = found || slices.ContainsFunc(roles, func(r string) bool { return slices.Contains(requiredRoles, r) })
+		case []any:
+			found = found || slices.ContainsFunc(roles, func(r any) bool { s, _ := r.(string); return slices.Contains(requiredRoles, s) })
+		case nil:
+		default:
+			return false, fmt.Errorf("mfa: claim %s (the role) must be a string or a list of strings", claim)
+		}
 	}
-	switch roles := v.(type) {
-	case string:
-		return slices.Contains(requiredRoles, roles), nil
-	case []string:
-		return slices.ContainsFunc(roles, func(r string) bool { return slices.Contains(requiredRoles, r) }), nil
-	case []any:
-		return slices.ContainsFunc(roles, func(r any) bool { s, _ := r.(string); return slices.Contains(requiredRoles, s) }), nil
-	case nil:
-		return false, nil
-	}
-	return false, fmt.Errorf("mfa: claim %s (the role) must be a string or a list of strings", roleClaim)
+	return found, nil
 }
 
 func (u *user) enabled(ctx tangine.Context) (bool, error) {
 	v, err := query(ctx, model.MfaEnabled, map[string]any{"user-id": u.id})
-	return v == true, err
+	if err != nil {
+		return false, err
+	}
+	return yes(v)
+}
+
+// yes reads the answer of MfaEnabled. Anything but a boolean is an error:
+// taken as no, it would turn the second factor off.
+func yes(v any) (bool, error) {
+	b, ok := v.(bool)
+	if !ok {
+		return false, errors.New("mfa: the query MfaEnabled must return one boolean")
+	}
+	return b, nil
 }
 
 // reserve counts one try and returns the secret to check it against; nil

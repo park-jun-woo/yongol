@@ -15,12 +15,18 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+{{- if or .WS (and .Auth (or .Auth.APIKey .Auth.OIDC .Auth.MFA))}}
+	"runtime/debug"
+{{- end}}
 {{- if .WS}}
 	"sync"
 {{- end}}
 	"syscall"
 	"time"
 
+{{- if or .WS (and .Auth (or .Auth.APIKey .Auth.OIDC .Auth.MFA))}}
+	"github.com/gin-gonic/gin"
+{{- end}}
 	"github.com/tangine/tangine/go/pkg/tangine"
 {{- if .Auth}}
 	"github.com/tangine/tangauth/go/pkg/auth"
@@ -165,3 +171,7 @@ func recoverBootstrap(err *error) {
 }
 
 {{template "duration" .}}
+{{- if or .WS (and .Auth (or .Auth.APIKey .Auth.OIDC .Auth.MFA))}}
+
+{{template "recovery" .}}
+{{- end}}

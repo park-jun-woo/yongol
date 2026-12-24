@@ -1,5 +1,5 @@
 //ff:func feature=openapi type=test control=iteration dimension=1
-//ff:what KeyUseOf·CheckManifest — 보안 요구마다 키 헤더·권한·토큰 허용, 묶인 스킴과 두 헤더만 OAMFV-001, 블록이 없으면 진단 없음
+//ff:what KeyUseOf·CheckManifest — 보안 요구마다 키 헤더·권한·토큰 허용, 묶인 스킴, 두 헤더, 키를 읽지 않는 자리의 스킴(쿠키 제외)만 OAMFV-001, 블록이 없으면 진단 없음
 package openapi
 
 import (
@@ -29,20 +29,23 @@ components:
     query: {type: apiKey, in: query, name: key}
     cookie: {type: apiKey, in: cookie, name: access}
     header: {type: apiKey, in: header, name: authorization}
+    spaced: {type: apiKey, in: header, name: X API Key}
 `
 	for _, tc := range []struct {
 		security, want string
 		bad            bool
 	}{
-		{"", "{[X-Api-Key] [[]] true false}", false},
-		{"[]", "{[] [] false false}", false},
-		{"[{bearer: []}]", "{[] [] true false}", false},
-		{"[{key: []}]", "{[X-Api-Key] [[]] false false}", false},
-		{"[{key: []}, {}]", "{[X-Api-Key] [[]] false false}", false},
-		{"[{key: [a, b]}, {key: [c]}, {bearer: []}]", "{[X-Api-Key] [[a b] [c]] true false}", false},
-		{"[{query: []}, {cookie: []}, {header: []}]", "{[] [] true false}", false},
-		{"[{key: [], bearer: []}]", "{[X-Api-Key] [[]] false true}", true},
-		{"[{key: []}, {other: []}]", "{[X-Api-Key X-Other] [[] []] false false}", true},
+		{"", "{[X-Api-Key] [[]] true false []}", false},
+		{"[]", "{[] [] false false []}", false},
+		{"[{bearer: []}]", "{[] [] true false []}", false},
+		{"[{key: []}]", "{[X-Api-Key] [[]] false false []}", false},
+		{"[{key: []}, {}]", "{[X-Api-Key] [[]] false false []}", false},
+		{"[{key: [a, b]}, {key: [c]}, {bearer: []}]", "{[X-Api-Key] [[a b] [c]] true false []}", false},
+		{"[{query: []}, {cookie: []}, {header: []}]", "{[] [] true false [header query]}", true},
+		{"[{cookie: []}]", "{[] [] true false []}", false},
+		{"[{bearer: []}, {spaced: []}]", "{[] [] true false [spaced]}", true},
+		{"[{key: [], bearer: []}]", "{[X-Api-Key] [[]] false true []}", true},
+		{"[{key: []}, {other: []}]", "{[X-Api-Key X-Other] [[] []] false false []}", true},
 	} {
 		line := ""
 		if tc.security != "" {

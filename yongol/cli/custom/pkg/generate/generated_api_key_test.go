@@ -1,5 +1,5 @@
 //ff:func feature=generate type=test control=iteration dimension=1
-//ff:what TestGeneratedAPIKey — 생성한 백엔드의 API 키 코드: 발급한 키의 꼴과 해시, DB 없이 정해지는 판정(없음·꼴 틀림·저장소 장애), 권한 대안, CSRF를 건너뛸 요청
+//ff:what TestGeneratedAPIKey — 생성한 백엔드의 API 키 코드: 발급한 키의 꼴과 해시, DB 없이 정해지는 판정(없음·꼴 틀림·저장소 장애와 그 기록), 같은 이름의 사용자 쿼리, 패닉 기록에 요청의 비밀이 없음, 권한 대안, CSRF를 건너뛸 요청
 package generate
 
 import (
@@ -31,11 +31,15 @@ func TestGeneratedAPIKey(t *testing.T) {
 	if err := os.WriteFile(doc.File, []byte(spec), 0600); err != nil {
 		t.Fatal(err)
 	}
+	// A query may have any name, also one the key lookup would like.
+	if err := os.WriteFile(filepath.Join(fs.SpecsDir, "dbs", "main", "models", "user", "claims.sql"), []byte("-- name: APIKeyClaims :many\nSELECT id FROM users;\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	if err := generateBackend(fs, dir); err != nil {
 		t.Fatal(err)
 	}
 	const check = `package middleware
-import ("context"; "crypto/sha256"; "encoding/hex"; "net/http/httptest"; "strings"; "testing"
+import ("bytes"; "context"; "log/slog"; "net/http"; "crypto/sha256"; "encoding/hex"; "net/http/httptest"; "strings"; "testing"
  "github.com/gin-gonic/gin"; "github.com/jackc/pgx/v5/pgxpool"; "github.com/tangine/tangine/go/pkg/tangine"
  "example.com/be/internal/apikey"; "example.com/be/internal/model")
 func TestAPIKey(t *testing.T){
@@ -56,6 +60,13 @@ func TestAPIKey(t *testing.T){
  _,presented,valid,err:=APIKey(r,"X-API-Key")
  if presented!=tc.presented||valid||(err!=nil)!=tc.failed{t.Error(tc.name,presented,valid,err)}
  }
+ var logs bytes.Buffer
+ slog.SetDefault(slog.New(slog.NewTextHandler(&logs,nil)))
+ w:=httptest.NewRecorder()
+ c,_:=gin.CreateTestContext(w)
+ c.Request=httptest.NewRequest("GET","/",nil)
+ c.Request.Header.Set("X-API-Key",key)
+ if _,done:=judgeKey(c,keyOps["ListUsers"]);!done||c.Writer.Status()!=http.StatusServiceUnavailable||!strings.Contains(logs.String(),"API key")||strings.Contains(logs.String(),key[5:]){t.Error("store failure:",c.Writer.Status(),logs.String())}
  op:=keyOps["ListUsers"]
  if len(keyOps)!=1||!op.token{t.Fatal(keyOps)}
  for scopes,want:=range map[string]bool{"":false,"a":false,"a b":true,"c":true,"b d":false}{
@@ -76,6 +87,7 @@ func TestAPIKey(t *testing.T){
 	if err := os.WriteFile(filepath.Join(dir, "internal", "middleware", "key_test.go"), []byte(check), 0600); err != nil {
 		t.Fatal(err)
 	}
+	placeFile(t, "recovery_test.go.txt", filepath.Join(dir, "cmd", "recovery_test.go"))
 	cmd := exec.Command("go", "test", "-mod=mod", "./internal/middleware", "./cmd")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOWORK=off")

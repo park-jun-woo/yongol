@@ -126,3 +126,21 @@ func TestTokenTypes(t *testing.T) {
 		}
 	}
 }
+
+func TestFinishedBothRoles(t *testing.T) {
+	saved := mfaRoleClaims
+	defer func() { mfaRoleClaims = saved }()
+	mfaRoleClaims = []string{"role", "roles"}
+	for _, tc := range []struct {
+		claims map[string]any
+		want   bool
+	}{
+		{map[string]any{"role": "member", "roles": []any{"operator"}}, false},
+		{map[string]any{"role": "operator", "roles": []any{}}, false},
+		{map[string]any{"role": "member", "roles": []any{"member"}}, true},
+	} {
+		if got := (identity{claims: tc.claims}).finished(); got != tc.want {
+			t.Errorf("%v: %v", tc.claims, got)
+		}
+	}
+}

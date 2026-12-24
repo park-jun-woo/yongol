@@ -23,7 +23,7 @@ func mfaFor(e *manifest.Effective, a *manifest.Auth, docs []*openapi3.T, module 
 	d := &mfaData{
 		Module: module, Issuer: cmp.Or(m.Issuer, e.Title), KeyEnvs: []string{m.EncryptKeyEnv},
 		MaxAttempts: cmp.Or(m.MaxAttempts, manifest.DefaultMFAMaxAttempts), BackupCodes: cmp.Or(m.BackupCodes, manifest.DefaultMFABackupCodes),
-		UserClaim: e.MFAClaims.UserID, RoleClaim: e.MFAClaims.Role, RoleKebab: kebabName(e.MFAClaims.Role), AccountClaim: e.MFAClaims.Account,
+		UserClaim: e.MFAClaims.UserID, RoleClaims: mfaRoleClaims(a), AccountClaim: e.MFAClaims.Account,
 		Claims: claims, TokenTypes: tokenTypes(docs),
 	}
 	if m.EncryptKeyPreviousEnv != "" {

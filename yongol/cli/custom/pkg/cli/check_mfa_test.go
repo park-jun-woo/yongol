@@ -33,6 +33,8 @@ func TestCheckMFA(t *testing.T) {
 		{"unknown token type", []string{api, pending, strings.Replace(pending, "mfa_pending", "mfa", 1)}, "OAV-009"},
 		{"nobody calls Next", []string{services + "Login.md", "`mfa`.`Next`", "`mfa`.`Start`"}, "TGMFV-005 YGV-034"},
 		{"no MfaRemove", []string{"dbs/main/models/auth/mfa.sql", "name: MfaRemove", "name: MfaGone"}, "TGMOV-012"},
+		{"MfaEnabled gives a time", []string{"dbs/main/models/auth/mfa.sql", "SELECT EXISTS (SELECT 1 FROM user_mfa WHERE user_id = @user_id AND confirmed_at IS NOT NULL) AS enabled", "SELECT confirmed_at FROM user_mfa WHERE user_id = @user_id"}, "TGMOV-012"},
+		{"MfaEnabled gives a row", []string{"dbs/main/models/auth/mfa.sql", "SELECT EXISTS (SELECT 1 FROM user_mfa WHERE user_id = @user_id AND confirmed_at IS NOT NULL) AS enabled", "SELECT user_id, confirmed_at FROM user_mfa WHERE user_id = @user_id"}, "TGMOV-012"},
 		{"refresh although issue_refresh is false", []string{"manifest.yaml", "issue_refresh: true", "issue_refresh: false"}, "TGMFV-006"},
 		{"undeclared claim", []string{verify, `role: 맥락["users"]["role"]`, `rank: 맥락["users"]["role"]`}, "TGMFV-003"},
 		{"reserved amr", []string{"manifest.yaml", `Role: "role:string"`, `Role: "role:string", Amr: "amr:string"`}, "MFV-014"},

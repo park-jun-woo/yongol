@@ -61,3 +61,40 @@ func TestRequired(t *testing.T) {
 		}
 	}
 }
+
+// With Role and Roles declared, a required role in either counts and
+// neither may be missing.
+func TestRequiredBoth(t *testing.T) {
+	saved := roleClaims
+	defer func() { roleClaims = saved }()
+	roleClaims = []string{"role", "roles"}
+	for _, tc := range []struct {
+		claims map[string]any
+		want   bool
+		fails  bool
+	}{
+		{map[string]any{"role": "member", "roles": []string{"operator"}}, true, false},
+		{map[string]any{"role": "operator", "roles": nil}, true, false},
+		{map[string]any{"role": "member", "roles": []any{"member"}}, false, false},
+		{map[string]any{"role": "member"}, false, true},
+		{map[string]any{"role": "operator", "roles": 3}, false, true},
+	} {
+		if got, err := (&user{claims: tc.claims}).required(); got != tc.want || (err != nil) != tc.fails {
+			t.Errorf("%v: %v, %v", tc.claims, got, err)
+		}
+	}
+}
+
+// Anything but a boolean must not read as "no second factor".
+func TestYes(t *testing.T) {
+	for v, want := range map[any]bool{true: true, false: false} {
+		if got, err := yes(v); got != want || err != nil {
+			t.Errorf("%v: %v, %v", v, got, err)
+		}
+	}
+	for _, v := range []any{nil, int64(1), "t", map[string]any{"enabled": true}} {
+		if _, err := yes(v); err == nil {
+			t.Errorf("%v: no error", v)
+		}
+	}
+}

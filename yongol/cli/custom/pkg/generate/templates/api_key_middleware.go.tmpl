@@ -3,13 +3,14 @@
 package middleware
 
 import (
+	"log/slog"
 	"net/http"
 	"slices"
 
 	"github.com/gin-gonic/gin"
 
 	"{{.Module}}/internal/apikey"
-	"{{.Module}}/internal/model"
+	_ "{{.Module}}/internal/model" // sets apikey.Lookup
 )
 
 // keyOp is how an operation takes API keys: the header, the alternatives
@@ -59,7 +60,7 @@ func APIKey(r *http.Request, header string) (claims map[string]any, presented, v
 	if !ok || len(values) > 1 {
 		return nil, true, false, nil
 	}
-	claims, err = model.APIKeyClaims(r.Context(), hash)
+	claims, err = apikey.Lookup(r.Context(), hash)
 	return claims, true, claims != nil && err == nil, err
 }
 
@@ -71,6 +72,7 @@ func judgeKey(c *gin.Context, op keyOp) (claims map[string]any, done bool) {
 	claims, presented, valid, err := APIKey(c.Request, op.header)
 	switch {
 	case err != nil:
+		slog.Error("API key", "err", err)
 		c.AbortWithStatus(http.StatusServiceUnavailable)
 	case !presented && op.token:
 		return nil, false

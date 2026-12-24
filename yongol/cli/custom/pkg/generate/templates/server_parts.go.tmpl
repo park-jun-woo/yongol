@@ -35,11 +35,24 @@ each template; it writes nothing by itself. */ -}}
 {{- end}}
 {{template "auth-config" .}}{{end}}
 
+{{- /* for the engine with one of these auth blocks and the WebSocket server; needs gin, slog, net/http, runtime/debug */ -}}
+{{define "recovery"}}// recovery answers a panic with 500 and logs it by the route. gin.Recovery
+// would log the request, whose headers and query may hold an API key, a
+// cookie or a sign-in code.
+func recovery() gin.HandlerFunc {
+	return gin.CustomRecoveryWithWriter(nil, func(c *gin.Context, err any) {
+		slog.Error("panic", "method", c.Request.Method, "path", c.FullPath(), "err", err, "stack", string(debug.Stack()))
+		c.AbortWithStatus(http.StatusInternalServerError)
+	})
+}{{end}}
+
 {{- /* makes r, the gin engine with the policies of every request */ -}}
 {{define "engine"}}	r := gin.New()
 {{- if and .Auth .Auth.OIDC}}
 	// The query of the sign-in callback holds the code: no log line shows a query.
-	r.Use(gin.LoggerWithConfig(gin.LoggerConfig{SkipQueryString: true}), gin.Recovery())
+	r.Use(gin.LoggerWithConfig(gin.LoggerConfig{SkipQueryString: true}), recovery())
+{{- else if and .Auth (or .Auth.APIKey .Auth.MFA)}}
+	r.Use(gin.Logger(), recovery())
 {{- else}}
 	r.Use(gin.Logger(), gin.Recovery())
 {{- end}}

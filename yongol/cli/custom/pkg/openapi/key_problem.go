@@ -6,6 +6,8 @@ import "strings"
 
 func keyProblem(use KeyUse) (msg, advice string) {
 	switch {
+	case len(use.Ignored) > 0:
+		return "uses the apiKey scheme " + strings.Join(use.Ignored, ", ") + ", which the generated server reads no key from", "Declare the scheme as {type: apiKey, in: header, name: X-API-Key}: a header other than Authorization"
 	case use.Mixed:
 		return "requires an API key together with another scheme", "Write each scheme as an alternative of its own: security: [{bearerAuth: []}, {apiKey: []}]"
 	case len(use.Headers) > 1:

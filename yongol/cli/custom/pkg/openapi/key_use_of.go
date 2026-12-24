@@ -23,6 +23,7 @@ func KeyUseOf(t *openapi3.T, op *openapi3.Operation) KeyUse {
 	var use KeyUse
 	for _, req := range sec {
 		keys := requiredKeys(schemes, req)
+		use.Ignored = append(use.Ignored, ignoredKeys(schemes, req)...)
 		use.Token = use.Token || len(keys) == 0 && len(req) > 0
 		use.Mixed = use.Mixed || len(keys) > 0 && len(req) > 1
 		for _, name := range keys {
@@ -30,6 +31,8 @@ func KeyUseOf(t *openapi3.T, op *openapi3.Operation) KeyUse {
 			use.Headers = append(use.Headers, keyHeader(schemes[name]))
 		}
 	}
+	slices.Sort(use.Ignored)
+	use.Ignored = slices.Compact(use.Ignored)
 	slices.Sort(use.Headers)
 	use.Headers = slices.Compact(use.Headers)
 	return use

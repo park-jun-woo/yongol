@@ -16,6 +16,6 @@ const (
 	CodeTGMOV009 = "TGMOV-009" // result of a :one or :execrows yongol/model do is judged by no later rejection
 	CodeTGMOV010 = "TGMOV-010" // yongol/model do passes an argument whose value kind does not fit the kind of the query parameter
 	CodeTGMOV011 = "TGMOV-011" // flow document judges transition "A → B" of a resource table, but a yongol/model do sets that table's state column to a string literal other than B
-	CodeTGMOV012 = "TGMOV-012" // a do of yongol/mfa is called, but a model query that package runs is missing or has another kind or other parameters
+	CodeTGMOV012 = "TGMOV-012" // a do of yongol/mfa is called, but a model query that package runs is missing or has another kind, other parameters or another result
 	CodeTGMOL001 = "TGMOL-001" // a yongol/model do's UPDATE sets a resource table's state column, but the flow document judges no transition case of that table
 )

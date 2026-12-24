@@ -1,5 +1,5 @@
 //ff:func feature=tgmo type=rule control=iteration dimension=1
-//ff:what TGMOV-012 — yongol/mfa의 do를 부르는데 그 패키지가 쓰는 정해진 이름의 모델 쿼리가 없거나 종류·매개변수가 다름(위치: 처음 부른 함수)
+//ff:what TGMOV-012 — yongol/mfa의 do를 부르는데 그 패키지가 쓰는 정해진 이름의 모델 쿼리가 없거나 종류·매개변수·결과의 꼴이 다름(위치: 처음 부른 함수)
 package tgmo
 
 import (
@@ -18,7 +18,8 @@ func tgmov012MFAQuery(in *input) []finding {
 	first := in.MFA[0]
 	var out []finding
 	for _, want := range mfaQueries {
-		problem := mfaQueryProblem(want, in.Queries[want.Name])
+		q := in.Queries[want.Name]
+		problem := mfaQueryProblem(want, q, in.Tables[q])
 		if problem == "" {
 			continue
 		}

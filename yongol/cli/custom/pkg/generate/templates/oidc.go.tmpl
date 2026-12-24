@@ -182,13 +182,17 @@ func (c *connection) identify(ctx context.Context, code string, l login) (map[st
 	token, err := c.oauth.Exchange(ctx, code, oauth2.VerifierOption(l.Verifier))
 	var answer *oauth2.RetrieveError
 	switch {
-	case errors.As(err, &answer) && answer.Response != nil && answer.Response.StatusCode < http.StatusInternalServerError:
+	case errors.As(err, &answer) && answer.Response != nil && answer.Response.StatusCode < http.StatusInternalServerError && answer.Response.StatusCode != http.StatusTooManyRequests:
 		return nil, refused(fmt.Sprintf("code exchange answered %d", answer.Response.StatusCode))
 	case err != nil:
 		return nil, unavailable("code exchange failed")
 	}
 	raw, _ := token.Extra("id_token").(string)
 	id, err := c.provider.Verifier(&oidc.Config{ClientID: c.oauth.ClientID}).Verify(ctx, raw)
+	if err != nil && strings.HasPrefix(err.Error(), "failed to verify signature: fetching keys ") {
+		// The library has no error type for keys it could not read.
+		return nil, unavailable("reading the keys failed")
+	}
 	if err != nil {
 		return nil, refused("ID token rejected")
 	}

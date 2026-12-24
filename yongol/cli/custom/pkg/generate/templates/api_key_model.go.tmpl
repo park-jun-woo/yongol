@@ -8,15 +8,17 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"{{.Module}}/internal/apikey"
 	"{{.Module}}/internal/convert"
 )
 
 const apiKeyQuery = {{printf "%q" .Query}}
 
-// APIKeyClaims returns 맥락["current-claim"] of the API key stored under
-// hash: the declared claims of its owner, api-key-id and scopes. It returns
+// init hands apikey its lookup: 맥락["current-claim"] of the key stored under
+// hash, the declared claims of its owner, api-key-id and scopes. It returns
 // nil when no key has that hash or the key is revoked or expired.
-func APIKeyClaims(ctx context.Context, hash string) (map[string]any, error) {
+func init() {
+	apikey.Lookup = func(ctx context.Context, hash string) (map[string]any, error) {
 	var raw string
 	err := pool.QueryRow(ctx, apiKeyQuery, hash).Scan(&raw)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -31,4 +33,5 @@ func APIKeyClaims(ctx context.Context, hash string) (map[string]any, error) {
 	}
 	claims, _ := v.(map[string]any)
 	return claims, nil
+}
 }

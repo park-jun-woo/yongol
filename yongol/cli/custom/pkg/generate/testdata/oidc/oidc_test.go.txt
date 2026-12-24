@@ -410,6 +410,26 @@ func TestProvider(t *testing.T) {
 		}
 		clean(t, logs, err)
 	}
+	p.override["/token"] = func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(429) }
+	if _, err := finish(cookie, good); status(err) != 502 {
+		t.Errorf("token endpoint, 429: %v", err)
+	}
+	delete(p.override, "/token")
+	for name, h := range map[string]http.HandlerFunc{
+		"503":     fail,
+		"no JSON": func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("secret-answer")) },
+	} {
+		p.override["/jwks"] = h
+		_, err := finish(cookie, good)
+		if status(err) != 502 {
+			t.Errorf("keys of the provider, %s: %v", name, err)
+		}
+		clean(t, logs, err)
+	}
+	delete(p.override, "/jwks")
+	if _, err := finish(cookie, good); err != nil {
+		t.Errorf("the provider is back: %v", err)
+	}
 	if followed {
 		t.Error("the code and the secret followed a redirect to another origin")
 	}

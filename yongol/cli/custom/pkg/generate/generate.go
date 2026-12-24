@@ -23,7 +23,7 @@ import (
 // gen removes ARTS before calling it (clearArts), so the tangdown generator
 // never sees a half-written backend. fs must have passed yongl check.
 func Generate(fs *yongol.Fullstack, arts string) error {
-	if err := checkOIDCPackage(fs); err != nil {
+	if err := checkAuthPackages(fs); err != nil {
 		return err
 	}
 	eff := manifest.Resolve(&manifest.Manifest{})

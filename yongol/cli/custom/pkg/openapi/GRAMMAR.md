@@ -214,7 +214,7 @@ components:
 - 스킴은 `components.securitySchemes`에 정의한다(`type: http, scheme: bearer`, `type: apiKey`, `type: oauth2` 등). 정의하지 않은 이름을 `security`에 쓰면 OAV-001.
 - 공개 operation은 `security: []`로 전역 보안을 끈다. features `public: true` op와 맞는다.
 - manifest에 `backend.auth.api_key`가 있으면 `{type: apiKey, in: header, name: X-API-Key}` 꼴의 스킴(이름은 `Authorization`이 아닌 것)이 API 키다. 이 스킴을 `security`에 적은 operation만 키를 받는다. 블록이 없으면 이 스킴으로 적은 operation도 토큰만 받는다.
-  - `security`는 대안 목록이다. `[{bearerAuth: []}, {apiKey: []}]`는 토큰이나 키, `[{apiKey: []}]`는 키만 받는다. 한 항목에 키와 다른 스킴을 함께 적거나 한 operation이 키 헤더를 둘 이상 쓰면 OAMFV-001이다.
+  - `security`는 대안 목록이다. `[{bearerAuth: []}, {apiKey: []}]`는 토큰이나 키, `[{apiKey: []}]`는 키만 받는다. 한 항목에 키와 다른 스킴을 함께 적거나 한 operation이 키 헤더를 둘 이상 쓰면 OAMFV-001이다. `in: query`, `name: Authorization`, 헤더 이름으로 쓸 수 없는 이름의 `apiKey` 스킴을 적은 operation도 OAMFV-001이다(키를 읽지 않는다). `in: cookie`는 세션 쿠키의 표기로 보고 묻지 않는다.
   - `{apiKey: ["orders:write"]}`처럼 권한을 적으면 키의 `scopes`에 그 권한이 모두 있어야 한다. 없으면 403이다. 토큰에는 적용하지 않는다.
   - 키를 만들고 없애는 operation에는 키 스킴을 적지 않는다. 전역 `security`에 키를 적었으면 그 operation에서 `security: [{bearerAuth: []}]`로 덮는다.
 

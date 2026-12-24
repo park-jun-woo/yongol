@@ -256,10 +256,12 @@ CREATE TABLE api_keys (
 ```
 
 - 키를 받는 곳은 계약이 정한다. OpenAPI는 `type: apiKey` 스킴을 적은 operation(openapi GRAMMAR.md "보안"), AsyncAPI는 `httpApiKey` 스킴을 적은 서버다. `Authorization` 헤더로는 받지 않는다.
-- 키 헤더가 있으면 키만으로 정한다. 꼴이 틀리거나, 모르거나, 만료됐거나, 폐기된 키는 모두 같은 401이고 토큰으로 넘어가지 않는다. 계약이 적은 권한이나 app의 `roles`가 모자라면 403, DB에 닿지 못하면 503이다. cookie·hybrid 방식에서 키로 정하는 요청은 CSRF 검사를 받지 않는다.
+- 키 헤더가 있으면 키만으로 정한다. 꼴이 틀리거나, 모르거나, 만료됐거나, 폐기된 키는 모두 같은 401이고 토큰으로 넘어가지 않는다. 계약이 적은 권한이나 app의 `roles`가 모자라면 403, DB에 닿지 못하면 503이고 서버 기록에 까닭이 남는다. cookie·hybrid 방식에서 키로 정하는 요청은 CSRF 검사를 받지 않는다.
 - 조회는 생성 코드가 한다. `맥락["current-claim"]`에 키 주인의 클레임(요청 때의 DB 값, `sid`는 없음)과 `api-key-id`, `scopes`를 싣는다.
 - 토큰으로 온 요청에는 `scopes`가 없어서 "권한이 목록에 없음"이 참이 된다. 둘 다 받는 op의 업무가 `scopes`로 막을 때는 "`api-key-id`가 있음"과 함께 본다.
 - 사용자를 정지하거나 탈퇴시키는 업무는 그 사용자의 키도 함께 폐기한다. 조회는 사용자의 상태를 보지 않는다.
+
+사용자 패키지 `internal/apikey`가 있으면 `gen`이 거부한다(생성 패키지와 같은 이름).
 
 발급은 `yongol/apikey`.`New`로 한다. `hash`만 저장하고 `key`는 응답에 한 번 싣는다. 응답에는 `Cache-Control: no-store`를 싣는 것이 좋다.
 
@@ -299,7 +301,7 @@ CREATE TABLE api_keys (
 | `lockout` | Go duration | 잠금 시간. 기본 `15m` |
 | `backup_codes` | 정수 0 또는 1..20 | 복구 코드 개수. 없거나 0이면 10 |
 | `issue_refresh` | 불 | 2FA 통과 뒤 refresh 토큰 발급. 발급은 업무가 한다. 적으면 2단계를 마치는 업무의 `RefreshToken` 호출과 맞는지 본다(TGMFV-006) |
-| `user_id_claim` / `role_claim` / `account_claim` | 클레임 키(열 이름) | 기본은 `ID` / `Role`·`Roles` / `Email` 클레임의 키 |
+| `user_id_claim` / `role_claim` / `account_claim` | 클레임 키(열 이름) | 기본은 `ID` / `Role`·`Roles` / `Email` 클레임의 키. `Role`과 `Roles`를 둘 다 선언했으면 둘 다 본다(어느 쪽에 필수 역할이 있어도 2단계가 필요하고, do에 넘기는 `claims`에도 둘 다 싣는다). `role_claim`을 적으면 그것만 본다 |
 
 **토큰.** 비밀번호만 확인한 로그인은 제한 토큰을 받는다. 종류는 JWT `typ`에 실린다.
 
@@ -323,7 +325,7 @@ CREATE TABLE api_keys (
 - 옛 비밀을 새 열쇠로 다시 암호화하지는 않는다. 이전 열쇠를 없애면 그 열쇠로 등록한 사용자는 코드가 맞아도 로그인할 수 없으므로 다시 등록해야 한다.
 - 열쇠는 `backend.module` 이름과 섞어 쓴다. 모듈 이름을 바꾸면 저장한 비밀과 복구 코드를 쓸 수 없다.
 
-**표와 쿼리.** 표 이름과 열 이름은 자유다. 쿼리는 이름, 종류(`:one`·`:exec`), 매개변수 이름이 정해져 있고 아홉 개가 모두 있어야 한다(TGMOV-012). 아래를 옮겨 쓴다. `user_id`의 타입은 사용자 키에 맞춘다(`UUID`면 `MfaBackupReplace`의 `::BIGINT`도 `::UUID`로).
+**표와 쿼리.** 표 이름과 열 이름은 자유다. 쿼리는 이름, 종류(`:one`·`:exec`), 매개변수 이름이 정해져 있고 아홉 개가 모두 있어야 한다(TGMOV-012). `MfaEnabled`는 불 하나를 돌려준다. 다른 것을 돌려주면 do가 오류로 멈춘다. 아래를 옮겨 쓴다. `user_id`의 타입은 사용자 키에 맞춘다(`UUID`면 `MfaBackupReplace`의 `::BIGINT`도 `::UUID`로).
 
 ```sql
 CREATE TABLE user_mfa (
@@ -451,7 +453,7 @@ backend:
 
 - 시작과 콜백은 OpenAPI에 적는 보통의 공개 op다(`security: []`). 시작은 302와 502, 콜백은 성공 응답과 401·502를 선언한다. 콜백의 `code`와 `state`는 필수로 적지 않는다: 사용자가 취소하면 제공자가 `code` 없이 돌려보내고, 이때도 401로 답한다.
 - `rate_limit`의 `Login`이 필수이므로 외부 로그인만 쓰면 시작 op의 이름을 `Login`으로 한다. 콜백도 `rate_limit`에 적기를 권한다.
-- `Finish`가 통과시키는 것은 서명·`iss`·`aud`·`exp`·`nonce`가 맞고 `email_verified`가 JSON `true`이며 이메일이 허용 목록에 있는 로그인뿐이다. 거절은 까닭을 가리지 않고 같은 401이고, 까닭은 서버 기록에만 남는다. 제공자의 장애는 502다.
+- `Finish`가 통과시키는 것은 서명·`iss`·`aud`·`exp`·`nonce`가 맞고 `email_verified`가 JSON `true`이며 이메일이 허용 목록에 있는 로그인뿐이다. 거절은 까닭을 가리지 않고 같은 401이고, 까닭은 서버 기록에만 남는다. 제공자의 장애(응답 없음, 5xx, 토큰 주소의 429, 서명 키를 읽지 못함)는 502다.
 - 블록이 있으면 HTTP 서버의 접근 기록에 주소의 query를 남기지 않는다(콜백의 query에 `code`가 있다). 앞에 둔 프록시의 기록은 따로 막는다.
 - 진행 중인 로그인은 봉인한 쿠키 `__Host-oidc`에 10분 동안 둔다. 두 do가 직접 쓰고 지우므로 업무나 OpenAPI에 적지 않는다.
 - 계정은 `(issuer, subject)`로 찾는다. 이메일은 바뀔 수 있으므로 식별자로 쓰지 않고, 이메일이 같은 기존 계정에 자동으로 잇지 않는다. 신원을 담는 테이블과 쿼리는 프로젝트가 정한다.

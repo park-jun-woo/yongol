@@ -29,6 +29,9 @@ var tokenTypes = map[string]string{
 // backend.auth.mfa.required_roles) and mfaEveryone says that everyone must.
 var mfaRoles = []string{ {{- range $i, $r := .MFA.Roles}}{{if $i}}, {{end}}{{printf "%q" $r}}{{end -}} }
 
+// mfaRoleClaims are the current-claim keys that hold the roles.
+var mfaRoleClaims = []string{ {{- range $i, $c := .MFA.RoleClaims}}{{if $i}}, {{end}}{{printf "%q" $c.Kebab}}{{end -}} }
+
 const mfaEveryone = {{.MFA.Everyone}}
 
 // identity is what a verified token says: the claims, the token type and
@@ -102,8 +105,8 @@ func (id identity) finished() bool {
 	if id.marked {
 		return true
 	}
-	return !mfaEveryone && !slices.ContainsFunc(rolesOf(id.claims[{{printf "%q" .MFA.RoleKebab}}]), func(role string) bool {
-		return slices.Contains(mfaRoles, role)
+	return !mfaEveryone && !slices.ContainsFunc(mfaRoleClaims, func(claim string) bool {
+		return slices.ContainsFunc(rolesOf(id.claims[claim]), func(role string) bool { return slices.Contains(mfaRoles, role) })
 	})
 }
 

@@ -6,6 +6,7 @@
 package apikey
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -24,6 +25,11 @@ out:
   hash: string
 `},
 }
+
+// Lookup returns 맥락["current-claim"] of the key stored under hash, nil when
+// there is none that is valid. The package internal/model sets it: a
+// function there could have the name of a query.
+var Lookup func(ctx context.Context, hash string) (map[string]any, error)
 
 // New is a do: it writes a new API key to key and its hash to hash. The
 // key is shown to its owner once and never stored.
