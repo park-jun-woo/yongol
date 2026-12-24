@@ -7,10 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"os"
-	"runtime/debug"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -36,25 +33,6 @@ var (
 )
 
 var rawBodies, bodyValues = &room{size: rawRoom, free: rawRoom}, &room{size: valueRoom, free: valueRoom}
-
-// The values of a body leave garbage of the same size. The collector clears
-// it in time only when it knows the memory of the container; GOMEMLIMIT,
-// when set, says it instead.
-func init() {
-	raw, err := os.ReadFile("/sys/fs/cgroup/memory.max")
-	if n := memoryFor(string(raw)); err == nil && n > 0 && os.Getenv("GOMEMLIMIT") == "" {
-		debug.SetMemoryLimit(n)
-	}
-}
-
-// memoryFor is four fifths of the limit a cgroup file says, 0 for none.
-func memoryFor(limit string) int64 {
-	n, err := strconv.ParseInt(strings.TrimSpace(limit), 10, 64)
-	if err != nil {
-		return 0
-	}
-	return n / 5 * 4
-}
 
 // heldBody is the room one request holds until it is answered, and whether
 // its body was read.

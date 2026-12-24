@@ -4,8 +4,8 @@ package generate
 
 // bodyFor returns the values of the request reading code of package pkg.
 // The largest body of p always finds room beside others as received. The
-// room for values is the size a server with body_limit 1 MiB survives with
-// in 128 MiB; two bodies of plain text at the limit fit whatever the limit
+// room for values lets a server with body_limit 1 MiB live in 128 MiB when
+// GOMEMLIMIT is set; two bodies of plain text at the limit fit whatever the limit
 // is. A body that would take more than all of it takes all, alone.
 func bodyFor(p httpPolicy, pkg string) bodyData {
 	largest := max(p.Body, p.Multipart)

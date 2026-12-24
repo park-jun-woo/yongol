@@ -202,14 +202,6 @@ func TestStalledBody(t *testing.T) {
 	}
 }
 
-func TestMemoryFor(t *testing.T) {
-	for limit, want := range map[string]int64{"134217728\n": 107374180, "max\n": 0, "": 0} {
-		if got := memoryFor(limit); got != want {
-			t.Errorf("%q: %d", limit, got)
-		}
-	}
-}
-
 func TestDecodedSize(t *testing.T) {
 	size := func(s, typ string) int64 { return decodedSize(strings.NewReader(s), typ) }
 	text := size(`"`+strings.Repeat("a", 1<<20)+`"`, "application/json")

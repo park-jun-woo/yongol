@@ -526,7 +526,7 @@ JSON 본문은 풀면 수십 배로 커진다(1 MiB가 60 MiB 남짓까지). 그
 - 자리는 답할 때까지 쥔다. 자리가 없으면 5초까지 기다리고, 그래도 없으면 503과 `Retry-After`다. 연결이 끊기면 기다림을 그만둔다.
 - 본문이 없는 요청과 `requestBody`가 없는 operation은 자리를 쓰지 않는다. 오래 기다리는 GET이 다른 요청을 막지 않는다.
 - 본문은 10초에 64 KiB마다 1초를 더한 시간(2분까지) 안에 와야 한다. 늦으면 400이다.
-- `body_limit: 1MiB`인 서버는 메모리 128 MiB에서 견딘다. 한도를 키우면 메모리도 함께 늘린다. 컨테이너의 메모리 상한(cgroup v2)이 있으면 서버는 그 80%를 Go의 메모리 상한으로 삼는다. `GOMEMLIMIT`을 적으면 그 값을 쓴다.
+- 한도를 키우면 메모리도 함께 늘린다. 컨테이너에 메모리 상한이 있으면 배포에서 Go의 표준 환경 변수 `GOMEMLIMIT`을 그보다 낮게 적는다.
 
 `backend.auth.mode`가 cookie·hybrid이고 CSRF가 활성화된 경우 HTTPS로 GET 또는 HEAD를 먼저 요청한다. 브라우저는 발급된 `__Host-csrf` 쿠키의 값을 `X-CSRF-Token` 헤더에도 넣는다. GET·HEAD·OPTIONS 및 `exempt_paths`에 지정한 전체 경로와 정확히 일치하는 요청 외에는 쿠키와 헤더가 모두 있어야 하며 값이 다르면 403이다. hybrid에서는 Bearer 요청에도 적용한다. 이름은 `cookie_name`과 `header_name`으로 바꿀 수 있으며 쿠키에는 Secure와 Path=/가 적용된다. `max_age`는 브라우저 쿠키의 수명이다. 서로 다른 출처에서 호출하면 CORS 허용 헤더도 확인한다.
 
