@@ -4,6 +4,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	stderrors "errors"
 	"fmt"
 	"log/slog"
@@ -65,6 +66,8 @@ func answer(fc *flowContext, op string, reply bool) (map[string]any, error) {
 // a map stay as they are, since they may be a client's own.
 func messageValue(v any) (any, error) {
 	switch x := v.(type) {
+	case json.Number, json.RawMessage: // as it is written
+		return x, nil
 	case map[string]any:
 		out := make(map[string]any, len(x))
 		for k, e := range x {

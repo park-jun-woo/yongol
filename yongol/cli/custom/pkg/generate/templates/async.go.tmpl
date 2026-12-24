@@ -4,7 +4,8 @@
 // one JSON object. A frame is matched to a receive operation by its const
 // properties, checked against the message's schema and handed to a Handler;
 // the answer, or the refusal, goes back on the same connection. A
-// connection's messages run one at a time in the order they came. The
+// connection's messages run one at a time in the order they came, and what
+// is sent to it goes out in the order it was sent. The
 // packages internal/async/<app> hold the declared messages.
 package async
 
@@ -13,11 +14,21 @@ import "context"
 // Call is one received message. Request holds the payload: properties the
 // schema declares have lower kebab-case keys (the root correlation and const
 // properties included), other keys stay as they came, and integers are
-// int64. Claim is the token the connection was opened with, nil without
+// int64. A number the schema does not describe is a json.Number when int64
+// or float64 would not write it the way it came. Claim is the token the connection was opened with, nil without
 // one. Client describes the connection; "connection" is its id.
 type Call struct {
 	Operation              string
 	Request, Claim, Client map[string]any
+}
+
+type frameKey struct{}
+
+// Frame returns the text of the message that runs with ctx, as it came, nil
+// when there is none. Do not change it.
+func Frame(ctx context.Context) []byte {
+	data, _ := ctx.Value(frameKey{}).([]byte)
+	return data
 }
 
 // Refusal is the error a Handler returns to refuse a message. Status is an

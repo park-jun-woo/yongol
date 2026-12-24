@@ -30,7 +30,7 @@ func TestGenerateEntries(t *testing.T) {
 		"http and sockets": {
 			"  controller: [openapi, asyncapi]\n" + auth + wsTLS, []string{"web", "relay", "agents", "staff"},
 			map[string]string{
-				"cmd/main.go": "serve.Init(&service.Server{})", "internal/serve/serve.go": "{httpServer(server), wsServer(server)}", "internal/serve/http.go": "func envInt(",
+				"cmd/main.go": "serve.Init(&service.Server{})", "internal/serve/serve.go": "servers := listeners(server)", "internal/serve/http.go": "func envInt(",
 				"internal/serve/ws.go": `tlsConfig("CERT", "KEY", "CA", tls.VerifyClientCertIfGiven)`, "internal/serve/tls.go": "MinVersion: tls.VersionTLS13",
 				"internal/middleware/bearer.go": "func Allowed(", "internal/middleware/auth.go": `c.Set("current-claim", claims)`, "internal/middleware/host.go": "",
 			},

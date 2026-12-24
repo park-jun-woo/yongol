@@ -96,7 +96,7 @@ func run(command context.Context, server Handlers) (err error) {
 {{template "auth" .}}
 {{- end}}
 
-	servers := []*http.Server{ {{- if .Apps}}httpServer(server){{end}}{{if and .Apps .WS}}, {{end}}{{if .WS}}wsServer(server){{end -}} }
+	servers := {{if .WS}}listeners(server){{else}}[]*http.Server{httpServer(server)}{{end}}
 {{- if .Queue}}
 
 	// The queue outlives the signal: the running requests may publish.

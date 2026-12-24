@@ -12,8 +12,9 @@ import (
 // <backend>/internal/db) and writes internal/model: one TANGDOWN do per
 // query (the reference yongol/model). It reports whether a database
 // exists; without a database folder ("") or sqlc.yaml there is none and
-// nothing is written.
-func generateDB(dbDir, backend, module string) (bool, error) {
+// nothing is written. ws says that the backend has a WebSocket server,
+// whose messages a transaction holds back until its commit.
+func generateDB(dbDir, backend, module string, ws bool) (bool, error) {
 	if _, err := os.Stat(filepath.Join(dbDir, "sqlc.yaml")); dbDir == "" || err != nil {
 		return false, nil
 	}
@@ -30,6 +31,7 @@ func generateDB(dbDir, backend, module string) (bool, error) {
 	data := struct {
 		Module  string
 		Queries []string
-	}{module, queries}
+		WS      bool
+	}{module, queries, ws}
 	return true, renderTemplate("model.go.tmpl", filepath.Join(backend, "internal", "model", "model.go"), data)
 }

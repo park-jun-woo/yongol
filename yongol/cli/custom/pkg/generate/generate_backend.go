@@ -83,7 +83,7 @@ func generateBackend(fs *yongol.Fullstack, backend string) error {
 	if err != nil {
 		return err
 	}
-	db, err := generateDB(dbDir, backend, module)
+	db, err := generateDB(dbDir, backend, module, ws)
 	if err != nil {
 		return err
 	}

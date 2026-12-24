@@ -1,0 +1,272 @@
+// The limits of the generated package internal/async, made small. asyncModule
+// copies this file into the module it generates.
+package async
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+// small serves a hub with one channel and the limits change makes.
+func small(t *testing.T, change func(*limits), handle Handler) (*Hub, string, <-chan string, <-chan string) {
+	t.Helper()
+	text := NewMessage("text", "", "{}", `{"type":"object"}`)
+	hub := NewHub([]*Channel{{Address: "/ws", Operations: []*Operation{{Name: "Say", Message: text, Signature: "{}", Reply: text}}, Sends: []string{"Tell"}}}, map[string]*Message{"Tell": text})
+	change(&hub.limits)
+	hub.upgrading = make(chan struct{}, hub.limits.upgrading)
+	opened, closed := make(chan string, 10), make(chan string, 10)
+	hub.OnOpen(func(c Client) { opened <- c.ID })
+	hub.OnClose(func(c Client) { closed <- c.ID })
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hub.Serve(w, r, hub.Channel("/ws"), 1<<20, nil, nil, handle)
+	}))
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		hub.Shutdown(ctx)
+		srv.Close()
+	})
+	return hub, "ws" + strings.TrimPrefix(srv.URL, "http"), opened, closed
+}
+
+func dial(t *testing.T, url string) *websocket.Conn {
+	t.Helper()
+	c, _, err := websocket.Dial(within(t, 10*time.Second), url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.SetReadLimit(-1)
+	t.Cleanup(func() { c.CloseNow() })
+	return c
+}
+
+func within(t *testing.T, d time.Duration) context.Context {
+	ctx, cancel := context.WithTimeout(context.Background(), d)
+	t.Cleanup(cancel)
+	return ctx
+}
+
+func next(t *testing.T, ch <-chan string) string {
+	t.Helper()
+	select {
+	case v := <-ch:
+		return v
+	case <-time.After(10 * time.Second):
+		t.Fatal("timed out")
+		return ""
+	}
+}
+
+// A client that reads nothing is cut; who sends to it and to others hardly
+// waits.
+func TestSlowClient(t *testing.T) {
+	hub, url, opened, closed := small(t, func(l *limits) { l.waiting, l.room = 1<<20, 50*time.Millisecond }, nil)
+	slow := dial(t, url)
+	slowID := next(t, opened)
+	quick := dial(t, url)
+	quickID := next(t, opened)
+	big := map[string]any{"body": strings.Repeat("x", 512<<10)}
+	begin, cut := time.Now(), false
+	for range 200 {
+		sent, err := hub.Send(within(t, 10*time.Second), slowID, "Tell", big)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cut = !sent; cut {
+			break
+		}
+	}
+	if took := time.Since(begin); !cut || took > 5*time.Second {
+		t.Errorf("cut %v after %v", cut, took)
+	}
+	if id := next(t, closed); id != slowID {
+		t.Error("another connection was cut")
+	}
+	if sent, err := hub.Send(within(t, time.Second), quickID, "Tell", map[string]any{"a": 1}); !sent || err != nil {
+		t.Error(sent, err)
+	}
+	if _, data, err := quick.Read(within(t, 5*time.Second)); err != nil || string(data) != `{"a":1}` {
+		t.Errorf("%s %v", data, err)
+	}
+	slow.CloseNow()
+}
+
+// An answer nobody takes ends the connection after the write limit.
+func TestWriteLimit(t *testing.T) {
+	_, url, _, closed := small(t, func(l *limits) { l.write, l.closing = 100*time.Millisecond, 100*time.Millisecond }, func(context.Context, Call) (map[string]any, error) {
+		return map[string]any{"body": strings.Repeat("x", 16<<20)}, nil
+	})
+	c := dial(t, url)
+	if err := c.Write(within(t, time.Second), websocket.MessageText, []byte(`{}`)); err != nil {
+		t.Fatal(err)
+	}
+	next(t, closed)
+}
+
+// Close does not wait long for a client that does not read what is in line.
+func TestCloseOfSlowClient(t *testing.T) {
+	hub, url, opened, closed := small(t, func(l *limits) { l.waiting, l.closing = 128<<20, 200*time.Millisecond }, nil)
+	dial(t, url)
+	id := next(t, opened)
+	if sent, err := hub.Send(within(t, 10*time.Second), id, "Tell", map[string]any{"body": strings.Repeat("x", 16<<20)}); !sent || err != nil {
+		t.Fatal(sent, err)
+	}
+	begin := time.Now()
+	hub.Close(id, 4000, "")
+	next(t, closed)
+	if took := time.Since(begin); took > 3*time.Second {
+		t.Errorf("took %v", took)
+	}
+}
+
+// Pings keep a quiet client that reads; one that answers none is cut. A
+// running message is no silence.
+func TestSilence(t *testing.T) {
+	quick := func(l *limits) { l.ping, l.silence = 50*time.Millisecond, 250*time.Millisecond }
+	release := make(chan bool)
+	_, url, opened, closed := small(t, quick, func(context.Context, Call) (map[string]any, error) {
+		<-release
+		return map[string]any{}, nil
+	})
+	dead := dial(t, url) // never reads, so its library answers no ping
+	deadID := next(t, opened)
+	quiet := dial(t, url)
+	next(t, opened)
+	heard := make(chan string, 1)
+	go func() {
+		_, data, err := quiet.Read(context.Background())
+		if err != nil {
+			data = []byte(err.Error())
+		}
+		heard <- string(data)
+	}()
+	if id := next(t, closed); id != deadID {
+		t.Fatal("the reading client was cut")
+	}
+	time.Sleep(500 * time.Millisecond)
+	// Two frames: the second waits for the first, so no pong is read.
+	for range 2 {
+		if err := quiet.Write(within(t, time.Second), websocket.MessageText, []byte(`{}`)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	time.Sleep(500 * time.Millisecond)
+	close(release)
+	if got := next(t, heard); got != `{}` {
+		t.Error(got)
+	}
+	dead.CloseNow()
+}
+
+func TestTooMany(t *testing.T) {
+	hub, url, opened, _ := small(t, func(l *limits) { l.connections, l.upgrading, l.upgrade = 2, 1, 200*time.Millisecond }, nil)
+	inside := make(chan string, 10)
+	hub.OnUpgrade(func(r *http.Request, _ map[string]any) error {
+		if r.Header.Get("Slow") == "" {
+			return nil
+		}
+		inside <- ""
+		<-r.Context().Done()
+		return r.Context().Err()
+	})
+	status := func(header http.Header) int {
+		c, res, err := websocket.Dial(within(t, 5*time.Second), url, &websocket.DialOptions{HTTPHeader: header})
+		if err == nil {
+			t.Cleanup(func() { c.CloseNow() })
+		}
+		if res == nil {
+			t.Fatal(err)
+		}
+		return res.StatusCode
+	}
+	slow := make(chan int, 1)
+	go func() { slow <- status(http.Header{"Slow": {"1"}}) }()
+	next(t, inside)
+	if got := status(nil); got != 503 {
+		t.Errorf("while another request is asked about: %d", got)
+	}
+	if got := <-slow; got != 503 {
+		t.Errorf("past the limit of OnUpgrade: %d", got)
+	}
+	for range 2 {
+		if got := status(nil); got != 101 {
+			t.Fatal(got)
+		}
+		next(t, opened)
+	}
+	if got := status(nil); got != 503 {
+		t.Errorf("a third connection: %d", got)
+	}
+}
+
+func TestHeldLimit(t *testing.T) {
+	hub, url, opened, _ := small(t, func(l *limits) { l.held = 2000 }, nil)
+	dial(t, url)
+	id := next(t, opened)
+	ctx, end := Hold(within(t, 5*time.Second))
+	defer end(false)
+	if sent, err := hub.Send(ctx, id, "Tell", map[string]any{"body": strings.Repeat("x", 1500)}); !sent || err != nil {
+		t.Fatal(sent, err)
+	}
+	if sent, err := hub.Send(ctx, id, "Tell", map[string]any{"body": strings.Repeat("x", 1500)}); sent || err == nil {
+		t.Error("the transaction holds more than its limit:", sent, err)
+	}
+}
+
+func TestOutboxRoom(t *testing.T) {
+	o := newOutbox()
+	put := func(ctx context.Context, n int, wait time.Duration) (bool, error) {
+		return o.put(ctx, make([]byte, n), 1000, wait)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	if ok, err := put(ctx, 5000, 0); !ok || err != nil { // alone it goes whatever its size
+		t.Fatal(ok, err)
+	}
+	if ok, err := put(ctx, 1, time.Millisecond); ok || !errors.Is(err, errFull) {
+		t.Error(ok, err)
+	}
+	cancel()
+	if ok, err := put(ctx, 1, time.Hour); ok || !errors.Is(err, context.Canceled) {
+		t.Error(ok, err)
+	}
+	done := make(chan bool)
+	go func() {
+		ok, _ := put(context.Background(), 1, time.Hour)
+		done <- ok
+	}()
+	if f, ok := o.take(); !ok || len(f.data) != 5000 {
+		t.Error("take")
+	}
+	if !<-done {
+		t.Error("no room after take")
+	}
+	o.end()
+	if ok, err := put(context.Background(), 1, 0); ok || err != nil {
+		t.Error("after end:", ok, err)
+	}
+	if f, ok := o.take(); !ok || len(f.data) != 1 {
+		t.Error("what was in line is lost")
+	}
+	if _, ok := o.take(); ok {
+		t.Error("take after the end")
+	}
+}
+
+func TestDistinct(t *testing.T) {
+	for text, want := range map[string]bool{
+		`{}`: true, `{"a":"a","b":{"a":["a","a",{}]},"c":[]}`: true, `{"a":{},"b":"a"}`: true, `[{"a":1},{"a":1}]`: true,
+		`{"a":1,"a":1}`: false, `{"a":[],"b":1,"a":1}`: false, `[[{"x":{"a":1,"\u0061":2}}]]`: false,
+		strings.Repeat("[", 9000) + strings.Repeat("]", 9000): true,
+	} {
+		if got := distinct([]byte(text)); got != want {
+			t.Errorf("%.40s: %v", text, got)
+		}
+	}
+}

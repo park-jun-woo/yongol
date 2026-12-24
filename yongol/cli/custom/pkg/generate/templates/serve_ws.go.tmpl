@@ -9,9 +9,13 @@ import (
 	"crypto/tls"
 {{- end}}
 	"encoding/hex"
+	"errors"
 	"fmt"
 {{- if .Auth}}
 	"log/slog"
+{{- end}}
+{{- if .WS.TLS}}
+	"net"
 {{- end}}
 	"net/http"
 {{- if not .Apps}}
@@ -39,11 +43,73 @@ const frameLimit = {{.WS.Limit}}
 // hubs holds the connections of every app; Run closes them.
 var hubs = []*async.Hub{ {{- range $i, $a := .WS.Apps}}{{if $i}}, {{end}}async{{$a.Pkg}}.Hub{{end -}} }
 
+// Listener is a server Run is about to start, "http" or "ws". Addr is where
+// it listens and may be changed. Closed leaves the server out, its
+// certificates included. Plain has the WebSocket server of a contract with
+// TLS (wss) speak without it, on a loopback address only. No client has a
+// certificate then: where the contract asks for one, OnUpgrade of the hub
+// decides in its place, and without such a function Run fails.
+type Listener struct {
+	Name, Addr    string
+	Plain, Closed bool
+}
+
+var onListen []func(*Listener) error
+
+// OnListen registers f to be asked about every server before it is built.
+// An error ends Run. Call it before Run.
+func OnListen(f func(*Listener) error) {
+	onListen = append(onListen, f)
+}
+
+// listener is the server name after the functions of OnListen.
+func listener(name string, port int) *Listener {
+	l := &Listener{Name: name, Addr: fmt.Sprintf(":%d", port)}
+	for _, f := range onListen {
+		if err := f(l); err != nil {
+			fail("listen "+name, err)
+		}
+	}
+	return l
+}
+
+// listeners builds the servers that are not closed.
+func listeners(server Handlers) []*http.Server {
+	var servers []*http.Server
+{{- if .Apps}}
+	if l := listener("http", envInt("BACKEND_HTTP_PORT", {{.Port}})); l.Plain {
+		fail("listen http", errors.New("Plain is for the WebSocket server"))
+	} else if !l.Closed {
+		srv := httpServer(server)
+		srv.Addr = l.Addr
+		servers = append(servers, srv)
+	}
+{{- end}}
+	if l := listener("ws", envInt("BACKEND_WS_PORT", {{.WS.Port}})); !l.Closed {
+		servers = append(servers, wsServer(server, l))
+	}
+	if len(servers) == 0 {
+		fail("listen", errors.New("every server is closed"))
+	}
+	return servers
+}
+
 // wsServer builds the WebSocket server: a route per channel, the app's
 // route prefix before the channel address. A WebSocket connection starts
 // as an HTTP/1.1 request, so HTTP/2 is off.
-func wsServer(server Handlers) *http.Server {
+func wsServer(server Handlers, l *Listener) *http.Server {
+{{- if .WS.TLS}}
+	if host, _, err := net.SplitHostPort(l.Addr); l.Plain && (err != nil || !net.ParseIP(host).IsLoopback()) {
+		fail("listen ws", errors.New("without TLS the address must be a loopback IP address and a port"))
+	}
+{{- range $a := .WS.Apps}}{{if $a.Cert}}
+	if l.Plain && !async{{$a.Pkg}}.Hub.Guarded() {
+		fail("listen ws", errors.New("without TLS there is no client certificate, and no OnUpgrade to decide in its place"))
+	}
+{{- end}}{{end}}
+{{- end}}
 	r := gin.New()
+	r.RedirectTrailingSlash = false // no client follows a redirect to its channel
 	r.Use(gin.Logger(), recovery())
 	if err := r.SetTrustedProxies(envList("BACKEND_HTTP_TRUSTED_PROXIES", {{.TrustedProxies}})); err != nil {
 		fail("trusted_proxies", err)
@@ -58,7 +124,7 @@ func wsServer(server Handlers) *http.Server {
 		g.GET({{printf "%q" .Path}}, socket{
 			hub: async{{$a.Pkg}}.Hub, address: {{printf "%q" .Address}},
 {{- if $a.Cert}}
-			cert: true,
+			cert: true,{{if $.WS.TLS}} plain: l.Plain,{{end}}
 {{- end}}
 {{- if $a.Bearer}}
 			bearer: true,
@@ -83,11 +149,14 @@ func wsServer(server Handlers) *http.Server {
 	protocols := new(http.Protocols)
 	protocols.SetHTTP1(true)
 	srv := &http.Server{
-		Addr: fmt.Sprintf(":%d", envInt("BACKEND_WS_PORT", {{.WS.Port}})), Handler: r, Protocols: protocols,
-		MaxHeaderBytes: {{.Policy.Header}}, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 2 * time.Minute, IdleTimeout: 90 * time.Second,
+		Addr: l.Addr, Handler: r, Protocols: protocols, MaxHeaderBytes: {{.Policy.Header}},
+		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 2 * time.Minute, IdleTimeout: 90 * time.Second,
+		WriteTimeout: 30 * time.Second, // of an answer that is no connection; an upgrade ends all four
 	}
 {{- with .WS.TLS}}
-	srv.TLSConfig = {{template "tls-call" .}}
+	if !l.Plain {
+		srv.TLSConfig = {{template "tls-call" .}}
+	}
 {{- end}}
 	return srv
 }
@@ -103,6 +172,7 @@ type socket struct {
 	hub          *async.Hub
 	address      string
 	cert, bearer bool
+	plain        bool // Listener.Plain: OnUpgrade stands in for the certificate
 {{- if and .Auth .Auth.APIKey}}
 	keys         []string // headers of the API key schemes
 {{- end}}
@@ -115,7 +185,7 @@ type socket struct {
 // the upgrade, and hands the connection to the hub until it closes.
 func (s socket) serve(c *gin.Context) {
 	client := map[string]any{"ip": c.ClientIP(), "user-agent": c.Request.UserAgent()}
-	claim, status := s.admit(c.Request, certFacts(c.Request, client))
+	claim, status := s.admit(c.Request, certFacts(c.Request, client) || s.plain)
 	switch status {
 	case http.StatusOK:
 		s.hub.Serve(c.Writer, c.Request, s.hub.Channel(s.address), frameLimit, claim, client, s.handle)

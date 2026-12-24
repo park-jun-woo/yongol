@@ -9,7 +9,9 @@ func generateAsyncRuntime(dir, module string) error {
 		{"async.go.tmpl", "async.go"},
 		{"async_hub.go.tmpl", "hub.go"},
 		{"async_connection.go.tmpl", "connection.go"},
+		{"async_frame.go.tmpl", "frame.go"},
 		{"async_message.go.tmpl", "message.go"},
+		{"async_outbox.go.tmpl", "outbox.go"},
 		{"async_names.go.tmpl", "names.go"},
 	} {
 		if err := renderTemplate(f.template, filepath.Join(dir, f.name), asyncData{Module: module}); err != nil {

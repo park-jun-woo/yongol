@@ -8,13 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/santhosh-tekuri/jsonschema/v6/kind"
-
-	"{{.Module}}/internal/convert"
 )
 
 // maxNumber is the longest number, in characters, a frame may hold. Exact
@@ -62,28 +61,71 @@ func (m *Message) validate(payload map[string]any) error {
 // encode turns a payload with kebab-case keys into a frame: declared
 // properties get their names back, missing const properties are filled in,
 // the correlation id is set and the result is checked. payload is not
-// changed.
+// changed. A json.RawMessage that is a property of its own goes out byte for
+// byte but for the white space between its tokens, with the keys it has.
 func (m *Message) encode(payload map[string]any, id any) ([]byte, error) {
-	value, err := convert.Plain(payload)
-	if err != nil {
-		return nil, err
-	}
 	out := maps.Clone(m.consts)
-	renamed, _ := m.rename(value, false).(map[string]any)
-	maps.Copy(out, renamed)
+	raw := map[string]json.RawMessage{}
+	if len(payload) > 0 {
+		data, err := json.Marshal(payload)
+		if err != nil {
+			return nil, err
+		}
+		value, err := object(data) // its numbers as they are written
+		if err != nil {
+			return nil, err
+		}
+		renamed, _ := m.rename(value, false).(map[string]any)
+		maps.Copy(out, renamed)
+		n := namesOf(m.flatten([]any{m.root}))
+		for key, v := range payload {
+			name, _ := n.lookup(key, false)
+			if _, both := payload[n.key(name)]; both && key != n.key(name) {
+				continue // as in rename
+			}
+			if text, ok := v.(json.RawMessage); ok && out[name] != nil {
+				out[name], raw[name] = value[key], text
+			}
+		}
+	}
 	if m.correlation != "" && id != nil {
 		out[m.correlation] = id
 	}
 	if err := m.schema.Validate(out); err != nil {
 		return nil, fmt.Errorf("message %s: %s", m.name, place(err))
 	}
+	return written(out, raw)
+}
+
+// written is the JSON object out, its keys in order, with the values in raw
+// as their own text instead.
+func written(out map[string]any, raw map[string]json.RawMessage) ([]byte, error) {
 	var buf bytes.Buffer
 	e := json.NewEncoder(&buf)
 	e.SetEscapeHTML(false)
-	if err := e.Encode(out); err != nil {
-		return nil, err
+	buf.WriteByte('{')
+	for i, name := range slices.Sorted(maps.Keys(out)) {
+		if i > 0 {
+			buf.WriteByte(',')
+		}
+		if err := e.Encode(name); err != nil {
+			return nil, err
+		}
+		buf.Truncate(buf.Len() - 1) // the line end of Encode
+		buf.WriteByte(':')
+		if text, ok := raw[name]; ok {
+			if err := json.Compact(&buf, text); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		if err := e.Encode(out[name]); err != nil {
+			return nil, err
+		}
+		buf.Truncate(buf.Len() - 1)
 	}
-	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
+	buf.WriteByte('}')
+	return buf.Bytes(), nil
 }
 
 // refusal encodes r as the error message of a channel, which declares some
@@ -213,7 +255,7 @@ func number(n json.Number) (any, error) {
 	f, err := n.Float64()
 	digits, _, _ := strings.Cut(strings.ToLower(n.String()), "e")
 	if err != nil || len(n) > maxNumber || !strings.ContainsAny(n.String(), ".eE") || f == 0 && strings.ContainsAny(digits, "123456789") {
-		return nil, errors.New("number out of range")
+		return nil, errNumber
 	}
 	const exact = 1 << 53 // every integer up to here is a float64
 	if i := int64(f); f >= -exact && f <= exact && float64(i) == f {

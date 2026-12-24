@@ -5,10 +5,13 @@ package async
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
 	"net/http"
+	"runtime/debug"
 	"slices"
 	"sync"
 	"time"
@@ -17,24 +20,25 @@ import (
 	"github.com/tangine/tangine/go/pkg/tangine"
 )
 
-// closeWait is how long a closing connection waits for the client's side of
-// the closing handshake.
-const closeWait = 5 * time.Second
-
 // Hub holds the channels and the open connections of one app. Its methods
 // may be called from any goroutine.
 type Hub struct {
 	channels   []*Channel
 	signatures map[*Operation]map[string]any
 	sends      map[string]*Message
+	limits     limits
+	upgrading  chan struct{} // a token per request before its upgrade
 
-	mu       sync.Mutex
-	serving  map[*connection]struct{} // every running Serve
-	open     map[string]*connection   // those Send reaches, by id
-	onOpen   []func(Client)
-	onClose  []func(Client)
-	draining bool          // Shutdown was called
-	drained  chan struct{} // closed when draining and nothing is serving
+	mu        sync.Mutex
+	serving   map[*connection]struct{} // every running Serve
+	open      map[string]*connection   // those Send reaches, by id
+	onUpgrade []func(*http.Request, map[string]any) error
+	onRefuse  []func(Client, Refusal) *Refusal
+	onAnswer  []func(Client, string, error)
+	onOpen    []func(Client)
+	onClose   []func(Client)
+	draining  bool          // Shutdown was called
+	drained   chan struct{} // closed when draining and nothing is serving
 }
 
 // NewHub returns the hub of channels and of the messages of the send
@@ -42,6 +46,7 @@ type Hub struct {
 func NewHub(channels []*Channel, sends map[string]*Message) *Hub {
 	h := &Hub{
 		channels: channels, sends: sends, signatures: map[*Operation]map[string]any{},
+		limits: standard, upgrading: make(chan struct{}, standard.upgrading),
 		serving: map[*connection]struct{}{}, open: map[string]*connection{}, drained: make(chan struct{}),
 	}
 	for _, ch := range channels {
@@ -70,7 +75,8 @@ func (h *Hub) Channel(address string) *Channel {
 // Serve upgrades an authenticated request and serves the connection until
 // it is closed. A frame may hold limit bytes. claim is the verified token
 // (nil without one) and client the facts of the request, to which Serve
-// adds "connection". During Shutdown the answer is 503.
+// adds "connection". The functions of OnUpgrade may still refuse it. During
+// Shutdown, and with too many connections, the answer is 503.
 func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, ch *Channel, limit int64, claim, client map[string]any, handle Handler) {
 	facts := map[string]any{}
 	maps.Copy(facts, client)
@@ -81,40 +87,106 @@ func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, ch *Channel, limit i
 	ctx, cancel := context.WithCancel(context.WithoutCancel(r.Context()))
 	defer cancel()
 	c := &connection{
-		client: Client{ID: id, Facts: facts, Claim: claim}, channel: ch, signatures: h.signatures,
-		ctx: ctx, cancel: cancel, stop: make(chan closing, 1), writing: make(chan struct{}, 1),
+		hub: h, client: Client{ID: id, Facts: facts, Claim: claim}, channel: ch,
+		ctx: ctx, cancel: cancel, stop: make(chan closing, 1),
+		out: newOutbox(), wrote: make(chan struct{}), gone: make(chan struct{}),
 	}
 	if !h.enter(c) {
 		http.Error(w, http.StatusText(http.StatusServiceUnavailable), http.StatusServiceUnavailable)
 		return
 	}
 	defer h.leave(c)
-	up := &upgrade{ResponseWriter: w}
-	conn, err := websocket.Accept(up, r, nil)
-	if err != nil {
-		return // Accept has answered
+	if !h.upgrade(c, w, r) {
+		return
 	}
-	defer conn.CloseNow()
-	h.connected(c, conn, up)
+	defer c.conn.CloseNow()
 	defer h.forget(id)
-	h.notify(&h.onOpen, c)
+	watched, unwatch := context.WithCancel(context.Background())
+	var helpers sync.WaitGroup
+	helpers.Go(c.writeAll)
+	helpers.Go(func() { c.watch(watched) })
 
+	h.notify(&h.onOpen, c)
 	frames := make(chan frame)
 	go c.read(limit, frames)
 	end := c.run(frames, handle)
+
 	h.forget(id)
-	_ = up.conn.SetReadDeadline(time.Now().Add(closeWait))
-	_ = conn.Close(end.code, end.reason)
+	c.out.end()
+	select {
+	case <-c.wrote:
+	case <-time.After(h.limits.closing):
+		c.cut()
+	}
+	_ = c.up.conn.SetReadDeadline(time.Now().Add(h.limits.closing))
+	_ = c.conn.Close(end.code, end.reason)
 	for range frames { // the reader ends with the connection
 	}
+	unwatch()
+	helpers.Wait()
 	h.notify(&h.onClose, c)
 }
 
+// upgrade asks the functions of OnUpgrade and makes r a WebSocket
+// connection. It is false when the request has been refused instead.
+func (h *Hub) upgrade(c *connection, w http.ResponseWriter, r *http.Request) bool {
+	select {
+	case h.upgrading <- struct{}{}:
+	default:
+		http.Error(w, http.StatusText(http.StatusServiceUnavailable), http.StatusServiceUnavailable)
+		return false
+	}
+	defer func() { <-h.upgrading }()
+	if err := h.admit(c, r); err != nil {
+		var no *Refusal
+		if !errors.As(err, &no) || no == nil || no.Status < 400 || no.Status > 599 {
+			slog.Error("async: OnUpgrade failed", "channel", c.channel.Address, "err", err)
+			no = &Refusal{Status: http.StatusServiceUnavailable, Code: "unavailable"}
+		}
+		text := no.Message
+		if text == "" {
+			text = http.StatusText(no.Status)
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(no.Status)
+		_ = json.NewEncoder(w).Encode(map[string]string{"code": no.Code, "error": text})
+		return false
+	}
+	up := &upgrade{ResponseWriter: w}
+	conn, err := websocket.Accept(up, r, nil)
+	if err != nil {
+		return false // Accept has answered
+	}
+	h.connected(c, conn, up)
+	return true
+}
+
+func (h *Hub) admit(c *connection, r *http.Request) error {
+	h.mu.Lock()
+	fs := slices.Clone(h.onUpgrade)
+	h.mu.Unlock()
+	ctx, cancel := context.WithTimeout(r.Context(), h.limits.upgrade)
+	defer cancel()
+	for _, f := range fs {
+		if err := f(r.WithContext(ctx), c.client.Facts); err != nil {
+			return err
+		}
+	}
+	c.client.Facts["connection"] = c.client.ID
+	return nil
+}
+
 // Send sends payload (kebab-case keys; required const properties may be
-// left out) as the message of the send operation to the connection to. It
-// is false, not an error, when that connection is gone. A payload that
-// does not fit the message is an error, and so is a connection to a channel
-// that does not have the operation.
+// left out) as the message of the send operation to the connection to. True
+// says that the connection was open and the message is in its line: who sends
+// does not wait for the client, and nothing says that it arrived. It is
+// false, not an error, when that connection is gone. A payload that does not
+// fit the message is an error, and so is a connection to a channel that does
+// not have the operation. A client that does not keep up is cut.
+//
+// With the context of a transaction (model.Tx) the message goes into the
+// line after the commit, in the order of the calls and before the reply;
+// without a commit it never does.
 func (h *Hub) Send(ctx context.Context, to, operation string, payload map[string]any) (bool, error) {
 	m := h.sends[operation]
 	if m == nil {
@@ -124,20 +196,44 @@ func (h *Hub) Send(ctx context.Context, to, operation string, payload map[string
 	if err != nil {
 		return false, fmt.Errorf("async: %s: %w", operation, err)
 	}
-	h.mu.Lock()
-	c := h.open[to]
-	h.mu.Unlock()
+	c := h.find(to)
 	if c == nil {
 		return false, nil
 	}
 	if !slices.Contains(c.channel.Sends, operation) {
 		return false, fmt.Errorf("async: %s is not an operation of channel %s, which the connection is on", operation, c.channel.Address)
 	}
-	if err := c.write(ctx, data); err != nil {
-		// Without the sender's own end, a failed write is a lost connection.
-		return false, ctx.Err()
+	if err := ctx.Err(); err != nil {
+		return false, err
 	}
-	return true, nil
+	kept, err := hold(ctx, len(data), h.limits.held, func() { _, _ = h.line(context.WithoutCancel(ctx), to, data) })
+	if kept || err != nil {
+		return kept, err
+	}
+	return h.line(ctx, to, data)
+}
+
+// line puts data in the line of the connection to, and cuts a connection
+// whose line stays full.
+func (h *Hub) line(ctx context.Context, to string, data []byte) (bool, error) {
+	c := h.find(to)
+	if c == nil {
+		return false, nil
+	}
+	taken, err := c.out.put(ctx, data, h.limits.waiting, h.limits.room)
+	if errors.Is(err, errFull) {
+		slog.Warn("async: client does not keep up, connection cut", "channel", c.channel.Address, "connection", c.client.ID)
+		h.forget(to)
+		c.cut()
+		return false, nil
+	}
+	return taken, err
+}
+
+func (h *Hub) find(id string) *connection {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.open[id]
 }
 
 // Do is the body of the do of a send operation: in to (string) and payload
@@ -161,7 +257,8 @@ func (h *Hub) Do(ctx tangine.Context, b tangine.Backing, operation string) error
 // Close closes the connection id with a WebSocket close code and a reason
 // (cut to 123 bytes) and reports whether it was open. Nothing more is sent
 // to it or taken from it, except that a running message ends first, with its
-// reply. Close does not wait for that.
+// reply, and what is in line is written. Close does not wait for that, nor
+// for the commit of a transaction.
 func (h *Hub) Close(id string, code int, reason string) bool {
 	h.mu.Lock()
 	c := h.open[id]
@@ -172,6 +269,47 @@ func (h *Hub) Close(id string, code int, reason string) bool {
 	}
 	c.end(closing{websocket.StatusCode(code), reason})
 	return true
+}
+
+// The functions registered below run in the order of their registration, in
+// the goroutine of the connection: only that connection waits for them.
+// Register them before the server runs.
+
+// OnUpgrade registers f to be asked before a request becomes a connection,
+// after the security of the AsyncAPI server has let it pass. An error
+// refuses it without an upgrade: a *Refusal with its status, any other one
+// is logged and answered with 503. What f adds to client is what the
+// operations see as Call.Client. The context of r ends when f takes too
+// long.
+func (h *Hub) OnUpgrade(f func(r *http.Request, client map[string]any) error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.onUpgrade = append(h.onUpgrade, f)
+}
+
+// Guarded reports whether OnUpgrade has a function.
+func (h *Hub) Guarded() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.onUpgrade) > 0
+}
+
+// OnRefuse registers f to be called before a client is told of a refusal,
+// its own message's or the operation's. The client is told what f returns;
+// nil closes the connection without the channel's error message.
+func (h *Hub) OnRefuse(f func(c Client, r Refusal) *Refusal) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.onRefuse = append(h.onRefuse, f)
+}
+
+// OnAnswer registers f to be called after a message has ended and its
+// reply, or the *Refusal err, has been written, before the next message is
+// taken. operation is "" when the frame was no message of the channel.
+func (h *Hub) OnAnswer(f func(c Client, operation string, err error)) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.onAnswer = append(h.onAnswer, f)
 }
 
 // OnOpen registers f to be called for every new connection, before its
@@ -207,7 +345,7 @@ func (h *Hub) Shutdown(ctx context.Context) {
 	for c := range h.serving {
 		c.cancel()
 		if c.up != nil {
-			_ = c.up.conn.Close()
+			c.cut()
 		}
 	}
 }
@@ -215,7 +353,7 @@ func (h *Hub) Shutdown(ctx context.Context) {
 func (h *Hub) enter(c *connection) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.draining {
+	if h.draining || len(h.serving) >= h.limits.connections {
 		return false
 	}
 	h.serving[c] = struct{}{}
@@ -261,6 +399,52 @@ func (h *Hub) notify(list *[]func(Client), c *connection) {
 	fs := slices.Clone(*list)
 	h.mu.Unlock()
 	for _, f := range fs {
-		f(Client{ID: c.client.ID, Facts: maps.Clone(c.client.Facts), Claim: maps.Clone(c.client.Claim)})
+		if !c.calls(func() { f(c.view()) }) {
+			c.end(closing{websocket.StatusInternalError, "Internal error"})
+		}
 	}
+}
+
+// refused is what OnRefuse makes of r, nil to close the connection.
+func (h *Hub) refused(c *connection, r Refusal) *Refusal {
+	h.mu.Lock()
+	fs := slices.Clone(h.onRefuse)
+	h.mu.Unlock()
+	told := &r
+	for _, f := range fs {
+		if !c.calls(func() { told = f(c.view(), *told) }) || told == nil {
+			return nil
+		}
+	}
+	return told
+}
+
+// answered tells OnAnswer of a message; the result is not nil when that
+// fails.
+func (h *Hub) answered(c *connection, operation string, err error) *closing {
+	h.mu.Lock()
+	fs := slices.Clone(h.onAnswer)
+	h.mu.Unlock()
+	for _, f := range fs {
+		if !c.calls(func() { f(c.view(), operation, err) }) {
+			return &closing{websocket.StatusInternalError, "Internal error"}
+		}
+	}
+	return nil
+}
+
+func (c *connection) view() Client {
+	return Client{ID: c.client.ID, Facts: maps.Clone(c.client.Facts), Claim: maps.Clone(c.client.Claim)}
+}
+
+// calls runs a registered function. A panic is logged and false: the other
+// functions and connections go on.
+func (c *connection) calls(f func()) (ok bool) {
+	defer func() {
+		if p := recover(); p != nil {
+			slog.Error("async: registered function failed", "channel", c.channel.Address, "connection", c.client.ID, "err", p, "stack", string(debug.Stack()))
+		}
+	}()
+	f()
+	return true
 }
