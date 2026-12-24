@@ -31,6 +31,9 @@ var Hub = async.NewHub([]*async.Channel{
 {{- end}}
 		},
 {{- end}}
+{{- if .Sends}}
+		Sends: {{printf "%#v" .Sends}},
+{{- end}}
 {{- with .Error}}
 		Error: {{template "message" .}},
 {{- end}}

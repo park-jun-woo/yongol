@@ -47,11 +47,13 @@ type Operation struct {
 	Reply     *Message
 }
 
-// Channel is an address clients connect to. Error is the message that
-// carries refusals; without it a refusal closes the connection.
+// Channel is an address clients connect to. Sends names the send operations
+// of the channel: its clients get no other message. Error is the message
+// that carries refusals; without it a refusal closes the connection.
 type Channel struct {
 	Address    string
 	Operations []*Operation
+	Sends      []string
 	Error      *Message
 }
 

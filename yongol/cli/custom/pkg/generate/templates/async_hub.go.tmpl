@@ -112,7 +112,8 @@ func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, ch *Channel, limit i
 // Send sends payload (kebab-case keys; required const properties may be
 // left out) as the message of the send operation to the connection to. It
 // is false, not an error, when that connection is gone. A payload that
-// does not fit the message is an error.
+// does not fit the message is an error, and so is a connection to a channel
+// that does not have the operation.
 func (h *Hub) Send(ctx context.Context, to, operation string, payload map[string]any) (bool, error) {
 	m := h.sends[operation]
 	if m == nil {
@@ -127,6 +128,9 @@ func (h *Hub) Send(ctx context.Context, to, operation string, payload map[string
 	h.mu.Unlock()
 	if c == nil {
 		return false, nil
+	}
+	if !slices.Contains(c.channel.Sends, operation) {
+		return false, fmt.Errorf("async: %s is not an operation of channel %s, which the connection is on", operation, c.channel.Address)
 	}
 	if err := c.write(ctx, data); err != nil {
 		// Without the sender's own end, a failed write is a lost connection.

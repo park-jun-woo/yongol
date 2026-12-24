@@ -291,6 +291,12 @@ func TestSend(t *testing.T) {
 			t.Error("want an error:", operation, sent, err)
 		}
 	}
+	other := dial(t, url+"/plain")
+	if sent, err := hub.Send(ctx, receive(t, ids), "Notice", payload); sent || err == nil {
+		t.Error("client of another channel:", sent, err)
+	}
+	other.CloseNow()
+	receive(t, closed)
 	ended, cancel := context.WithCancel(ctx)
 	cancel()
 	if sent, err := hub.Send(ended, id, "Notice", payload); sent || !errors.Is(err, context.Canceled) {

@@ -8,7 +8,7 @@ func asyncFor(module string, a backendApp) asyncData {
 	doc := a.App.AsyncAPI
 	d := asyncData{Module: module, App: a.Name, Pkg: a.Pkg}
 	for _, ch := range doc.Channels {
-		d.Channels = append(d.Channels, asyncChannelFor(ch))
+		d.Channels = append(d.Channels, asyncChannelFor(ch, doc.Sends()))
 	}
 	for _, op := range doc.Sends() {
 		d.Sends = append(d.Sends, asyncOperationFor(op, nil))
