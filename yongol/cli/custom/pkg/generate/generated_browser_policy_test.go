@@ -1,5 +1,5 @@
 //ff:func feature=generate type=test control=sequence
-//ff:what TestGeneratedBrowserPolicy — 생성 앱의 브라우저 방어, 요청 한도와 MFA 미지원 거절 확인
+//ff:what TestGeneratedBrowserPolicy — 생성 앱의 브라우저 방어, 요청 한도와 덜 이어진 MFA의 거절 확인(다 이은 것은 TestGeneratedMFA)
 package generate
 
 import (
@@ -24,7 +24,7 @@ func TestGeneratedBrowserPolicy(t *testing.T) {
 	fs, dir := backendFullstack(t)
 	b := &fs.Manifest.Manifest.Backend
 	b.Auth.MFA = &manifest.MFA{}
-	if err := generateBackend(fs, dir); err == nil || !strings.Contains(err.Error(), "backend.auth.mfa") {
+	if err := generateBackend(fs, dir); err == nil || !strings.Contains(err.Error(), "yongol/mfa.Next") {
 		t.Fatal(err)
 	}
 	b.Auth.MFA = nil

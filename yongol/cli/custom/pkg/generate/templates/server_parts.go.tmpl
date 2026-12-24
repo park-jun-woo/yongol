@@ -19,13 +19,18 @@ each template; it writes nothing by itself. */ -}}
         CookieAttrs:auth.CookieAttrs{AccessName:{{printf "%q" .Policy.Access}}, RefreshName:{{printf "%q" .Policy.Refresh}}, SameSite:http.SameSite({{.Policy.SameSite}})},
 	}){{end}}
 
-{{- /* needs os, errors, fail and auth-config; oidc with .Auth.OIDC */ -}}
+{{- /* needs os, errors, fail and auth-config; oidc with .Auth.OIDC, mfa with .Auth.MFA */ -}}
 {{define "auth"}}	if len(os.Getenv("{{.Auth.SecretEnv}}")) < 32 {
 		fail("auth", errors.New("{{.Auth.SecretEnv}} must be set to at least 32 characters"))
 	}
 {{- if .Auth.OIDC}}
 	if err := oidc.Check(); err != nil {
 		fail("oidc", err)
+	}
+{{- end}}
+{{- if .Auth.MFA}}
+	if err := mfa.Ready(); err != nil {
+		fail("mfa", err)
 	}
 {{- end}}
 {{template "auth-config" .}}{{end}}

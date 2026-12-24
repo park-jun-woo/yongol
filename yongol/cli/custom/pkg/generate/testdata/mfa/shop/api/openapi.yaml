@@ -1,0 +1,84 @@
+openapi: 3.1.0
+info: {title: Shop, version: "1"}
+security: [{bearerAuth: []}]
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+  schemas:
+    Error: {type: object, required: [code, error], properties: {code: {type: string}, error: {type: string}}}
+    Code: {type: object, required: [code], properties: {code: {type: string, minLength: 6, maxLength: 32}}}
+    Token: {type: object, required: [access_token, refresh_token], properties: {access_token: {type: string}, refresh_token: {type: string}}}
+    LoginResult: {type: object, required: [next, token], properties: {next: {type: string, enum: [access, mfa_pending, mfa_setup]}, token: {type: string}}}
+    TotpStart: {type: object, required: [secret, otpauth_uri], properties: {secret: {type: string}, otpauth_uri: {type: string}}}
+    BackupCodes: {type: object, required: [backup_codes], properties: {backup_codes: {type: array, items: {type: string}}}}
+    Enrolled: {type: object, required: [backup_codes, access_token, refresh_token], properties: {refresh_token: {type: string}, backup_codes: {type: array, items: {type: string}}, access_token: {type: string}}}
+paths:
+  /login:
+    post:
+      operationId: Login
+      security: []
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [email, password], properties: {email: {type: string, format: email, maxLength: 255}, password: {type: string, minLength: 8, maxLength: 72}}}}}}
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/LoginResult"}}}}
+        "401": {description: no, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /login/mfa:
+    post:
+      operationId: VerifyMFA
+      x-yongol-token-type: mfa_pending
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/Code"}}}}
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/Token"}}}}
+        "401": {description: no, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /login/backup-code:
+    post:
+      operationId: UseBackupCode
+      x-yongol-token-type: mfa_pending
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/Code"}}}}
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/Token"}}}}
+        "401": {description: no, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /me/totp:
+    post:
+      operationId: StartTotp
+      x-yongol-token-type: mfa_setup
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/TotpStart"}}}}
+        "401": {description: no, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: no, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /me/totp/confirm:
+    post:
+      operationId: ConfirmTotp
+      x-yongol-token-type: mfa_setup
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/Code"}}}}
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/Enrolled"}}}}
+        "400": {description: no, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {description: no, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /me/backup-codes:
+    post:
+      operationId: RegenerateBackupCodes
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/Code"}}}}
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/BackupCodes"}}}}
+        "401": {description: no, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /me/totp/disable:
+    post:
+      operationId: DisableTotp
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/Code"}}}}
+      responses:
+        "204": {description: ok}
+        "401": {description: no, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /refresh:
+    post:
+      operationId: Refresh
+      security: []
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [refresh_token], properties: {refresh_token: {type: string, maxLength: 4096}}}}}}
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/Token"}}}}
+        "401": {description: no, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /me:
+    get:
+      operationId: GetMe
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {type: object, required: [email], properties: {email: {type: string}}}}}}
+        "401": {description: no, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}

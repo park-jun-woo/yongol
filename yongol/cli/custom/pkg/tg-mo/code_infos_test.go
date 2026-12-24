@@ -25,7 +25,7 @@ func TestCodeInfos(t *testing.T) {
 		}
 		last[c.Code[:5]] = n
 	}
-	if len(infos) != 12 || last["TGMOV"] != 11 || last["TGMOL"] != 1 || len(rules) != 11 {
+	if len(infos) != 13 || last["TGMOV"] != 12 || last["TGMOL"] != 1 || len(rules) != 12 {
 		t.Errorf("code counts: %d codes, %d rules, last %v", len(infos), len(rules), last)
 	}
 	for _, err := range diagnostic.CheckCodeUse(infos, ".") {

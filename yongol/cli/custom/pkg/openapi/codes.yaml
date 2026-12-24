@@ -10,6 +10,8 @@
 # and then no document; OAV-001 to OAV-007 and OAL-001 to OAL-002 are the
 # rules of the 3.1.0 rule set and come from a loaded document. OAV-008 is
 # the cross-app rule over the loaded documents of every app (CheckApps).
+# OAV-009 is a rule of the set for the value, and one over every app's
+# document with two-factor login on (CheckTokenTypes).
 # OAMFV-001 is the cross rule with manifest.yaml (CheckManifest).
 
 - code: OAP-001
@@ -515,6 +517,50 @@
             responses:
               "200": {description: ok}
   fix: Rename the operation in one of the apps so that every operationId is declared by one app (and rename its features op to match).
+
+- code: OAV-009
+  name: CodeTokenType
+  summary: OpenAPI operation has an x-yongol-token-type that is no token type, or takes a restricted token without security
+  explain: |
+    x-yongol-token-type names the token an operation takes: access (also
+    without the key), mfa_pending (the second login step) or mfa_setup
+    (enrollment). Any other value names a token nobody issues. With
+    two-factor login on (manifest backend.auth.mfa) an operation that
+    takes a restricted token also needs a token at all: when its effective
+    security is empty it runs without one, and the step it guards is open.
+    That second half reads the manifest, so it runs only in yongl check.
+  example:
+    bad: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths:
+        /login/mfa:
+          post:
+            operationId: VerifyMfa
+            x-yongol-token-type: mfa-pending
+            responses:
+              "200": {description: ok}
+      components:
+        securitySchemes:
+          bearerAuth: {type: http, scheme: bearer}
+      security:
+        - bearerAuth: []
+    good: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths:
+        /login/mfa:
+          post:
+            operationId: VerifyMfa
+            x-yongol-token-type: mfa_pending
+            responses:
+              "200": {description: ok}
+      components:
+        securitySchemes:
+          bearerAuth: {type: http, scheme: bearer}
+      security:
+        - bearerAuth: []
+  fix: Write access, mfa_pending or mfa_setup, and give an operation that takes a restricted token the bearer security scheme.
 
 - code: OAL-001
   name: CodePasswordMinLength

@@ -1,0 +1,43 @@
+asyncapi: 3.1.0
+info: {title: Shop, version: "1.0.0"}
+servers:
+  main:
+    host: 127.0.0.1:8443
+    protocol: ws
+    security: [{$ref: '#/components/securitySchemes/bearer'}]
+channels:
+  desk:
+    address: /ws
+    x-yongol-error: rejected
+    messages:
+      hello: {$ref: '#/components/messages/hello'}
+      greeted: {$ref: '#/components/messages/greeted'}
+      rejected: {$ref: '#/components/messages/rejected'}
+operations:
+  Hello:
+    action: receive
+    channel: {$ref: '#/channels/desk'}
+    messages: [{$ref: '#/channels/desk/messages/hello'}]
+    reply:
+      channel: {$ref: '#/channels/desk'}
+      messages: [{$ref: '#/channels/desk/messages/greeted'}]
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer}
+  messages:
+    hello:
+      payload:
+        type: object
+        required: [type]
+        additionalProperties: false
+        properties: {type: {const: hello}}
+    greeted:
+      payload:
+        type: object
+        required: [type, email]
+        properties: {type: {const: greeted}, email: {type: string}}
+    rejected:
+      payload:
+        type: object
+        required: [type, status, code, message]
+        properties: {type: {const: rejected}, status: {type: integer}, code: {type: string}, message: {type: string}}

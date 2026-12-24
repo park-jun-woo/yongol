@@ -21,6 +21,9 @@ func newInput(s *tangdown.Set, m *manifest.Manifest, keyOps map[string]bool) *in
 	if a := m.Backend.Auth; a != nil {
 		in.Auth, in.Claims = true, a.Claims
 	}
+	if in.MFA = manifest.Resolve(m).MFA; in.MFA {
+		in.IssueRefresh = m.Backend.Auth.MFA.IssueRefresh
+	}
 	for _, r := range reservedRoles {
 		in.Roles[r] = true
 	}

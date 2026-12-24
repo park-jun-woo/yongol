@@ -49,6 +49,9 @@ import (
 {{- if .DB}}
 	"{{.Module}}/internal/model"
 {{- end}}
+{{- if and .Auth .Auth.MFA}}
+	"{{.Module}}/internal/mfa"
+{{- end}}
 {{- if or .Auth .RateLimits .Hosts}}
 	"{{.Module}}/internal/middleware"
 {{- end}}

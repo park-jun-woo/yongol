@@ -11,6 +11,9 @@ const (
 	DefaultRefreshTokenTTL = "168h"
 	DefaultMFAPendingTTL   = "5m"
 	DefaultMFASetupTTL     = "10m"
+	DefaultMFALockout      = "15m"
+	DefaultMFAMaxAttempts  = 5
+	DefaultMFABackupCodes  = 10
 	DefaultSameSite        = "Lax"
 	DefaultFrontendStore   = "localStorage"
 	DefaultMetricsPath     = "/metrics"

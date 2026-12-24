@@ -225,7 +225,7 @@ claims:
 - 타입: `string`, `int64`, `int32`, `bool`, `uuid`, `[]string`. 타입 생략(`ID: id`)은 MFV-013.
 - 이름이 뜻을 가진 필드: `ID`(사용자 키, 2FA·감사 로그가 읽는다. 선언 권장), `Role`(단일 역할, `string`), `Roles`(다중 역할, `[]string`), `Email`(2FA 계정 표시).
 - 역할 어휘(`Role`·`Roles`에 들어갈 값)는 `backend.auth` 아래가 아니라 manifest 루트 `roles:`가 SSOT다(위 "roles"). 옛 `backend.auth.roles`는 없앤 키라 MFP-003이다.
-- 열 이름으로 `typ`, `jti`, `iat`, `exp`, `nbf`는 쓸 수 없다(런타임 예약).
+- 열 이름으로 `typ`, `jti`, `iat`, `exp`, `nbf`는 쓸 수 없다(런타임 예약). 2단계 인증을 켜면 `amr`도 쓸 수 없다(MFV-014).
 
 #### API 키 (`backend.auth.api_key`)
 
@@ -275,24 +275,140 @@ CREATE TABLE api_keys (
 
 #### 2단계 인증 (`backend.auth.mfa`)
 
-**생성 제한** Go OpenAPI 생성기는 MFA 등록·검증·복구 절차를 아직 만들지 못한다. 설정 검사를 통과해도 MFA가 활성화돼 있으면 `gen`은 실패한다. 미완성 생성물을 배포하지 않는다.
+인증 앱(TOTP)으로 로그인을 두 단계로 나눈다. 정책은 이 블록이 정하고, API와 업무와 표는 프로젝트가 적는다. 업무는 내장 참조 `yongol/mfa`의 do를 부른다(tangdown GRAMMAR.md).
+
+`gen`은 다음 경우에 거부한다. 보호되는 것처럼 보이기만 하는 서버를 만들지 않는다.
+
+- `backend.controller`에 `openapi`가 없다. 제한 토큰은 HTTP 요청으로 오간다.
+- `Next`·`Start`·`Confirm`·`Verify`·`UseBackupCode` 가운데 어느 업무도 부르지 않는 것이 있다(TGMFV-005).
+- 데이터베이스가 없다.
+- 사용자 패키지 `internal/mfa`가 있다(생성 패키지와 같은 이름).
 
 블록이 있으면 켜진다(`enabled: false`로 끌 수 있다). 꺼져 있으면 아래 값은 검사하지 않는다.
 
 | 키 | 값 | 기본값·뜻 |
 |---|---|---|
 | `enabled` | 불 | 블록이 있으면 켜짐 |
-| `issuer` | 문자열 | TOTP 발급자 이름 |
+| `issuer` | 문자열 | 인증 앱에 보이는 발급자 이름. 없으면 `metadata.title`(없으면 `name`) |
 | `required_roles` | 문자열 목록 | 2FA를 강제할 역할. 루트 `roles`에 선언한 역할 id, 또는 예약 역할 `signed`(로그인한 모든 사용자)·`admin`. 옛 `"*"`는 받지 않고(`signed`로), `guest`는 로그인하지 않으므로 안 된다(MFV-031) |
-| `encrypt_key_env` | 환경 변수 이름, 필수 | TOTP 비밀 암호화 키 |
-| `encrypt_key_previous_env` | 환경 변수 이름 | 키 교체 중 이전 키 |
+| `encrypt_key_env` | 환경 변수 이름, 필수 | 비밀을 암호화하는 열쇠가 든 환경 변수. 값은 64자리 hex(32바이트) |
+| `encrypt_key_previous_env` | 환경 변수 이름 | 열쇠를 바꾸는 동안의 이전 열쇠. 값의 꼴은 같다 |
 | `pending_ttl` | Go duration | 기본 `5m`(15분 이하 권장) |
 | `setup_ttl` | Go duration | 기본 `10m`(15분 이하 권장) |
-| `max_attempts` | 정수 ≥ 0 | 잠금 전 실패 횟수 |
-| `lockout` | Go duration | 잠금 시간 |
-| `backup_codes` | 정수 0 또는 1..20 | 백업 코드 개수 |
-| `issue_refresh` | 불 | 2FA 통과 뒤 refresh 토큰 발급 |
+| `max_attempts` | 정수 ≥ 0 | 잠그기 전까지의 시도 횟수. 없거나 0이면 5(무제한이 아니다) |
+| `lockout` | Go duration | 잠금 시간. 기본 `15m` |
+| `backup_codes` | 정수 0 또는 1..20 | 복구 코드 개수. 없거나 0이면 10 |
+| `issue_refresh` | 불 | 2FA 통과 뒤 refresh 토큰 발급. 발급은 업무가 한다. 적으면 2단계를 마치는 업무의 `RefreshToken` 호출과 맞는지 본다(TGMFV-006) |
 | `user_id_claim` / `role_claim` / `account_claim` | 클레임 키(열 이름) | 기본은 `ID` / `Role`·`Roles` / `Email` 클레임의 키 |
+
+**토큰.** 비밀번호만 확인한 로그인은 제한 토큰을 받는다. 종류는 JWT `typ`에 실린다.
+
+| 종류 | 받는 op(OpenAPI `x-yongol-token-type`) | 수명 |
+|---|---|---|
+| `mfa_pending` | 코드나 복구 코드로 로그인을 마치는 op | `pending_ttl` |
+| `mfa_setup` | 인증 앱을 등록하는 op. access 토큰도 받는다(이미 로그인한 사용자의 등록) | `setup_ttl` |
+| access | 그 밖의 모든 op | `access_token_ttl` |
+
+- 종류가 다르면 401이다. 공개 op에 온 제한 토큰은 토큰이 없는 것으로 본다.
+- 제한 토큰은 `mode`와 상관없이 `Authorization: Bearer`로만 받는다.
+- 제한 토큰의 수명은 `access_token_ttl`보다 길어지지 않는다. 짧은 쪽이 적용된다.
+- 2단계를 마친 토큰에는 `amr: ["mfa"]`가 실린다. refresh로 바꾼 access에도 남는다.
+- `required_roles`인 사용자의 access 토큰에 이 표시가 없으면 403 `{"code": "mfa_required"}`다. `mfa_setup` op는 예외다. WebSocket(AsyncAPI) 접속은 표시가 없는 토큰과 제한 토큰을 업그레이드 전에 401로 거절한다.
+- `session_checks: ["*"]`는 제한 토큰으로 온 요청을 건너뛴다. 아직 세션이 없다. op 이름을 직접 적으면 건너뛰지 않는다.
+- `amr`은 JWT에만 있다. API 키로 온 요청은 API 키 쪽이 따로 판정하고 이 검사를 받지 않는다. 필수 역할인 사용자의 키도 키만으로 통한다. 2단계를 거쳐야 하는 op의 `security`에는 `apiKey` 스킴을 적지 않는다. `mfa_pending`·`mfa_setup` op에도 적지 않는다. 적으면 키가 제한 토큰을 대신한다.
+
+**열쇠.** 서버는 시작할 때 두 환경 변수를 확인하고, 없거나 꼴이 틀리면 시작하지 않는다.
+
+- 열쇠를 바꿀 때는 새 값을 `encrypt_key_env`에, 옛 값을 `encrypt_key_previous_env`에 둔다. 새 열쇠로 풀리지 않는 비밀은 이전 열쇠로 푼다. 복구 코드도 두 열쇠로 찾는다.
+- 옛 비밀을 새 열쇠로 다시 암호화하지는 않는다. 이전 열쇠를 없애면 그 열쇠로 등록한 사용자는 코드가 맞아도 로그인할 수 없으므로 다시 등록해야 한다.
+- 열쇠는 `backend.module` 이름과 섞어 쓴다. 모듈 이름을 바꾸면 저장한 비밀과 복구 코드를 쓸 수 없다.
+
+**표와 쿼리.** 표 이름과 열 이름은 자유다. 쿼리는 이름, 종류(`:one`·`:exec`), 매개변수 이름이 정해져 있고 아홉 개가 모두 있어야 한다(TGMOV-012). 아래를 옮겨 쓴다. `user_id`의 타입은 사용자 키에 맞춘다(`UUID`면 `MfaBackupReplace`의 `::BIGINT`도 `::UUID`로).
+
+```sql
+CREATE TABLE user_mfa (
+    user_id BIGINT PRIMARY KEY REFERENCES users(id),
+    secret_enc VARCHAR(255) NOT NULL, -- @sensitive
+    confirmed_at TIMESTAMPTZ, -- @nullable
+    last_used_step BIGINT NOT NULL DEFAULT 0,
+    failed_attempts INTEGER NOT NULL DEFAULT 0,
+    locked_until TIMESTAMPTZ, -- @nullable
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE mfa_backup_codes (
+    user_id BIGINT NOT NULL REFERENCES users(id),
+    code_hash VARCHAR(64) NOT NULL, -- @sensitive
+    used_at TIMESTAMPTZ, -- @nullable
+    PRIMARY KEY (user_id, code_hash)
+);
+```
+
+```sql
+-- name: MfaStart :one
+-- +allow-sensitive
+INSERT INTO user_mfa (user_id, secret_enc) VALUES (@user_id, @secret_enc)
+ON CONFLICT (user_id) DO UPDATE SET secret_enc = EXCLUDED.secret_enc, last_used_step = 0, created_at = NOW()
+WHERE user_mfa.confirmed_at IS NULL
+RETURNING user_id;
+
+-- name: MfaPending :one
+-- +allow-sensitive
+SELECT secret_enc, last_used_step FROM user_mfa
+WHERE user_id = @user_id AND confirmed_at IS NULL AND created_at > NOW() - CAST(@setup_seconds AS BIGINT) * INTERVAL '1 second';
+
+-- name: MfaConfirm :one
+UPDATE user_mfa SET confirmed_at = NOW(), last_used_step = @step
+WHERE user_id = @user_id AND confirmed_at IS NULL AND secret_enc = @secret_enc
+RETURNING user_id;
+
+-- name: MfaAttempt :one
+-- +allow-sensitive
+UPDATE user_mfa SET
+    failed_attempts = CASE WHEN failed_attempts >= @max_attempts::INTEGER THEN 1 ELSE failed_attempts + 1 END,
+    locked_until = CASE WHEN failed_attempts + 1 = @max_attempts::INTEGER OR @max_attempts::INTEGER = 1
+        THEN NOW() + CAST(@lockout_seconds AS BIGINT) * INTERVAL '1 second' END
+WHERE user_id = @user_id AND confirmed_at IS NOT NULL AND (locked_until IS NULL OR locked_until <= NOW())
+RETURNING secret_enc, last_used_step;
+
+-- name: MfaPass :one
+UPDATE user_mfa SET last_used_step = @step, failed_attempts = 0, locked_until = NULL
+WHERE user_id = @user_id AND confirmed_at IS NOT NULL AND last_used_step < @step
+RETURNING user_id;
+
+-- name: MfaBackupReplace :exec
+WITH gone AS (DELETE FROM mfa_backup_codes WHERE mfa_backup_codes.user_id = @user_id::BIGINT)
+INSERT INTO mfa_backup_codes (user_id, code_hash) SELECT @user_id::BIGINT, unnest(@code_hashes::TEXT[]);
+
+-- name: MfaBackupUse :one
+WITH used AS (
+    UPDATE mfa_backup_codes AS b SET used_at = NOW()
+    WHERE b.user_id = @user_id AND b.code_hash = ANY(@code_hashes::TEXT[]) AND b.used_at IS NULL
+    RETURNING b.user_id
+)
+UPDATE user_mfa AS m SET failed_attempts = 0, locked_until = NULL FROM used WHERE m.user_id = used.user_id
+RETURNING m.user_id;
+
+-- name: MfaEnabled :one
+SELECT EXISTS (SELECT 1 FROM user_mfa WHERE user_id = @user_id AND confirmed_at IS NOT NULL) AS enabled;
+
+-- name: MfaRemove :exec
+WITH codes AS (DELETE FROM mfa_backup_codes AS b WHERE b.user_id = @user_id)
+DELETE FROM user_mfa AS m WHERE m.user_id = @user_id;
+```
+
+- `MfaAttempt`는 코드를 보기 전에 시도를 센다. 동시에 여러 번 보내도 상한을 넘지 못한다.
+- `MfaPass`는 같은 코드를 두 번 받지 않는다. `MfaBackupUse`는 복구 코드를 한 번만 쓴다.
+- 비밀은 암호문으로, 복구 코드는 해시로만 저장한다.
+
+**트랜잭션.** `Verify`나 `UseBackupCode`를 부르는 업무는 트랜잭션에서 돌지 않는다. 틀린 코드를 거절하면서 되돌리면 시도 횟수도 지워져 잠기지 않기 때문이다. 이런 업무의 다른 쓰기는 하나씩 확정된다. `Start`·`Confirm`·`RegenerateBackupCodes`·`Disable`은 쓰기로 세어 트랜잭션에서 돈다.
+
+**남는 위험.** 생성기가 막지 못하므로 프로젝트가 살핀다.
+
+- 필수 역할이 아닌데 스스로 2단계를 켠 사용자는, 토큰을 내는 로그인 업무가 `Next`를 부르지 않으면 비밀번호만으로 들어온다. 검사는 아무 업무도 `Next`를 부르지 않을 때만 알린다.
+- 외부 로그인(OIDC)의 콜백도 로그인이다. access 토큰을 내기 전에 `Next`를 부른다.
+- 2단계를 끄고 다시 배포하면 이미 나간 제한 토큰이 만료될 때까지 access 토큰으로 통한다. 끄기 전에 `pending_ttl`과 `setup_ttl`만큼 로그인을 멈추거나 `secret_env`의 값을 바꾼다.
+- 비밀번호를 아는 사람은 틀린 코드를 거듭 보내 그 사용자의 2단계를 `lockout` 동안 잠글 수 있다. 로그인 op에 `rate_limit`을 둔다.
+- 필수 역할인데 아직 등록하지 않은 사용자의 비밀번호를 훔친 사람은 자기 인증 앱을 먼저 등록할 수 있다.
 
 #### 외부 로그인 (`backend.auth.oidc`)
 

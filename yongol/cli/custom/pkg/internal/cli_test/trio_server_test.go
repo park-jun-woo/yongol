@@ -13,6 +13,7 @@ type trioServer struct {
 	cmd      *exec.Cmd
 	log      *bytes.Buffer // read it only after cmd.Wait
 	http, ws string        // host:port
+	secret   string        // signs the tokens
 	member   string        // an access token with the role member
 	visitor  string        // one with the role visitor
 }

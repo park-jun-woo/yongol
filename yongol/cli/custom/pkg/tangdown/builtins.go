@@ -29,3 +29,9 @@ const PathAPIKey = "yongol/apikey"
 // sign-in with an OpenID Connect provider: the dos Start and Finish. Only
 // a project with manifest backend.auth.oidc has it.
 const PathOIDC = "yongol/oidc"
+
+// PathMFA is the reference path of the yongol built-in host package of
+// two-factor login: the dos of the TOTP flow with the policy of
+// backend.auth.mfa. Only a project that turns it on has it (manifest
+// Effective.MFA).
+const PathMFA = "yongol/mfa"

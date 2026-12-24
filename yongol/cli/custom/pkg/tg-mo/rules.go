@@ -14,5 +14,6 @@ var rules = []rule{
 	{ID: CodeTGMOV009, Detect: tgmov009UnjudgedResult},
 	{ID: CodeTGMOV010, Detect: tgmov010KindMismatch},
 	{ID: CodeTGMOV011, Detect: tgmov011StateLiteral},
+	{ID: CodeTGMOV012, Detect: tgmov012MFAQuery},
 	{ID: CodeTGMOL001, Detect: tgmol001UnjudgedStateWrite},
 }

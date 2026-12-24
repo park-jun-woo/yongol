@@ -11,7 +11,8 @@ import (
 // the manifest declares backend.auth (Auth) and its claims by field name,
 // the known roles (the root roles and the reserved roles) and the
 // built-in backend blocks the manifest declares (Backends: session,
-// cache, file). KeyOps are the operations that take API keys.
+// cache, file). KeyOps are the operations that take API keys. cache, file). MFA says that two-factor login is on; IssueRefresh is then
+// backend.auth.mfa.issue_refresh as declared, nil when it is not.
 type input struct {
 	Docs     []*tangdown.Document
 	Auth     bool
@@ -19,4 +20,7 @@ type input struct {
 	Roles    map[string]bool
 	Backends map[string]bool
 	KeyOps   map[string]bool
+
+	MFA          bool
+	IssueRefresh *bool
 }

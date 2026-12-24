@@ -32,7 +32,7 @@ import (
 // pg-mf the shared databases with the shared manifest auth, and
 // ft-mf the shared manifest with the features of every app at once (the
 // one backend serves them all, so a manifest op key must be an op of
-// some app). The cross checks do not gate one another.
+// some app). With two-factor login on, checkMFA reads every app at once. The cross checks do not gate one another.
 func checkCross(fs *yongol.Fullstack, single []diagnostic.Diagnostic) []diagnostic.Diagnostic {
 	tables, queries := databaseTables(fs), databaseQueries(fs)
 	apps := slices.Sorted(maps.Keys(fs.Apps))
@@ -101,5 +101,5 @@ func checkCross(fs *yongol.Fullstack, single []diagnostic.Diagnostic) []diagnost
 	if err := check.InspectShared(ctx, nil); err != nil {
 		panic(err)
 	}
-	return out
+	return append(out, checkMFA(fs, single)...)
 }

@@ -22,7 +22,7 @@ import (
 // empty (the defaults), as the single-SSOT checks do. When a command
 // starts the servers (Fullstack.hasServer), Custom also holds the
 // built-in package yongol/serve, and with backend.auth.api_key and a server
-// yongol/apikey. Style and STML are
+// yongol/apikey, and with two-factor login on yongol/mfa. Style and STML are
 // read only when the frontend is on. Every parse diagnostic is kept in
 // ParseDiagnostics; the single-SSOT checks are not run here.
 func ParseAll(specsDir string) *Fullstack {
@@ -43,6 +43,9 @@ func ParseAll(specsDir string) *Fullstack {
 	}
 	if m.Backend.Auth != nil && m.Backend.Auth.OIDC != nil {
 		fs.Custom = append(fs.Custom, oidcHost())
+	}
+	if eff.MFA {
+		fs.Custom = append(fs.Custom, mfaHost())
 	}
 
 	if doc != nil {

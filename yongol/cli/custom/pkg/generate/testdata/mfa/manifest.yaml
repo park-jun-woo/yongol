@@ -1,0 +1,23 @@
+apiVersion: yongol/v1
+kind: Project
+metadata: {name: shop, version: "0.1.0"}
+roles:
+  - {id: member, desc: 회원}
+  - {id: operator, desc: 운영자}
+  - {id: visitor, desc: 이 앱에 들어올 수 없는 사용자}
+backend:
+  module: example.org/shop
+  controller: [openapi, asyncapi]
+  tangdown: ko
+  auth:
+    type: jwt
+    user_table: users
+    claims: {ID: "id:int64", Email: "email:string", Role: "role:string"}
+    mfa: {issuer: Shop, required_roles: [operator], encrypt_key_env: MFA_ENCRYPT_KEY, issue_refresh: true}
+  rate_limit:
+    Login: {rate: 1000, period: 1m}
+    VerifyMFA: {rate: 1000, period: 1m}
+  http: {trusted_proxies: ["127.0.0.1"]}
+  ws: {port: 8443}
+shop: {roles: [member, operator]}
+frontend: {enabled: false}

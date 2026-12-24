@@ -161,7 +161,7 @@
   basis: "구 yongol XNP-63(Rego가 비교하는 역할이 manifest 역할에 없음, 오류)을 옮겼다. 새 구조에서 권한 판정은 TANGDOWN 규칙의 policy.IsInRole이고, 역할 어휘는 manifest 루트 roles와 예약 역할(guest·signed·admin)이다. 어휘 밖 역할은 어떤 토큰에도 실리지 않아 그 규칙이 영영 성립하지 않고 그 권한이 조용히 막힌다."
 
 - code: TGMFV-003
-  summary: claims object of auth.IssueToken or auth.RefreshToken writes a key that backend.auth.claims does not declare
+  summary: claims object of auth.IssueToken or auth.RefreshToken (or of a yongol/mfa do) writes a key that backend.auth.claims does not declare
   legacy: XNS-73
   explain: |
     IssueToken and RefreshToken of tangstd/auth sign their claims
@@ -171,7 +171,8 @@
     object literal that is no declared key is dropped on every request,
     and the claim it was meant for stays empty. A claims value read from
     the context is not judged. Nothing is judged when the manifest has no
-    backend.auth. The diagnostic is at the key.
+    backend.auth. With two-factor login on, the claims given to a do of
+    yongol/mfa are judged the same way. The diagnostic is at the key.
   example:
     bad: |
       === manifest.yaml
@@ -289,3 +290,232 @@
     - other tangstd packages (queue is set up from the features topics, auth from backend.auth)
   why: "TANGDOWN TGMFV004.md — 문서의 참조마다 경로가 tangstd/session·cache·file인지, 같은 이름 블록이 manifest에 있는지 본다"
   basis: "구 yongol XSA-70·71·72(SSaC가 session·cache·file을 쓰는데 manifest backend 선언 없음, 오류)를 하나로 옮겼다. 사용자 결정(history 21930, 2026-04-23): 기능이 필요로 하는 manifest 블록이 없으면 generate가 실패하기 전에 validate에서 ERROR. 새 구조에서 쓰임은 TANGDOWN 문서의 tangdown:참조 경로이고, 선언은 루트 manifest의 session:·cache:·file: 블록이다. storage(s3 직접)와 queue는 블록에서 저장소를 받지 않아 넣지 않았다."
+
+- code: TGMFV-005
+  summary: two-factor login (backend.auth.mfa) is on, but no operation calls a do of yongol/mfa the login needs
+  explain: |
+    backend.auth.mfa turns two-factor login on, but the operations are the
+    project's. Without one that calls Next nobody is asked for a second
+    factor; without Start and Confirm nobody can enroll; without Verify
+    nobody who enrolled can log in; and without UseBackupCode a lost phone
+    is a lost account. Each of the five is called by some operation of
+    some app. The check reads every app at once and yongl gen refuses the
+    same project. The diagnostic is at backend.auth.mfa.
+  example:
+    bad: |
+      === manifest.yaml
+      roles:
+        - id: member
+          desc: 회원
+      backend:
+        auth:
+          type: jwt
+          secret_env: JWT_SECRET
+          user_table: users
+          claims:
+            ID: id:int64
+            Email: email:string
+            Role: role:string
+          mfa:
+            encrypt_key_env: MFA_ENCRYPT_KEY
+            issue_refresh: true
+      === services/auth/Login.md
+      # 로그인
+
+      ## tangdown:주제
+      - 이 문서는 `auth` 의 `Login` 이다
+
+      ## tangdown:참조
+      - `mfa` 는 `yongol/mfa` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+
+      ## tangdown:업무
+      - `Login` 을 한다면
+        1. {claims: {id: 맥락["request"]["id"], role: "member"}} 로 `mfa`.`Next` 해서 {next: 맥락["next"], token: 맥락["token"]} 에 쓴다
+        2. {next: 맥락["next"], token: 맥락["token"]} 로 `response`.`JSON` 한다
+    good: |
+      === manifest.yaml
+      roles:
+        - id: member
+          desc: 회원
+      backend:
+        auth:
+          type: jwt
+          secret_env: JWT_SECRET
+          user_table: users
+          claims:
+            ID: id:int64
+            Email: email:string
+            Role: role:string
+          mfa:
+            encrypt_key_env: MFA_ENCRYPT_KEY
+            issue_refresh: true
+      === services/auth/Login.md
+      # 로그인
+
+      ## tangdown:주제
+      - 이 문서는 `auth` 의 `Login` 이다
+
+      ## tangdown:참조
+      - `mfa` 는 `yongol/mfa` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+
+      ## tangdown:업무
+      - `Login` 을 한다면
+        1. {claims: {id: 맥락["request"]["id"], role: "member"}} 로 `mfa`.`Next` 해서 {next: 맥락["next"], token: 맥락["token"]} 에 쓴다
+        2. {next: 맥락["next"], token: 맥락["token"]} 로 `response`.`JSON` 한다
+      === services/auth/StartTotp.md
+      # 등록 시작
+
+      ## tangdown:주제
+      - 이 문서는 `auth` 의 `StartTotp` 이다
+
+      ## tangdown:참조
+      - `mfa` 는 `yongol/mfa` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+
+      ## tangdown:업무
+      - `StartTotp` 을 한다면
+        1. {claims: 맥락["current-claim"]} 로 `mfa`.`Start` 해서 {secret: 맥락["secret"], otpauth-uri: 맥락["uri"]} 에 쓴다
+        2. {secret: 맥락["secret"], otpauth-uri: 맥락["uri"]} 로 `response`.`JSON` 한다
+      === services/auth/ConfirmTotp.md
+      # 등록 확인
+
+      ## tangdown:주제
+      - 이 문서는 `auth` 의 `ConfirmTotp` 이다
+
+      ## tangdown:참조
+      - `mfa` 는 `yongol/mfa` 에서 참조한다
+      - `인증` 은 `tangstd/auth` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+
+      ## tangdown:업무
+      - `ConfirmTotp` 을 한다면
+        1. {claims: 맥락["current-claim"], code: 맥락["request"]["code"]} 로 `mfa`.`Confirm` 해서 {failed: 맥락["failed"], claims: 맥락["claims"]} 에 쓴다
+        2. {claims: 맥락["claims"]} 로 `인증`.`IssueToken` 해서 {access-token: 맥락["token"]} 에 쓴다
+        3. {claims: 맥락["claims"]} 로 `인증`.`RefreshToken` 해서 {refresh-token: 맥락["refresh"]} 에 쓴다
+        4. {access-token: 맥락["token"], refresh-token: 맥락["refresh"]} 로 `response`.`JSON` 한다
+      === services/auth/VerifyMFA.md
+      # 2단계 확인
+
+      ## tangdown:주제
+      - 이 문서는 `auth` 의 `VerifyMFA` 이다
+
+      ## tangdown:참조
+      - `mfa` 는 `yongol/mfa` 에서 참조한다
+      - `인증` 은 `tangstd/auth` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+
+      ## tangdown:업무
+      - `VerifyMFA` 을 한다면
+        1. {claims: 맥락["current-claim"], code: 맥락["request"]["code"]} 로 `mfa`.`Verify` 해서 {failed: 맥락["failed"], claims: 맥락["claims"]} 에 쓴다
+        2. {claims: 맥락["claims"]} 로 `인증`.`IssueToken` 해서 {access-token: 맥락["token"]} 에 쓴다
+        3. {claims: 맥락["claims"]} 로 `인증`.`RefreshToken` 해서 {refresh-token: 맥락["refresh"]} 에 쓴다
+        4. {access-token: 맥락["token"], refresh-token: 맥락["refresh"]} 로 `response`.`JSON` 한다
+      === services/auth/UseBackupCode.md
+      # 복구 코드
+
+      ## tangdown:주제
+      - 이 문서는 `auth` 의 `UseBackupCode` 이다
+
+      ## tangdown:참조
+      - `mfa` 는 `yongol/mfa` 에서 참조한다
+      - `인증` 은 `tangstd/auth` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+
+      ## tangdown:업무
+      - `UseBackupCode` 을 한다면
+        1. {claims: 맥락["current-claim"], code: 맥락["request"]["code"]} 로 `mfa`.`UseBackupCode` 해서 {failed: 맥락["failed"], claims: 맥락["claims"]} 에 쓴다
+        2. {claims: 맥락["claims"]} 로 `인증`.`IssueToken` 해서 {access-token: 맥락["token"]} 에 쓴다
+        3. {claims: 맥락["claims"]} 로 `인증`.`RefreshToken` 해서 {refresh-token: 맥락["refresh"]} 에 쓴다
+        4. {access-token: 맥락["token"], refresh-token: 맥락["refresh"]} 로 `response`.`JSON` 한다
+  fix: "Write an operation for each missing do (tangdown grammar, yongol/mfa), or set backend.auth.mfa.enabled: false."
+  except:
+    - backend.auth.mfa is absent or enabled is false
+    - RegenerateBackupCodes and Disable are not required
+  why: "빠진 do의 이름을 모으는 규칙 하나다. 예외가 얽히지 않아 Go로 판정한다"
+  basis: "전에는 생성기가 mfa를 켠 프로젝트를 모두 거부했다. 설정만 있고 2단계가 없는 서버는 보호되는 것처럼 보이기 때문이다. 지금은 업무가 다섯 단계를 모두 부를 때만 만든다."
+
+- code: TGMFV-006
+  summary: backend.auth.mfa.issue_refresh and the RefreshToken call of an operation that finishes two-factor login disagree
+  explain: |
+    An operation that calls Verify, UseBackupCode or Confirm of yongol/mfa
+    and signs a token finishes the login. issue_refresh says whether it
+    also signs a refresh token: true needs a RefreshToken call beside
+    IssueToken, false allows none. The diagnostic is at the IssueToken
+    or RefreshToken function.
+  example:
+    bad: |
+      === manifest.yaml
+      roles:
+        - id: member
+          desc: 회원
+      backend:
+        auth:
+          type: jwt
+          secret_env: JWT_SECRET
+          user_table: users
+          claims:
+            ID: id:int64
+            Email: email:string
+            Role: role:string
+          mfa:
+            encrypt_key_env: MFA_ENCRYPT_KEY
+            issue_refresh: true
+      === services/auth/VerifyMFA.md
+      # 2단계 확인
+
+      ## tangdown:주제
+      - 이 문서는 `auth` 의 `VerifyMFA` 이다
+
+      ## tangdown:참조
+      - `mfa` 는 `yongol/mfa` 에서 참조한다
+      - `인증` 은 `tangstd/auth` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+
+      ## tangdown:업무
+      - `VerifyMFA` 을 한다면
+        1. {claims: 맥락["current-claim"], code: 맥락["request"]["code"]} 로 `mfa`.`Verify` 해서 {failed: 맥락["failed"], claims: 맥락["claims"]} 에 쓴다
+        2. {claims: 맥락["claims"]} 로 `인증`.`IssueToken` 해서 {access-token: 맥락["token"]} 에 쓴다
+        3. {access-token: 맥락["token"]} 로 `response`.`JSON` 한다
+    good: |
+      === manifest.yaml
+      roles:
+        - id: member
+          desc: 회원
+      backend:
+        auth:
+          type: jwt
+          secret_env: JWT_SECRET
+          user_table: users
+          claims:
+            ID: id:int64
+            Email: email:string
+            Role: role:string
+          mfa:
+            encrypt_key_env: MFA_ENCRYPT_KEY
+            issue_refresh: true
+      === services/auth/VerifyMFA.md
+      # 2단계 확인
+
+      ## tangdown:주제
+      - 이 문서는 `auth` 의 `VerifyMFA` 이다
+
+      ## tangdown:참조
+      - `mfa` 는 `yongol/mfa` 에서 참조한다
+      - `인증` 은 `tangstd/auth` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+
+      ## tangdown:업무
+      - `VerifyMFA` 을 한다면
+        1. {claims: 맥락["current-claim"], code: 맥락["request"]["code"]} 로 `mfa`.`Verify` 해서 {failed: 맥락["failed"], claims: 맥락["claims"]} 에 쓴다
+        2. {claims: 맥락["claims"]} 로 `인증`.`IssueToken` 해서 {access-token: 맥락["token"]} 에 쓴다
+        3. {claims: 맥락["claims"]} 로 `인증`.`RefreshToken` 해서 {refresh-token: 맥락["refresh"]} 에 쓴다
+        4. {access-token: 맥락["token"], refresh-token: 맥락["refresh"]} 로 `response`.`JSON` 한다
+  fix: "Call RefreshToken with the claims of yongol/mfa and return it, or change issue_refresh."
+  except:
+    - issue_refresh is not declared
+    - an operation that asks for a code again but signs no token
+    - an operation that signs its tokens through another operation is not followed
+  why: "업무 하나의 두 호출과 값 하나를 견준다. Go로 판정한다"
+  basis: "토큰 발급은 업무가 하므로 issue_refresh만으로는 아무 일도 일어나지 않는다. 선언과 업무가 다르면 한쪽은 거짓이다."

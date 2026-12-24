@@ -15,7 +15,8 @@ import (
 // and secret env are the resolved ones (defaults applied); an empty TTL
 // takes the GRAMMAR default (15m access, 168h refresh). The public
 // operations are those of every app's OpenAPI document docs, together
-// (operationIds are unique across apps).
+// (operationIds are unique across apps). MFA is set when two-factor login
+// is on (mfaFor).
 func authFor(m *manifest.Manifest, docs []*openapi3.T, module string) *authData {
 	a := m.Backend.Auth
 	if a == nil {
@@ -49,5 +50,6 @@ func authFor(m *manifest.Manifest, docs []*openapi3.T, module string) *authData 
 	}
 	sort.Slice(d.Claims, func(i, j int) bool { return d.Claims[i].Key < d.Claims[j].Key })
 	sort.Strings(d.RoleClaims)
+	d.MFA = mfaFor(e, a, docs, module, d.Claims)
 	return d
 }

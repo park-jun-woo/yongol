@@ -1,0 +1,52 @@
+features:
+  - id: auth
+    name: auth
+    desc: 로그인
+    ops:
+      - op: Login
+        path: POST /login
+        desc: 비밀번호로 로그인한다
+        data: {users: R, user_mfa: R}
+        public: true
+      - op: VerifyMFA
+        path: POST /login/mfa
+        desc: 인증 앱 코드로 로그인을 마친다
+        data: {user_mfa: RU, users: R}
+        transaction: false
+      - op: UseBackupCode
+        path: POST /login/backup-code
+        desc: 복구 코드로 로그인을 마친다
+        data: {user_mfa: RU, mfa_backup_codes: RU, users: R}
+        transaction: false
+      - op: StartTotp
+        path: POST /me/totp
+        desc: 인증 앱 등록을 시작한다
+        data: {user_mfa: CU}
+      - op: ConfirmTotp
+        path: POST /me/totp/confirm
+        desc: 첫 코드로 등록을 마치고 복구 코드를 받는다
+        data: {user_mfa: RU, mfa_backup_codes: CD}
+      - op: RegenerateBackupCodes
+        path: POST /me/backup-codes
+        desc: 복구 코드를 새로 만든다
+        data: {user_mfa: RU, mfa_backup_codes: CD}
+        transaction: false
+      - op: DisableTotp
+        path: POST /me/totp/disable
+        desc: 2단계 인증을 끈다
+        data: {user_mfa: RUD, mfa_backup_codes: D}
+        transaction: false
+      - op: Refresh
+        path: POST /refresh
+        desc: 토큰을 새로 받는다
+        public: true
+      - op: GetMe
+        path: GET /me
+        desc: 내 이메일을 본다
+      - op: Hello
+        path: RECEIVE /ws
+        desc: 접속한 사람의 이메일을 돌려준다
+tables:
+  users: {name: 사용자, has_many: [mfa_backup_codes, user_mfa]}
+  user_mfa: {name: 2단계 인증, belongs_to: [users]}
+  mfa_backup_codes: {name: 복구 코드, belongs_to: [users]}

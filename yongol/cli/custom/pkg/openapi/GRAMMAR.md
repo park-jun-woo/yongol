@@ -271,7 +271,7 @@ yongol이 읽는 `x-yongol*` 확장은 하나다.
 
 | 키 | 붙는 곳 | 값 | 뜻 |
 |---|---|---|---|
-| `x-yongol-token-type` | operation | 문자열(JWT `typ`) | 이 operation이 받는 토큰 종류. 없으면 `access`. 예: 2FA 두 번째 단계는 `mfa_pending`(이때 access 토큰은 거절) |
+| `x-yongol-token-type` | operation | `access`, `mfa_pending`, `mfa_setup` 가운데 하나(JWT `typ`) | 이 operation이 받는 토큰 종류. 없으면 `access`. `mfa_pending`은 2FA 두 번째 단계(access 토큰은 거절), `mfa_setup`은 인증 앱 등록(access 토큰도 받는다) |
 
 ```yaml ok
 openapi: 3.1.0
@@ -292,6 +292,8 @@ security:
 ```
 
 - 그 밖의 `x-yongol*` 키, 또는 `x-yongol-token-type`을 operation 아닌 곳(path item, 스키마, 문서 최상위 등)에 두면 OAV-002.
+- 다른 값을 적으면 OAV-009다. 2단계 인증(manifest `backend.auth.mfa`)을 켰는데 `mfa_pending`·`mfa_setup` op의 `security`가 비어 있어도 OAV-009다. 이 절반은 `yongl check`에서만 본다.
+- 생성 서버는 2단계 인증이 켜졌을 때만 이 종류를 지키게 한다. 꺼져 있으면 값을 읽지 않고, 모든 op가 access 토큰을 받는다. 종류별 동작은 manifest GRAMMAR.md의 "2단계 인증"에 있다.
 - `x-yongol`로 시작하지 않는 `x-*` 키는 작성자 몫이라 yongol은 읽지도 진단하지도 않는다.
 - 레거시의 `x-pagination`, `x-sort`, `x-filter`, `x-include`는 없어졌다. 써도 아무 효과가 없다. 페이지·정렬·필터는 평범한 `query` 매개변수(`page`, `sort` + `enum` 등)로 선언한다.
 - DB 테이블과 잇는 확장은 두지 않는다. op ↔ 테이블 연결은 features `data`가 맡는다.
@@ -317,6 +319,7 @@ security:
 | `security: [{bearerAuth: []}]`인데 스킴 정의 없음 | OAV-001 | `components.securitySchemes.bearerAuth` 정의 |
 | `x-yongol-auth: none` | OAV-002 | 공개는 `security: []` |
 | path item에 `x-yongol-token-type` | OAV-002 | 그 아래 operation(`post:` 등)에 |
+| `x-yongol-token-type: mfa-pending` | OAV-009 | `x-yongol-token-type: mfa_pending` |
 | `/teams/{id}/members/{id}` | OAV-003 | `/teams/{teamID}/members/{memberID}` |
 | `GET /users/{id}`와 `GET /users/{userId}/posts` | OAV-004 | 두 경로 모두 `{id}` |
 | `required: [name, emial]`인데 `properties`에 `email` | OAV-005 | `required: [name, email]` |

@@ -23,6 +23,7 @@ func newInput(s *tangdown.Set, queries map[string][]schema.Query, tables map[str
 	checks := s.Checks()
 	keys := transitionKeys(s.Transitions())
 	in.Transitions = keys
+	in.Queries, in.MFA = byName, s.PackageExecs(tangdown.PathMFA)
 	for _, d := range s.Docs {
 		if d.AST == nil {
 			continue

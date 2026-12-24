@@ -46,8 +46,8 @@ func generateBackend(fs *yongol.Fullstack, backend string) error {
 		return err
 	}
 	api := eff.Has(manifest.ControllerOpenAPI)
-	if api && eff.MFA {
-		return fmt.Errorf("backend.auth.mfa: generated OpenAPI servers do not implement MFA enrollment or verification; refusing to generate")
+	if err := refuseMFA(fs, eff); err != nil {
+		return err
 	}
 	apps, err := backendApps(fs, eff)
 	if err != nil {
@@ -91,6 +91,9 @@ func generateBackend(fs *yongol.Fullstack, backend string) error {
 		if err := renderTemplate("convert.go.tmpl", filepath.Join(backend, "internal", "convert", "convert.go"), nil); err != nil {
 			return err
 		}
+	}
+	if err := generateMFA(backend, module, m, eff, db); err != nil {
+		return err
 	}
 	needsTangdown, err := generateAppFlows(apps, fs.SpecsDir, backend, module, db, writeQueries(fs.Databases))
 	if err != nil {

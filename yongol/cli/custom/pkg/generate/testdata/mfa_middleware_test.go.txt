@@ -1,0 +1,128 @@
+package middleware
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/tangine/tangauth/go/pkg/auth"
+	"github.com/tangine/tangine/go/pkg/tangine"
+)
+
+func token(t *testing.T, do func(tangine.Context, tangine.Backing) error, out string, claims map[string]any) string {
+	t.Helper()
+	ctx := tangine.NewContext()
+	if err := do(ctx, tangine.Backing{tangine.InSpec{Name: "claims", Value: claims}, tangine.OutSpec{Name: out, Path: []string{"token"}}}); err != nil {
+		t.Fatal(err)
+	}
+	v, _ := ctx.Get("token")
+	return v.(string)
+}
+
+// call runs op behind BearerAuth and returns the status and whether the
+// operation saw claims; what is the header, the access cookie or both.
+func call(op, header, cookie string) (int, bool) {
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request = httptest.NewRequest("POST", "/", nil)
+	if header != "" {
+		c.Request.Header.Set("Authorization", header)
+	}
+	if cookie != "" {
+		c.Request.AddCookie(&http.Cookie{Name: "access", Value: cookie})
+	}
+	ran, known := false, false
+	h := BearerAuth()(AppRoles([]string{"member", "operator"})(func(c *gin.Context, _ any) (any, error) {
+		_, known = c.Get("current-claim")
+		ran = true
+		return nil, nil
+	}, op), op)
+	if _, err := h(c, nil); err != nil {
+		return 0, false
+	}
+	if !ran {
+		return w.Code, false
+	}
+	return 200, known
+}
+
+func TestTokenTypes(t *testing.T) {
+	gin.SetMode(gin.ReleaseMode)
+	mode := os.Getenv("MODE")
+	t.Setenv("JWT_SECRET", "0123456789abcdef0123456789abcdef")
+	auth.Configure(auth.Config{SecretEnv: "JWT_SECRET", AccessTTL: time.Hour, RefreshTTL: time.Hour, SessionTTL: time.Hour, Mode: mode, CookieAttrs: auth.CookieAttrs{AccessName: "access", RefreshName: "refresh"}})
+	member := func(more ...any) map[string]any {
+		c := map[string]any{"id": 1, "email": "a@b.c", "role": "member"}
+		for i := 0; i < len(more); i += 2 {
+			c[more[i].(string)] = more[i+1]
+		}
+		return c
+	}
+	sign := func(c map[string]any) string { return token(t, auth.IssueToken, "access-token", c) }
+	tokens := map[string]string{
+		"none":          "",
+		"access":        sign(member()),
+		"typ access":    sign(member("typ", "access")),
+		"pending":       sign(member("typ", "mfa_pending")),
+		"setup":         sign(member("typ", "mfa_setup")),
+		"unknown":       sign(member("typ", "other")),
+		"typ no string": sign(member("typ", 1)),
+		"refresh":       token(t, auth.RefreshToken, "refresh-token", member()),
+		"unmarked":      sign(member("role", "operator")),
+		"other mark":    sign(member("role", "operator", "amr", []string{"pwd"})),
+		"marked":        sign(member("role", "operator", "amr", []string{"mfa"})),
+		"pending mark":  sign(member("role", "operator", "typ", "mfa_pending", "amr", []string{"mfa"})),
+	}
+	// 200 with claims, -200 without, else the status: per operation.
+	want := map[string][4]int{ // Login (public), GetMe, VerifyMFA, StartTotp
+		"none":          {-200, 401, 401, 401},
+		"access":        {200, 200, 401, 200},
+		"typ access":    {200, 200, 401, 200},
+		"pending":       {-200, 401, 200, 401},
+		"setup":         {-200, 401, 401, 200},
+		"unknown":       {-200, 401, 401, 401},
+		"typ no string": {-200, 401, 401, 401},
+		"refresh":       {-200, 401, 401, 401},
+		"unmarked":      {-200, 403, 401, 200},
+		"other mark":    {-200, 403, 401, 200},
+		"marked":        {200, 200, 401, 200},
+		"pending mark":  {-200, 401, 200, 401},
+	}
+	restricted := map[string]bool{"pending": true, "setup": true, "pending mark": true}
+	for name, tok := range tokens {
+		for i, op := range []string{"Login", "GetMe", "VerifyMFA", "StartTotp"} {
+			for _, place := range []string{"header", "cookie"} {
+				w := want[name][i]
+				if (place == "header" && mode == "cookie" || place == "cookie" && mode == "bearer") && !(place == "header" && restricted[name]) || place == "cookie" && restricted[name] {
+					w = want["none"][i] // not where this mode looks for it
+				}
+				header, cookie := "", ""
+				if tok != "" && place == "header" {
+					header = "Bearer " + tok
+				} else {
+					cookie = tok
+				}
+				got, known := call(op, header, cookie)
+				if got == 200 && !known {
+					got = -200
+				}
+				if got != w {
+					t.Errorf("%s: %s token in the %s to %s: %d, want %d", mode, name, place, op, got, w)
+				}
+			}
+		}
+		if got, _ := call("VerifyMFA", tok, ""); tok != "" && got != 401 {
+			t.Errorf("%s: %s token without Bearer: %d", mode, name, got)
+		}
+		claims, ok := verify(tok)
+		if ok != (name == "access" || name == "typ access" || name == "marked") {
+			t.Errorf("verify(%s): %v", name, ok)
+		}
+		if claims["typ"] != nil || claims["amr"] != nil {
+			t.Errorf("verify(%s) shows what the runtime wrote: %v", name, claims)
+		}
+	}
+}

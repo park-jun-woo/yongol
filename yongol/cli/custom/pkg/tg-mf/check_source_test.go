@@ -12,17 +12,24 @@ import (
 
 // checkSource parses the files of an example (splitSource) by path:
 // manifest.yaml is the manifest, a file under services/ a TANGDOWN document
-// (parseDoc). It runs Check on the result.
+// (parseDoc). It runs Check on the result, and
+// CheckMFA when the example has the login itself.
 func checkSource(t *testing.T, src string) []diagnostic.Diagnostic {
 	t.Helper()
 	set := &tangdown.Set{}
-	var m *manifest.Manifest
+	var m *manifest.Document
+	whole := false // the example is a whole project: judge what spans the apps
 	for _, f := range splitSource(t, src) {
 		if f[0] == "manifest.yaml" {
-			m = parseManifest(t, f[1]).Manifest
+			m = parseManifest(t, f[1])
 			continue
 		}
+		whole = whole || f[0] == "services/auth/Login.md"
 		set.Docs = append(set.Docs, parseDoc(t, f[0], f[1]))
 	}
-	return Check(set, m, nil)
+	out := Check(set, m.Manifest, nil)
+	if whole {
+		out = append(out, CheckMFA([]*tangdown.Set{set}, m)...)
+	}
+	return out
 }

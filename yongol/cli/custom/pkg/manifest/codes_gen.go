@@ -27,7 +27,7 @@ const (
 	CodeMFV011     = "MFV-011" // manifest.yaml backend.auth.user_table is missing or empty while backend.auth is declared
 	CodeMFV012     = "MFV-012" // manifest.yaml backend.auth.claims is empty or missing while backend.auth is declared
 	CodeMFV013     = "MFV-013" // manifest.yaml backend.auth.claims entry has no type or a type other than string/int64/int32/bool/uuid/[]string
-	CodeMFV014     = "MFV-014" // manifest.yaml backend.auth.claims entry uses a reserved JWT claim key (typ, jti, iat, exp, nbf) as its column
+	CodeMFV014     = "MFV-014" // manifest.yaml backend.auth.claims entry uses a reserved JWT claim key (typ, jti, iat, exp, nbf; amr with backend.auth.mfa on) as its column
 	CodeMFV015     = "MFV-015" // manifest.yaml backend.auth.claims: two claim fields use the same column key (compared case-insensitively)
 	CodeMFV016     = "MFV-016" // manifest.yaml backend.auth.claims field name is not an exported Go identifier ([A-Z][A-Za-z0-9_]*)
 	CodeMFV017     = "MFV-017" // manifest.yaml backend.auth.claims Role is typed other than string, or Roles other than []string

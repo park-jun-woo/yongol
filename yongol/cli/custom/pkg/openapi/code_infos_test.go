@@ -48,7 +48,7 @@ func TestCodeInfos(t *testing.T) {
 			t.Errorf("%s: bad example gives %v, good example gives %v", c.Code, bad, good)
 		}
 	}
-	if want := []string{"OAP-001", "OAP-002", "OAP-003", "OAP-004", "OAP-005", "OAV-001", "OAV-002", "OAV-003", "OAV-004", "OAV-005", "OAV-006", "OAV-007", "OAV-008", "OAL-001", "OAL-002", "OAMFV-001"}; !slices.Equal(got, want) {
+	if want := []string{"OAP-001", "OAP-002", "OAP-003", "OAP-004", "OAP-005", "OAV-001", "OAV-002", "OAV-003", "OAV-004", "OAV-005", "OAV-006", "OAV-007", "OAV-008", "OAV-009", "OAL-001", "OAL-002", "OAMFV-001"}; !slices.Equal(got, want) {
 		t.Errorf("codes %v, want %v (P, V, L in order, by number, no repeats, none skipped)", got, want)
 	}
 	if _, ds := ParseFile(t.TempDir()); len(ds) != 1 || ds[0].Code != CodeRead {

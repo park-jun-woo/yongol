@@ -316,7 +316,7 @@
   why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
   basis: "Go 필드 타입이 된다"
 - code: MFV-014
-  summary: "manifest.yaml backend.auth.claims entry uses a reserved JWT claim key (typ, jti, iat, exp, nbf) as its column"
+  summary: "manifest.yaml backend.auth.claims entry uses a reserved JWT claim key (typ, jti, iat, exp, nbf; amr with backend.auth.mfa on) as its column"
   legacy: "MF-A09, XDN-07"
   example:
     bad: |
@@ -324,10 +324,10 @@
         auth:
           claims:
             Expires: exp:int64
-  fix: "Rename the claim key (the column part); typ, jti, iat, exp and nbf are set by the runtime."
+  fix: "Rename the claim key (the column part); typ, jti, iat, exp and nbf are set by the runtime, and so is amr with two-factor login on."
   invariant: I-AUTH
   why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
-  basis: "런타임이 덮어쓴다. `typ`은 토큰 종류 구분이다"
+  basis: "런타임이 덮어쓴다. `typ`은 토큰 종류 구분이다. 2단계 인증이 켜졌으면 `amr`이 2단계를 마친 토큰의 표시라, 클레임이 그 이름을 쓰면 표시가 지워지거나 꾸며진다"
 - code: MFV-015
   summary: "manifest.yaml backend.auth.claims: two claim fields use the same column key (compared case-insensitively)"
   legacy: "MF-A10"

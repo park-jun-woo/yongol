@@ -1,0 +1,63 @@
+package mfa
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/tangine/tangine/go/pkg/tangine"
+)
+
+func with(claims any) (tangine.Context, tangine.Backing) {
+	return tangine.NewContext(), tangine.Backing{tangine.InSpec{Name: "claims", Value: claims}}
+}
+
+func TestReady(t *testing.T) {
+	good := strings.Repeat("0a", 32)
+	for value, ok := range map[string]bool{good: true, "": false, good[2:]: false, strings.Repeat("zz", 32): false, " " + good: false} {
+		t.Setenv("MFA_ENCRYPT_KEY", value)
+		err := Ready()
+		if (err == nil) != ok {
+			t.Errorf("%q: %v", value, err)
+		}
+		if err != nil && value != "" && strings.Contains(err.Error(), value) {
+			t.Errorf("the error shows the key: %v", err)
+		}
+	}
+}
+
+func TestSubject(t *testing.T) {
+	who, err := subject(with(map[string]any{"id": int64(7), "role": "member", "typ": "mfa_pending", "amr": []string{"mfa"}, "exp": 1}))
+	if err != nil || who.number != 7 || len(who.claims) != 2 {
+		t.Errorf("%+v, %v", who, err)
+	}
+	a, err := subject(with(map[string]any{"id": "0191c2f0-0000-7000-8000-000000000001"}))
+	b, err2 := subject(with(map[string]any{"id": "0191c2f0-0000-7000-8000-000000000002"}))
+	if err != nil || err2 != nil || a.number <= 0 || a.number == b.number {
+		t.Errorf("uuid users: %v %v %v %v", a, b, err, err2)
+	}
+	for _, claims := range []any{nil, "x", map[string]any{}, map[string]any{"id": ""}, map[string]any{"id": int64(0)}, map[string]any{"id": 1.5}} {
+		if _, err := subject(with(claims)); err == nil {
+			t.Errorf("%v: no error", claims)
+		}
+	}
+}
+
+func TestRequired(t *testing.T) {
+	for _, tc := range []struct {
+		claims map[string]any
+		want   bool
+		fails  bool
+	}{
+		{map[string]any{"role": "operator"}, true, false},
+		{map[string]any{"role": "member"}, false, false},
+		{map[string]any{"role": []any{"member", "operator"}}, true, false},
+		{map[string]any{"role": []string{"operator"}}, true, false},
+		{map[string]any{"role": nil}, false, false},
+		{map[string]any{"role": 3}, false, true},
+		{map[string]any{}, false, true},
+	} {
+		if got, err := (&user{claims: tc.claims}).required(); got != tc.want || (err != nil) != tc.fails {
+			t.Errorf("%v: %v, %v", tc.claims, got, err)
+		}
+	}
+}

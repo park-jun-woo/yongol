@@ -19,6 +19,7 @@ const (
 	CodeErrorBodyMissing   = "OAV-006"   // OpenAPI error response (4xx, 5xx, 4XX, 5XX or default) has no application/json body schema
 	CodeErrorBodyFields    = "OAV-007"   // OpenAPI error response body schema does not hold code and error as required string properties
 	CodeOperationIDApps    = "OAV-008"   // two apps declare the same OpenAPI operationId (yongol/<a>/api/openapi.yaml and yongol/<b>/api/openapi.yaml)
+	CodeTokenType          = "OAV-009"   // OpenAPI operation has an x-yongol-token-type that is no token type, or takes a restricted token without security
 	CodePasswordMinLength  = "OAL-001"   // OpenAPI request body password field has no minLength
 	CodeEmailFormat        = "OAL-002"   // OpenAPI request body email field has no format: email
 	CodeKeySecurity        = "OAMFV-001" // operation security uses API keys in a way the generated server does not (manifest backend.auth.api_key)

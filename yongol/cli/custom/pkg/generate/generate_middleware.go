@@ -9,7 +9,8 @@ import (
 // generateMiddleware writes internal/middleware: strict.go (the
 // oapi-codegen strict types every app's api package shares) when auth or
 // rate limits are set, auth.go (JWT check, the current-claim, the app
-// roles check) when auth is set, rate_limit.go when rate limits are
+// roles check) when auth is set, mfa.go (the token types) with two-factor
+// login, rate_limit.go when rate limits are
 // declared and host.go (the app host check, a gin middleware) when hosts
 // says an app declares domains. auth and rate limits are oapi-codegen
 // strict middlewares.
@@ -28,6 +29,11 @@ func generateMiddleware(backend, module string, auth *authData, limits []rateDat
 	}
 	if auth != nil {
 		if err := renderTemplate("auth.go.tmpl", filepath.Join(dir, "auth.go"), auth); err != nil {
+			return err
+		}
+	}
+	if auth != nil && auth.MFA != nil {
+		if err := renderTemplate("mfa_auth.go.tmpl", filepath.Join(dir, "mfa.go"), auth); err != nil {
 			return err
 		}
 	}

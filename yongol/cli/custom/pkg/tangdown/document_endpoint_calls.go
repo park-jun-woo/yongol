@@ -18,11 +18,16 @@ func (d *Document) endpointCalls(ep ast.Endpoint) []endpointCall {
 			continue
 		}
 		p, _ := d.seePath(e.Func.Alias)
+		mfa := ""
+		if p == PathMFA {
+			mfa = e.Func.Name
+		}
 		out = append(out, endpointCall{
 			Name:   ep.Name,
 			Caller: caseKey(d.packageKey(), ep.Name),
 			Callee: caseKey(filepath.Join(d.packageKey(), filepath.FromSlash(p)), e.Func.Name),
 			Serve:  p == PathServe && e.Func.Name == "Run",
+			MFA:    mfa,
 		})
 	}
 	return out

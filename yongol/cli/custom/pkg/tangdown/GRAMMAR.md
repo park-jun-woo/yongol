@@ -17,8 +17,41 @@
 | `yongol/async` | send 오퍼레이션마다 do 하나(이름은 오퍼레이션 이름). `{to, payload}`를 받아 `sent`를 낸다 | app의 `api/asyncapi.yaml`이 `ws`·`wss` 서버일 때 |
 | `yongol/apikey` | do `New`(입력 없음): API 키를 만들어 `key`(원문)와 `hash`(저장할 값)를 낸다 | manifest에 `backend.auth.api_key`가 있고 서버 계약(`openapi`, `asyncapi`)이 있을 때 |
 | `yongol/oidc` | do `Start`(`location`을 낸다)와 `Finish`(`{code, state}`를 받아 `identity`를 낸다): 외부 OpenID Connect 로그인 | manifest에 `backend.auth.oidc`가 있을 때 |
+| `yongol/mfa` | 2단계 인증의 do 일곱(아래 표) | manifest `backend.auth.mfa`를 켰을 때 |
 
-`yongol/serve`를 쓸 수 없는 프로젝트에서 참조하면 YGV-034다. 쓰는 법은 opencli GRAMMAR.md의 "서버를 띄우는 명령"에 있다. `yongol/async`는 app마다 다르며 서버 문서가 없는 app에서 참조하면 YGV-034다(asyncapi GRAMMAR.md 10절). `yongol/apikey`와 `yongol/oidc`도 manifest에 그 블록이 없으면 YGV-034다. 쓰는 법은 manifest GRAMMAR.md의 "API 키"와 "외부 로그인"에 있다.
+`yongol/serve`를 쓸 수 없는 프로젝트에서 참조하면 YGV-034다. 쓰는 법은 opencli GRAMMAR.md의 "서버를 띄우는 명령"에 있다. `yongol/async`는 app마다 다르며 서버 문서가 없는 app에서 참조하면 YGV-034다(asyncapi GRAMMAR.md 10절). `yongol/apikey`와 `yongol/oidc`도 manifest에 그 블록이 없으면, `yongol/mfa`도 2단계 인증이 꺼져 있으면 YGV-034다. 쓰는 법은 manifest GRAMMAR.md의 "API 키", "외부 로그인", "2단계 인증"에 있다.
+
+`yongol/mfa`의 do:
+
+| do | 입력 | 출력 | 하는 일 |
+|---|---|---|---|
+| `Next` | `claims` | `next`, `token` | 비밀번호를 확인한 다음 할 일. `next`는 `mfa_pending`(코드 확인), `mfa_setup`(필수 역할인데 미등록), `access`(끝) 가운데 하나다. 앞의 둘이면 `token`이 그 단계의 제한 토큰이고, `access`면 업무가 `IssueToken`으로 발급한다 |
+| `Verify` | `claims`, `code` | `failed`, `claims` | 인증 앱 코드를 확인한다. 시도를 세고, 상한을 넘으면 잠근다 |
+| `UseBackupCode` | `claims`, `code` | `failed`, `claims` | 복구 코드 하나를 쓴다. 시도는 `Verify`와 함께 센다 |
+| `Start` | `claims` | `enabled`, `secret`, `otpauth-uri` | 새 비밀을 만들어 등록을 시작한다. 이미 켜졌으면 `enabled`만 참이다 |
+| `Confirm` | `claims`, `code` | `failed`, `backup-codes`, `claims` | 첫 코드로 등록을 마치고 복구 코드를 낸다 |
+| `RegenerateBackupCodes` | `claims` | `backup-codes` | 복구 코드를 모두 바꾼다 |
+| `Disable` | `claims` | 없음 | 비밀과 복구 코드를 지운다 |
+
+- 입력 `claims`는 `backend.auth.claims`의 키로 쓴 객체이거나 `맥락["current-claim"]`이다. 객체로 쓰면 키를 TGMFV-003이 검사한다. `Next`의 `claims`에는 사용자 키와 역할이 있어야 한다.
+- 로그인을 마친 토큰은 출력 `claims`로 발급한다. 2단계 표시가 여기에만 들어 있다. 실패하면 `claims`는 비어 있다.
+- 2단계 op는 제한 토큰의 클레임을 그대로 믿지 말고 사용자를 다시 읽어 `claims`를 만든다. 그 사이 역할이 바뀌거나 계정이 없어졌을 수 있다.
+- 틀린 코드, 다 쓴 코드, 잠김, 등록하지 않은 사용자는 모두 `failed`다. 사용자에게 어느 것인지 알리지 않는다.
+- `RegenerateBackupCodes`와 `Disable`은 코드를 묻지 않는다. 먼저 `Verify`로 코드를 확인한다. 필수 역할 사용자가 `Disable`한 뒤에도 이미 받은 토큰은 만료될 때까지 통하고, 다음 로그인은 등록부터 한다.
+- `secret`, `otpauth-uri`, `backup-codes`는 응답에 한 번만 싣고 저장하거나 기록하지 않는다.
+
+```tangdown
+- `VerifyMFA` 을 한다면
+  1. `current-claim` 은 필수다
+  2. {id: 맥락["current-claim"]["id"]} 로 `모델`.`UserFindByID` 해서 {result: 맥락["users"]} 에 쓴다
+  3. `VerifyMFA 계정 확인` 이 아니면 {code: 401, message: "Invalid code"} 로 `error`.`Response` 한다
+  4. {claims: {id: 맥락["users"]["id"], email: 맥락["users"]["email"], role: 맥락["users"]["role"]}, code: 맥락["request"]["code"]} 로 `mfa`.`Verify` 해서 {failed: 맥락["mfa"]["failed"], claims: 맥락["mfa"]["claims"]} 에 쓴다
+  5. `VerifyMFA 실패` 면 {code: 401, message: "Invalid code"} 로 `error`.`Response` 한다
+  6. {claims: 맥락["mfa"]["claims"]} 로 `인증`.`IssueToken` 해서 {access-token: 맥락["token"]} 에 쓴다
+  7. {access-token: 맥락["token"]} 로 `response`.`JSON` 한다
+```
+
+필요한 표와 쿼리, 트랜잭션, 남는 위험은 manifest GRAMMAR.md의 "2단계 인증"에 있다.
 
 `yongol/async`의 do는 부르는 즉시 WebSocket 프레임을 보낸다. 업무의 트랜잭션이 커밋되기 전에도 나가고, 뒤에 롤백해도 취소되지 않는다. `큐`.`Publish`는 프로세스 안 메모리 큐에 넣는 것이라 이와 별개다.
 

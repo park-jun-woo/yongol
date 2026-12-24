@@ -84,9 +84,14 @@ func BearerAuth() StrictMiddlewareFunc {
 				}
 			}
 {{- end}}
-			claims, ok := verify(accessToken(c))
+			{{if .MFA}}id, ok := authenticate(c, operationID)
+			if id.unfinished {
+				mfaRequired(c)
+				return nil, nil
+			}
+			claims := id.claims{{else}}claims, ok := verify(accessToken(c)){{end}}
 			{{if .SessionChecks}}
- if (sessionChecks[operationID] || (sessionChecks["*"] && !publicOps[operationID])) {
+ if (sessionChecks[operationID] || (sessionChecks["*"] && !publicOps[operationID]{{if .MFA}} && !id.restricted(){{end}})) {
  if !ok || claims["sid"]==nil {c.AbortWithStatus(http.StatusUnauthorized);return nil,nil}
  valid,err:=sessionValid(c,claims)
  if err!=nil {c.AbortWithStatus(http.StatusServiceUnavailable);return nil,nil}
@@ -176,11 +181,11 @@ func accessToken(c *gin.Context) string {
 	return bearer
 }
 
-// verify checks token with tangstd auth.VerifyToken and returns the
+// {{if .MFA}}tokenClaims{{else}}verify{{end}} checks token with tangstd auth.VerifyToken and returns the
 // manifest claims under kebab-case keys. The claims are read again from the
 // verified payload with convert.Decode so integer claims (ids) stay exact
 // int64 instead of float64.
-func verify(token string) (map[string]any, bool) {
+func {{if .MFA}}tokenClaims{{else}}verify{{end}}(token string) (map[string]any, bool) {
 	if token == "" {
 		return nil, false
 	}
@@ -203,7 +208,8 @@ func verify(token string) (map[string]any, bool) {
 	for key, kebab := range claimKeys {
 		claims[kebab] = raw[key]
 	}
-	{{if .SessionChecks}}claims["sid"]=raw["sid"]{{end}}
+	{{if .SessionChecks}}claims["sid"]=raw["sid"]{{end}}{{if .MFA}}
+	claims["typ"], claims["amr"] = raw["typ"], raw["amr"]{{end}}
  return claims, true
 }
 {{- define "claim-key"}}{{if .Detached}}"current-claim"{{else}}service.CurrentClaimKey{{end}}{{end}}

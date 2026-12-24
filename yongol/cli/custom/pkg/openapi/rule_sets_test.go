@@ -16,7 +16,7 @@ func TestRuleSets(t *testing.T) {
 	for _, r := range sets["3.1.0"] {
 		names = append(names, r.name)
 	}
-	if want := []string{"spec", "extensions", "path-param-repeat", "path-param-conflict", "required-undeclared", "error-body-missing", "error-body-fields", "password-min-length", "email-format"}; !slices.Equal(names, want) {
+	if want := []string{"spec", "extensions", "path-param-repeat", "path-param-conflict", "required-undeclared", "error-body-missing", "error-body-fields", "password-min-length", "email-format", "token-type"}; !slices.Equal(names, want) {
 		t.Errorf("3.1.0 rules: %v, want %v", names, want)
 	}
 }

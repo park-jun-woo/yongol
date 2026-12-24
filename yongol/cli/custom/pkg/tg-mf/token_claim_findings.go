@@ -12,12 +12,17 @@ import (
 )
 
 // tokenClaimFindings returns a finding per key of a claims object literal
-// (tokenClaims) of d that is not in keys, at the key.
-func tokenClaimFindings(d *tangdown.Document, keys []string, enabled bool) []finding {
+// (tokenClaims) of d that is not in keys, at the key. The dos of yongol/mfa
+// count with two-factor login on (twoFactor).
+func tokenClaimFindings(d *tangdown.Document, keys []string, enabled, twoFactor bool) []finding {
 	auth := seeAliases(d.AST, "tangstd/auth")
+	var mfa map[string]bool
+	if twoFactor {
+		mfa = seeAliases(d.AST, tangdown.PathMFA)
+	}
 	var out []finding
 	for _, e := range docExecs(d.AST) {
-		for _, it := range tokenClaims(e, auth) {
+		for _, it := range append(tokenClaims(e, auth, tokenFuncs), tokenClaims(e, mfa, mfaFuncs)...) {
 			ctx := tangine.NewContext()
 			ctx.Set("auth", enabled)
 			ctx.Set("claims", keys)

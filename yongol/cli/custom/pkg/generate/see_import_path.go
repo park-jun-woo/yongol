@@ -43,6 +43,8 @@ func seeImportPath(pkg, dir, module, app string, groups map[string][]*tangdown.D
 		return module + "/internal/apikey", true
 	case pkg == tangdown.PathOIDC:
 		return module + "/internal/oidc", true
+	case pkg == tangdown.PathMFA:
+		return module + "/internal/mfa", true
 	case strings.HasPrefix(pkg, stdPrefix):
 		return "", false // TANGDOWN resolves logical standard packages for the target language.
 	case strings.HasPrefix(pkg, tangdownPrefix):
