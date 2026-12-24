@@ -1,0 +1,49 @@
+# Diagnostic codes of the yongl command line itself (pkg/cli). YGC is not
+# an SSOT: these codes report how yongl was called (an unknown SSOT or
+# command, wrong arguments or flags, an unknown code to explain), never a
+# problem in a specs file. A PATH that cannot be read is not here: it is
+# the read code of the SSOT being checked (FTP-001, OAP-001, ...).
+# codes_gen.go is generated from this file (diagnostic.GenerateCodes). Every code is
+# check level (C = CLI); yongl prints them on stderr and exits 2.
+
+- code: YGC-001
+  name: CodeUnknownCommand
+  summary: yongl command line names an unknown SSOT, or a command that SSOT does not have
+  explain: |
+    The first argument names neither an SSOT (features, manifest, hurl,
+    style, stml, openapi, tangdown, ddl, models) nor a command (help, check,
+    gen, import, explain), or the second argument is not a command of that SSOT
+    (check, help, grammar, codes).
+  example:
+    bad: yongl opnapi check specs
+    good: yongl openapi check specs
+  fix: Run `yongl help` for the SSOTs and `yongl <SSOT> help` for their commands.
+
+- code: YGC-002
+  name: CodeArguments
+  summary: yongl command got the wrong number of arguments, or a flag it does not know or cannot read
+  explain: |
+    The command got the wrong number of arguments (check takes exactly one
+    PATH, gen two PATHs (specs, artifacts), import two PATHs (OpenAPI
+    document, package folder), explain one CODE, an SSOT's help,
+    grammar and codes none) or a flag it does not know or cannot read.
+    The message carries the error text of cobra (pflag) as is, e.g.
+    `unknown flag: --jsn`.
+  example:
+    bad: yongl openapi check --jsn specs
+    good: yongl openapi check --json specs
+  fix: Run `yongl help` for the arguments and flags of check, gen, import and explain, and `yongl <SSOT> help` for those of an SSOT's commands.
+
+- code: YGC-003
+  name: CodeUnknownCode
+  summary: yongl explain was given a CODE that no SSOT, cross check, user code (TS) nor yongl itself defines
+  explain: |
+    `yongl explain CODE` looks the code up in the codes of every SSOT, of
+    the cross checks, of the user Go code (TS) and of yongl itself; the
+    case does not matter. None has this one: it is mistyped, a legacy name
+    (the legacy names are listed under each new code), or a tangdown engine
+    code (TGP, TGV, TGL), which tangdown's DIAGNOSTICS.ko.md describes.
+  example:
+    bad: yongl explain OAP-999
+    good: yongl explain OAP-001
+  fix: Run `yongl <SSOT> codes` to list the codes of an SSOT.

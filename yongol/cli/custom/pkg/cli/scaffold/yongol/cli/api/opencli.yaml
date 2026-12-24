@@ -1,0 +1,7 @@
+opencliVersion: 1.0.0-alpha.16
+info: {title: "{{name}}", version: "0.1.0", binary: "{{name}}"}
+commands:
+  "{{name}}":
+    kind: action
+    summary: CLI를 실행한다.
+    x-tangdown: Run

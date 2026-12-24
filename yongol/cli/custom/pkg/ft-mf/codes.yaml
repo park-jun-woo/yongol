@@ -1,0 +1,55 @@
+# Diagnostic codes of the Features ↔ Manifest cross check: the single
+# source of the code constants (codes_gen.go), the summaries, the explain
+# text and each rule's basis. V = validate (check). The rules read the
+# features catalogs of every app (yongol/<app>/features.yaml) and the
+# shared manifest.yaml; rules.go pairs each code with its detector.
+#
+# Each example holds the SSOTs in one string, one file after another: a
+# line "=== <path>" starts the file at that path. manifest.yaml is the
+# manifest, <app>/features.yaml the features catalog of app <app>.
+
+- code: FTMFV-001
+  summary: backend.rate_limit key is not the op of any features catalog, so the generated backend limits nothing for it
+  legacy: SEC-05
+  explain: |
+    A backend.rate_limit key is an operationId. The generated backend
+    keeps one limiter per key and looks it up by the operationId of the
+    request (middleware.RateLimit, shared by the route groups of every
+    app), so a key that is no operation never matches a request: the
+    limit is silently not applied. Every key is the op of a features op of
+    some app (the features ops are the OpenAPI operationIds, FTOAV-001 and
+    FTOAV-002; operationIds are unique across apps, OAV-008). The match is
+    case-sensitive. The diagnostic is at the key.
+  example:
+    bad: |
+      === manifest.yaml
+      backend:
+        rate_limit:
+          login: {rate: 5, period: 1m}
+      === shop/features.yaml
+      features:
+        - id: account
+          name: 계정
+          desc: 로그인한다
+          ops:
+            - op: Login
+              path: POST /login
+              desc: 로그인한다
+              public: true
+    good: |
+      === manifest.yaml
+      backend:
+        rate_limit:
+          Login: {rate: 5, period: 1m}
+      === shop/features.yaml
+      features:
+        - id: account
+          name: 계정
+          desc: 로그인한다
+          ops:
+            - op: Login
+              path: POST /login
+              desc: 로그인한다
+              public: true
+  fix: Write the operationId of the op exactly (PascalCase, as in features and OpenAPI), or remove the entry when the operation is gone.
+  basis: "구 yongol SEC-05(rate_limit 키 ↔ OpenAPI operationId)를 옮겼다. 새 구조에서는 OpenAPI 대신 features op(FTOAV-001·002가 operationId와 같음을 보장)와 맞대고, 백엔드가 하나이고 요청 제한 미들웨어가 모든 app 라우트 그룹에 같이 걸리므로(generate/templates/main.go.tmpl, rate_limit.go.tmpl) 모든 app의 op 합집합을 본다. MFV-024는 Login 키가 있는지만 보고 그 op가 실제로 있는지는 보지 않으며, 생성기는 키를 그대로 쓴다(generate/rate_limits_for.go)."

@@ -1,0 +1,38 @@
+//ff:func feature=orchestrator type=parser control=sequence
+//ff:what App.readContracts — app 폴더에서 선언된 종류의 계약을 모두 읽는다(복합에서 없는 계약은 건너뛴다: 빠진 것은 MFV-077)
+package yongol
+
+import (
+	"path/filepath"
+
+	"github.com/park-jun-woo/yongol/pkg/manifest"
+	"github.com/park-jun-woo/yongol/pkg/openapi"
+	"github.com/park-jun-woo/yongol/pkg/opencli"
+	"github.com/tangine/tangstd/go/pkg/diagnostic"
+)
+
+// readContracts reads the contracts eff declares from the app folder
+// <specs>/<name> into a, with their presences. An app may lack an OpenAPI
+// document. An app without api/opencli.yaml is OCP-001 when that is the
+// one declared contract; with several, each app holds what it needs.
+func (a *App) readContracts(specs, name string, eff *manifest.Effective) []diagnostic.Diagnostic {
+	dir := filepath.Join(specs, name)
+	var out []diagnostic.Diagnostic
+	if eff.Has(manifest.ControllerOpenAPI) {
+		a.Presences[KindOpenAPI] = presenceOf(filepath.Join(dir, filepath.FromSlash(manifest.AppOpenAPI)))
+		docs, ds := openapi.ParseApps(specs, []string{name})
+		a.OpenAPI = docs[name]
+		out = append(out, ds...)
+	}
+	if !eff.Has(manifest.ControllerOpenCLI) {
+		return out
+	}
+	path := filepath.Join(dir, filepath.FromSlash(manifest.AppOpenCLI))
+	a.Presences[KindOpenCLI] = presenceOf(path)
+	if eff.Mixed() && a.Presences[KindOpenCLI] == SSOTAbsent {
+		return out
+	}
+	doc, ds := opencli.ParseFile(path)
+	a.OpenCLI = doc
+	return append(out, ds...)
+}

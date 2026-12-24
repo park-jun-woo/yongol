@@ -1,0 +1,490 @@
+# Diagnostic codes of the STML ↔ Manifest cross check: the single source
+# of the code constants (codes_gen.go), the summaries, the explain text and
+# each rule's basis. V = validate (check), L = lint. The rules read the
+# STML site of every app (yongol/<app>/frontend), the OpenAPI document of
+# the same app (yongol/<app>/api/openapi.yaml; it tells which operations
+# need a token) and the shared manifest.yaml; rules.go pairs each code
+# with its detector.
+#
+# Each example holds the SSOTs in one string, one part after another: a
+# line "=== <path>" starts the part at that path. manifest.yaml is the
+# manifest, <app>/frontend the STML site of app <app>, written as in the
+# examples of the stml module (lines up to the first "<!-- path -->" line
+# belong to page.html, such a line starts the file at path), and
+# <app>/api/openapi.yaml the OpenAPI document of the app.
+# code_examples_test.go parses them all: bad must report the code, good
+# must report nothing here and nothing in stml.Check.
+
+- code: STMFV-001
+  summary: a bearer or hybrid app's pages call an operation that needs a token, but no action saves the token to ctx["session"][token_field]
+  legacy: TM-22
+  explain: |
+    The generated frontend sends the access token on every operation
+    whose effective OpenAPI security is not empty, and it has a token only
+    after an action wrote it: data-out of the sign-in action maps the
+    token in the response to ctx["session"][<frontend.auth.token_field>].
+    In an app whose effective auth mode (its auth_mode, else
+    backend.auth.mode) is bearer or hybrid, a site that calls such an
+    operation (fetch, action or data-logout, in a page or a layout) but
+    never saves the token is refused on every one of those calls. The
+    diagnostic is at the first such call of the app, once per app. A
+    session write of a field that is neither token_field nor
+    refresh_field is STMFV-003's and counts as a token write here.
+  example:
+    bad: |
+      === manifest.yaml
+      backend:
+        auth: {type: jwt, mode: bearer}
+      frontend:
+        auth: {token_field: access_token}
+      === blog/frontend
+      <main data-route="/posts" data-access="auth">
+        <section data-fetch="ListPosts" data-out='ctx["posts"]'></section>
+        <section data-component="post-list" data-in='{posts: ctx["posts"]}'></section>
+      </main>
+      <!-- components/post-list.yaml -->
+      props:
+        posts: {type: array, items: {type: string}}
+      required: [posts]
+      <!-- components/post-list.tsx -->
+      export function PostList() { return null }
+      === blog/api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      security:
+        - bearerAuth: []
+      paths:
+        /posts:
+          get:
+            operationId: ListPosts
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {type: array, items: {type: string}}
+      components:
+        securitySchemes:
+          bearerAuth: {type: http, scheme: bearer}
+    good: |
+      === manifest.yaml
+      backend:
+        auth: {type: jwt, mode: bearer}
+      frontend:
+        auth: {token_field: access_token}
+      === blog/frontend
+      <main data-route="/posts" data-access="auth">
+        <section data-fetch="ListPosts" data-out='ctx["posts"]'></section>
+        <section data-component="post-list" data-in='{posts: ctx["posts"]}'></section>
+      </main>
+      <!-- login.html -->
+      <main data-route="/login" data-access="guest">
+        <form data-component="login-form" data-out='{submit: ctx["login"]}'></form>
+        <section data-action="Login" data-in='ctx["login"]' data-out='{access_token: ctx["session"]["access_token"]}'></section>
+      </main>
+      <!-- components/post-list.yaml -->
+      props:
+        posts: {type: array, items: {type: string}}
+      required: [posts]
+      <!-- components/post-list.tsx -->
+      export function PostList() { return null }
+      <!-- components/login-form.yaml -->
+      events:
+        submit:
+          type: object
+          properties:
+            email: {type: string}
+          required: [email]
+      <!-- components/login-form.tsx -->
+      export function LoginForm() { return null }
+      === blog/api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      security:
+        - bearerAuth: []
+      paths:
+        /login:
+          post:
+            operationId: Login
+            security: []
+            requestBody:
+              required: true
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      email: {type: string}
+                    required: [email]
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      properties:
+                        access_token: {type: string}
+        /posts:
+          get:
+            operationId: ListPosts
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {type: array, items: {type: string}}
+      components:
+        securitySchemes:
+          bearerAuth: {type: http, scheme: bearer}
+  fix: Map the token of the sign-in action's response to ctx["session"][<frontend.auth.token_field>] in its data-out (declare frontend.auth.token_field when absent).
+  basis: "구 yongol TM-22(bearer 모드에서 보호 op를 부르는데 토큰 캡처가 없음)를 옮겼다. 인증 방식은 app의 실효 auth_mode(없으면 backend.auth.mode)로 보고, 보호 op는 OpenAPI 실효 보안이 빈 목록이 아닌 op(생성기 publicOps와 같은 판정)로 본다. 옛 data-capture는 새 STML에서 action data-out의 ctx[\"session\"][필드] 쓰기다(stml GRAMMAR.md). hybrid도 넣었다: 생성된 프런트는 인증 방식과 상관없이 JS가 가진 access 토큰으로만 로그인 상태를 알고 Bearer 머리글을 붙인다(stml/react/templates/runtime.ts.tmpl, client.ts.tmpl)."
+
+- code: STMFV-002
+  summary: a data-roles value of the sitemap or a page root is not a role of manifest.yaml
+  legacy: TM-46
+  explain: |
+    Every role named by data-roles, on a sitemap block or item or on a
+    page root, is a role of the project: declared under the root roles of
+    manifest.yaml, or reserved (guest, signed, admin). The generated guard
+    and menu compare the role claim with these names literally, so a
+    misspelled role shuts every user out of the page. The diagnostic is
+    at the block or item, or at the data-roles value of the page root;
+    roles a page takes from the sitemap are reported at the sitemap.
+  example:
+    bad: |
+      === manifest.yaml
+      roles:
+        - {id: editor, desc: 글을 고친다}
+      === blog/frontend
+      <main data-route="/posts" data-access="auth" data-roles="editr">
+      </main>
+    good: |
+      === manifest.yaml
+      roles:
+        - {id: editor, desc: 글을 고친다}
+      === blog/frontend
+      <main data-route="/posts" data-access="auth" data-roles="editor">
+      </main>
+  fix: Write a role declared under the root roles of manifest.yaml (or guest, signed, admin), or declare the role there.
+  basis: "구 yongol TM-46(사이트맵 data-roles 값이 manifest 역할에 없음)을 옮겼다. 새 STML은 페이지 뿌리에도 data-roles를 쓸 수 있어(stml GRAMMAR.md) 뿌리에 직접 쓴 값도 본다. 역할 어휘는 manifest 루트 roles와 예약 역할 guest·signed·admin이다(manifest GRAMMAR.md 역할, RULES.md의 교차 규칙 후보 \"화면 data-roles ⊆ roles\")."
+
+- code: STMFV-003
+  summary: an action writes a ctx["session"] field that is neither frontend.auth.token_field nor refresh_field
+  legacy: XON-60
+  explain: |
+    The generated session keeps two values: the access token, written to
+    ctx["session"][<frontend.auth.token_field>], and the refresh token,
+    written to ctx["session"][<frontend.auth.refresh_field>]. A session
+    write of any other field (or of ctx["session"] itself, or any write
+    when frontend.auth is absent) has nowhere to go and the frontend
+    generator stops on it. The diagnostic is at the ctx reference. That
+    the response has the field written is STOAV-017's.
+  example:
+    bad: |
+      === manifest.yaml
+      frontend:
+        auth: {token_field: access_token}
+      === blog/frontend
+      <main data-route="/login">
+        <form data-component="login-form" data-out='{submit: ctx["login"]}'></form>
+        <section data-action="Login" data-in='ctx["login"]' data-out='{access_token: ctx["session"]["token"]}'></section>
+      </main>
+      <!-- components/login-form.yaml -->
+      events:
+        submit:
+          type: object
+          properties:
+            email: {type: string}
+          required: [email]
+      <!-- components/login-form.tsx -->
+      export function LoginForm() { return null }
+      === blog/api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /login:
+          post:
+            operationId: Login
+            requestBody:
+              required: true
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      email: {type: string}
+                    required: [email]
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      properties:
+                        access_token: {type: string}
+    good: |
+      === manifest.yaml
+      frontend:
+        auth: {token_field: access_token}
+      === blog/frontend
+      <main data-route="/login">
+        <form data-component="login-form" data-out='{submit: ctx["login"]}'></form>
+        <section data-action="Login" data-in='ctx["login"]' data-out='{access_token: ctx["session"]["access_token"]}'></section>
+      </main>
+      <!-- components/login-form.yaml -->
+      events:
+        submit:
+          type: object
+          properties:
+            email: {type: string}
+          required: [email]
+      <!-- components/login-form.tsx -->
+      export function LoginForm() { return null }
+      === blog/api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /login:
+          post:
+            operationId: Login
+            requestBody:
+              required: true
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      email: {type: string}
+                    required: [email]
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      properties:
+                        access_token: {type: string}
+  fix: Write the token to ctx["session"][<token_field>] and the refresh token to ctx["session"][<refresh_field>] (declared under frontend.auth); put any other result in another ctx key.
+  basis: "구 yongol XON-60(frontend.auth token_field·refresh_field가 OpenAPI 2xx 응답에 있는가, refresh_op가 있는가)의 새 꼴이다. 새 STML에서 세션 필드 이름은 action data-out의 ctx[\"session\"][필드]로 적고, 생성기는 그 필드가 token_field나 refresh_field가 아니면 멈춘다(stml/react/session_member.go). 응답에 그 키가 있는지는 STOAV-017이 이미 본다(data-out 이름 ↔ 2xx 응답 맨 위 필드). refresh_op 쪽은 옮기지 않았다(제안)."
+
+- code: STMFV-004
+  summary: "the frontend is on, but an app's frontend folder has no STML page"
+  legacy: XMO-11
+  explain: |
+    With the frontend on (frontend.enabled is not false) every app gets a
+    generated frontend built from the pages of yongol/<app>/frontend. An
+    app whose frontend folder has no page (*.html with data-route; only
+    layouts, components or a sitemap, or nothing) gives a frontend with
+    no screen at all. A missing folder is STP-001's. The diagnostic is at
+    the frontend folder.
+  example:
+    bad: |
+      === manifest.yaml
+      roles: []
+      === blog/frontend
+      <!-- components/app-header.yaml -->
+      props: {}
+      <!-- components/app-header.tsx -->
+      export function AppHeader() { return null }
+      === blog/api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths: {}
+    good: |
+      === manifest.yaml
+      roles: []
+      === blog/frontend
+      <main data-route="/">
+        <header data-component="app-header"></header>
+      </main>
+      <!-- components/app-header.yaml -->
+      props: {}
+      <!-- components/app-header.tsx -->
+      export function AppHeader() { return null }
+      === blog/api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths: {}
+  fix: "Write the app's pages in its frontend folder, or turn the frontend off with frontend.enabled: false."
+  except:
+    - "the frontend is off (frontend.enabled false): no app has a site"
+  why: "단순: 프런트가 있는 app마다 페이지 수가 0인지 본다(if 1단계)"
+  basis: "구 yongol XMO-11(프런트엔드 ON인데 STML 페이지가 하나도 없음, 오류)을 옮겼다. 사용자 결정(history 29866, 2026-06-05): \"STML이 0개여도 ERROR, manifest.yaml에서 프론트엔드 미사용 선언 가능함.\" 새 구조에서 미사용 선언은 frontend.enabled: false이고, 이때는 app에 사이트가 없어 이 규칙이 돌지 않는다. 폴더가 아예 없으면 STP-001이 잡는다."
+
+- code: STMFL-001
+  summary: a bearer or hybrid app saves the token but nothing uses it, or has sign-in pages but never saves the token
+  legacy: TM-21
+  explain: |
+    For an app whose effective auth mode is bearer or hybrid and whose
+    pages and layouts call no operation that needs a token (that case is
+    STMFV-001): pages whose effective access is auth are shown by the
+    generated guard only when an access token is saved, so pages with
+    access auth but no write to ctx["session"][<token_field>] are never
+    shown (the diagnostic is at the first such page); and a token write
+    that neither a call nor such a page uses is likely left over (the
+    diagnostic is at the write).
+  example:
+    bad: |
+      === manifest.yaml
+      backend:
+        auth: {type: jwt, mode: bearer}
+      frontend:
+        auth: {token_field: access_token}
+      === blog/frontend
+      <main data-route="/me" data-access="auth">
+      </main>
+    good: |
+      === manifest.yaml
+      backend:
+        auth: {type: jwt, mode: bearer}
+      frontend:
+        auth: {token_field: access_token}
+      === blog/frontend
+      <main data-route="/me" data-access="auth">
+      </main>
+      <!-- login.html -->
+      <main data-route="/login" data-access="guest">
+        <form data-component="login-form" data-out='{submit: ctx["login"]}'></form>
+        <section data-action="Login" data-in='ctx["login"]' data-out='{access_token: ctx["session"]["access_token"]}'></section>
+      </main>
+      <!-- components/login-form.yaml -->
+      events:
+        submit:
+          type: object
+          properties:
+            email: {type: string}
+          required: [email]
+      <!-- components/login-form.tsx -->
+      export function LoginForm() { return null }
+      === blog/api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /login:
+          post:
+            operationId: Login
+            requestBody:
+              required: true
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      email: {type: string}
+                    required: [email]
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      properties:
+                        access_token: {type: string}
+  fix: Save the token of the sign-in action to ctx["session"][<token_field>]; or, when nothing needs sign-in, drop the session write.
+  basis: "구 yongol TM-21(bearer 모드에서 토큰 캡처가 없거나, 캡처는 있는데 보호 op를 부르는 화면이 없음)을 옮겼다. 보호 op 호출이 있는데 토큰을 안 쓰는 경우는 STMFV-001(옛 TM-22)이 맡으므로 여기서는 보호 호출이 없는 app만 본다. 토큰 쓰임에 data-access=auth 페이지를 넣었다: 생성된 가드는 JS의 access 토큰이 있을 때만 그 페이지를 보여 준다(stml/react/guard_source.go, templates/runtime.ts.tmpl)."
+
+- code: STMFL-002
+  summary: frontend.auth.refresh_field is declared, but an app that saves the token never writes ctx["session"][refresh_field]
+  legacy: TM-59
+  explain: |
+    With frontend.auth.refresh_field declared, the generated session
+    renews the access token by sending the saved refresh token to
+    refresh_op. An app that saves the token but no action of which writes
+    ctx["session"][<refresh_field>] has no refresh token, so its users are
+    signed out when the access token expires. The diagnostic is at the
+    app's first token write.
+  example:
+    bad: |
+      === manifest.yaml
+      frontend:
+        auth: {token_field: access_token, refresh_field: refresh_token, refresh_op: Refresh}
+      === blog/frontend
+      <main data-route="/login">
+        <form data-component="login-form" data-out='{submit: ctx["login"]}'></form>
+        <section data-action="Login" data-in='ctx["login"]' data-out='{access_token: ctx["session"]["access_token"]}'></section>
+      </main>
+      <!-- components/login-form.yaml -->
+      events:
+        submit:
+          type: object
+          properties:
+            email: {type: string}
+          required: [email]
+      <!-- components/login-form.tsx -->
+      export function LoginForm() { return null }
+      === blog/api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /login:
+          post:
+            operationId: Login
+            requestBody:
+              required: true
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      email: {type: string}
+                    required: [email]
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      properties:
+                        access_token: {type: string}
+                        refresh_token: {type: string}
+    good: |
+      === manifest.yaml
+      frontend:
+        auth: {token_field: access_token, refresh_field: refresh_token, refresh_op: Refresh}
+      === blog/frontend
+      <main data-route="/login">
+        <form data-component="login-form" data-out='{submit: ctx["login"]}'></form>
+        <section data-action="Login" data-in='ctx["login"]' data-out='{access_token: ctx["session"]["access_token"], refresh_token: ctx["session"]["refresh_token"]}'></section>
+      </main>
+      <!-- components/login-form.yaml -->
+      events:
+        submit:
+          type: object
+          properties:
+            email: {type: string}
+          required: [email]
+      <!-- components/login-form.tsx -->
+      export function LoginForm() { return null }
+      === blog/api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /login:
+          post:
+            operationId: Login
+            requestBody:
+              required: true
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      email: {type: string}
+                    required: [email]
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      properties:
+                        access_token: {type: string}
+                        refresh_token: {type: string}
+  fix: Also write the refresh token of the sign-in action to ctx["session"][<refresh_field>], or remove refresh_field and refresh_op when the session is not renewed.
+  basis: "구 yongol TM-59(refresh_field를 선언했는데 auth.refresh 캡처가 없음)를 옮겼다. 옛 data-capture는 새 STML에서 action data-out의 ctx[\"session\"][refresh_field] 쓰기다. 토큰을 쓰는 app마다 본다(app마다 따로 생성되는 프런트). 생성된 런타임은 저장된 refresh 토큰이 없으면 갱신하지 못하고 세션을 끝낸다(stml/react/templates/runtime.ts.tmpl)."

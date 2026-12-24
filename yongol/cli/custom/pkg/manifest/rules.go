@@ -1,0 +1,105 @@
+package manifest
+
+// rules pairs each diagnostic with its detector. withCodeMeta reads the
+// descriptive metadata from codes.yaml and resolves the exemption and
+// priority edges from ManifestRelations before deriving the graph route.
+var rules = withCodeMeta([]rule{
+	{ID: CodeMFV001, Detect: mh01APIVersion},
+	{ID: CodeMFV002, Detect: mh02Kind},
+	{ID: CodeMFV003, Detect: mh03MetadataName},
+	{ID: CodeMFV004, Detect: mh04BackendModule},
+	{ID: CodeMFV005, Detect: mh05BackendStack},
+	{ID: CodeMFV053, Detect: mh06MetadataTitle},
+	{ID: CodeMFV054, Detect: mh07BrandPath},
+	{ID: CodeMFV055, Detect: mh08BrandExt},
+	{ID: CodeMFV057, Detect: mh09FeaturesPath},
+	{ID: CodeMFV060, Detect: mh10TangdownLocale},
+	{ID: CodeMFV061, Detect: mh11LogoRequired},
+	{ID: CodeMFV062, Detect: mh12BrandRead},
+	{ID: CodeMFV063, Detect: mh13BrandName},
+	{ID: CodeMFV064, Detect: mh14BrandSize},
+	{ID: CodeMFV065, Detect: mh15BrandSVG},
+	{ID: CodeMFL015, Detect: mh16LogoSmall},
+	{ID: CodeMFV075, Detect: mh17Controller},
+
+	{ID: CodeMFV006, Detect: ma01AuthMissing},
+	{ID: CodeMFV007, Detect: ma02AuthType},
+	{ID: CodeMFV008, Detect: ma03SecretLiteral},
+	{ID: CodeMFV009, Detect: ma04SecretEnvName},
+	{ID: CodeMFV010, Detect: ma05AuthModeEnum},
+	{ID: CodeMFV011, Detect: ma06UserTable},
+	{ID: CodeMFV012, Detect: ma07ClaimsEmpty},
+	{ID: CodeMFV013, Detect: ma08ClaimType},
+	{ID: CodeMFV014, Detect: ma09ReservedClaimKey},
+	{ID: CodeMFV015, Detect: ma10DuplicateClaimKey},
+	{ID: CodeMFV016, Detect: ma11ClaimFieldName},
+	{ID: CodeMFV017, Detect: ma12RoleClaimShape},
+	{ID: CodeMFL001, Detect: ma13IDClaim},
+	{ID: CodeMFV018, Detect: ma16SameSite},
+	{ID: CodeMFL004, Detect: ma17CookiePrefix},
+	{ID: CodeMFV019, Detect: ma18FrontendStore},
+	{ID: CodeMFV020, Detect: ma19RoleField},
+
+	{ID: CodeMFV021, Detect: mt01TokenTTL},
+	{ID: CodeMFL005, Detect: mt02AccessTTLLong},
+	{ID: CodeMFL006, Detect: mt03RefreshNotLonger},
+
+	{ID: CodeMFV022, Detect: ms01CSRFOffCookie},
+	{ID: CodeMFL007, Detect: ms02CSRFOffBearer},
+
+	{ID: CodeMFV023, Detect: mr01RateLimitMissing},
+	{ID: CodeMFV024, Detect: mr02LoginMissing},
+	{ID: CodeMFV025, Detect: mr03Rate},
+	{ID: CodeMFV026, Detect: mr04Period},
+	{ID: CodeMFV027, Detect: mr05Key},
+	{ID: CodeMFL008, Detect: mr06NoTrustedProxy},
+
+	{ID: CodeMFV028, Detect: mm01EncryptKeyEnv},
+	{ID: CodeMFV029, Detect: mm02Durations},
+	{ID: CodeMFV030, Detect: mm03Counts},
+	{ID: CodeMFV031, Detect: mm04RequiredRoles},
+	{ID: CodeMFV032, Detect: mm05Claims},
+	{ID: CodeMFL009, Detect: mm06RestrictedTTL},
+	{ID: CodeMFL010, Detect: mm07PreviousKey},
+
+	{ID: CodeMFV033, Detect: mx01Port},
+	{ID: CodeMFV034, Detect: mx02Sizes},
+	{ID: CodeMFV035, Detect: mx03TrustedProxies},
+
+	{ID: CodeMFV036, Detect: mc01WildcardCredentials},
+	{ID: CodeMFL011, Detect: mc02CORSIgnored},
+	{ID: CodeMFV037, Detect: mc03MaxAge},
+
+	{ID: CodeMFL012, Detect: msh01CSPPermissive},
+	{ID: CodeMFL013, Detect: msh02HSTSShort},
+	{ID: CodeMFV038, Detect: msh03Profile},
+	{ID: CodeMFV039, Detect: msh04FrameOptions},
+
+	{ID: CodeMFV040, Detect: mo01MetricsPath},
+	{ID: CodeMFV041, Detect: mo02Exporter},
+	{ID: CodeMFV042, Detect: mo03SampleRate},
+	{ID: CodeMFV043, Detect: mo04Buckets},
+
+	{ID: CodeMFV044, Detect: mb01BuiltinBackend},
+	{ID: CodeMFL014, Detect: mb02S3Bucket},
+
+	{ID: CodeMFV045, Detect: md04RoutePrefixUnique},
+	{ID: CodeMFV046, Detect: md05AuthMode},
+	{ID: CodeMFV047, Detect: md07RoutePrefixSlash},
+	{ID: CodeMFV066, Detect: md09AppFolder},
+	{ID: CodeMFV067, Detect: md10AppName},
+	{ID: CodeMFV068, Detect: md11SingleSiteLayout},
+	{ID: CodeMFV069, Detect: md12AppDomains},
+	{ID: CodeMFV070, Detect: md13DomainsUnique},
+	{ID: CodeMFV074, Detect: md14AppRoles},
+	{ID: CodeMFV077, Detect: md15ContractMissing},
+
+	{ID: CodeMFV071, Detect: mro01RolesMissing},
+	{ID: CodeMFV072, Detect: mro02RoleEntry},
+	{ID: CodeMFV073, Detect: mro03RoleDuplicate},
+
+	{ID: CodeMFV052, Detect: mfe01Stack},
+	{ID: CodeMFV058, Detect: mfe03EnabledMissing},
+	{ID: CodeMFV059, Detect: mfe04Required},
+	{ID: CodeMFV076, Detect: mfe05OpenCLI},
+})

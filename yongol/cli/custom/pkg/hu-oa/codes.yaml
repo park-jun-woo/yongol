@@ -1,0 +1,600 @@
+# Diagnostic codes of the Hurl ↔ OpenAPI cross check: the single source
+# of the code constants (codes_gen.go), the summaries, the explain text
+# and each rule's basis. V = validate (check), L = lint. The rules read
+# only the parsed .hurl files of one app (yongol/<app>/tests) and the
+# OpenAPI document of the same app (yongol/<app>/api/openapi.yaml);
+# rules.go pairs each code with its detector.
+#
+# A request is a call of the generated API when its URL starts with the
+# placeholder {{host}} (GRAMMAR.md of the hurl package: the server address
+# is always {{host}}); other requests (a mock server, an outside site) are
+# not judged. Its path is the rest of the URL up to "?" or "#", split at
+# "/" with empty segments dropped. The path matches an OpenAPI route when
+# both have the same number of segments and each route segment is either
+# a whole path parameter ("{id}") or the same literal text; a path
+# segment holding a placeholder ("{{id}}", "u-{{id}}") matches only a
+# parameter segment, a literal segment ("42", "me") matches both. Among
+# the routes the path matches, the one with the most literal segments
+# wins, ties going to the first in route order (the static route first,
+# as the router does: /users/me before /users/{id}). The request's
+# operation is the matched route's operation for its method. Server URLs
+# are not applied: the generator registers each route as written.
+#
+# An expected status is declared by an operation when its responses have
+# that status, its NXX range or default.
+#
+# Each example holds both SSOTs of one app in one string: the .hurl file
+# after the comment line naming it ("# tests/smoke.hurl"), the OpenAPI
+# document after the comment "# api/openapi.yaml" (both paths under
+# yongol/<app>/).
+
+- code: HUOAV-001
+  summary: Hurl request to {{host}} matches no OpenAPI operation (no route for its path, or no operation for its method)
+  legacy: XOH-01
+  explain: |
+    Every request a test sends to {{host}} calls one OpenAPI operation:
+    its path matches a route (see the matching rule at the top of
+    codes.yaml) and that route declares its method. A path no route
+    matches is reported at the URL; a route without the method is
+    reported at the method, listing the methods the route has. A request
+    that expects 404 or 405 is not reported: it tests the router's own
+    answer for an unknown path or method.
+  example:
+    bad: |
+      # tests/smoke.hurl
+      GET {{host}}/post
+      HTTP 200
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts:
+          get:
+            operationId: ListPosts
+            responses:
+              "200": {description: ok}
+    good: |
+      # tests/smoke.hurl
+      GET {{host}}/posts
+      HTTP 200
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts:
+          get:
+            operationId: ListPosts
+            responses:
+              "200": {description: ok}
+  fix: Correct the method or path of the request to an OpenAPI operation, or declare the operation in OpenAPI.
+  why: "단순: 경로 맞춤 정의 하나(matchRoute)로 고른 경로에 메서드가 있는지만 본다(if 2단계 이내). 404·405를 기대하는 요청은 라우터 응답 시험이라 건너뛴다"
+  basis: "생성기는 OpenAPI operation마다만 라우트를 만든다. 짝이 없는 요청은 생성 서버에서 늘 404·405를 받아, 시험이 기대한 성공·거절을 한 번도 확인하지 못하고 실패하거나(기대 2xx) 엉뚱한 이유로 통과한다(기대 4xx)."
+
+- code: HUOAV-002
+  summary: Hurl expects a status that the called OpenAPI operation does not declare
+  legacy: XOH-02
+  explain: |
+    The status of a response line (HTTP 404) must be declared by the
+    operation the request calls: its responses have that status, its NXX
+    range or default. HTTP * and a request without a response line are
+    not judged. A request that calls no operation is HUOAV-001 and is
+    skipped here. The diagnostic is at the response line and lists the
+    declared statuses.
+  example:
+    bad: |
+      # tests/smoke.hurl
+      GET {{host}}/posts/1
+      HTTP 404
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts/{id}:
+          get:
+            operationId: GetPost
+            parameters:
+              - {name: id, in: path, required: true, schema: {type: integer}}
+            responses:
+              "200": {description: ok}
+    good: |
+      # tests/smoke.hurl
+      GET {{host}}/posts/1
+      HTTP 404
+      GET {{host}}/posts/2
+      HTTP 200
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts/{id}:
+          get:
+            operationId: GetPost
+            parameters:
+              - {name: id, in: path, required: true, schema: {type: integer}}
+            responses:
+              "200": {description: ok}
+              "404": {description: not found, content: {application/json: {schema: {type: object, required: [code, error], properties: {code: {type: string}, error: {type: string}}}}}}
+  fix: Declare the status in the operation's responses, or expect a status the operation declares.
+  why: "단순: 짝지은 operation의 responses에 상태·NXX·default가 있는지만 본다(if 2단계 이내). 짝이 없는 요청은 HUOAV-001이 알리므로 건너뛴다"
+  basis: "생성 다리는 OpenAPI가 선언한 4xx·5xx만 타입 있는 응답으로 내고, 선언하지 않은 상태는 계약 밖으로 직접 쓴다(\"status not declared in OpenAPI\" 경고). 시험이 그 상태를 기대하면 OpenAPI로 만든 클라이언트가 모르는 응답을 정상으로 굳힌다."
+
+- code: HUOAV-003
+  summary: Hurl JSON request body has a top-level key that the operation's request schema does not declare
+  legacy: XOH-03
+  explain: |
+    Each top-level key of a JSON object body must be a property of the
+    operation's application/json request schema (its properties and those
+    of its allOf parts). The check is skipped when the schema does not
+    close its property set: no properties, additionalProperties allowed,
+    oneOf or anyOf. A key holding a placeholder is not judged. A request
+    that expects a 4xx status is not judged: it may send a wrong body on
+    purpose. The diagnostic is at the key.
+  example:
+    bad: |
+      # tests/smoke.hurl
+      POST {{host}}/posts
+      { "title": "a", "body": "b" }
+      HTTP 201
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts:
+          post:
+            operationId: CreatePost
+            requestBody:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      title: {type: string}
+                      content: {type: string}
+            responses:
+              "201": {description: created}
+    good: |
+      # tests/smoke.hurl
+      POST {{host}}/posts
+      { "title": "a", "content": "b" }
+      HTTP 201
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts:
+          post:
+            operationId: CreatePost
+            requestBody:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      title: {type: string}
+                      content: {type: string}
+            responses:
+              "201": {description: created}
+  fix: Use the property name the request schema declares, or declare the property in OpenAPI.
+  why: "단순: 최상위 키가 닫힌 속성 집합에 있는지만 본다(if 2단계 이내). 4xx를 기대하는 요청은 일부러 틀린 본문을 보낼 수 있어 건너뛴다"
+  basis: "생성 서버는 요청 스키마에 없는 키를 말없이 버린다. 시험은 그 값을 보냈다고 믿지만 서버에는 닿지 않아, 그 값에 기대는 단정이 우연히 통과하거나 엉뚱한 이유로 실패한다."
+
+- code: HUOAV-004
+  summary: Hurl sends no body to an operation whose request body is required, yet expects a 2xx status
+  legacy: ""
+  explain: |
+    An operation whose requestBody is required: true rejects a request
+    without a body (400 from request validation). A request with no body,
+    no [Form] and no [Multipart] section that expects a 2xx status to
+    such an operation expects what the server cannot answer. A request
+    that expects any other status may omit the body on purpose and is
+    not judged. The diagnostic is at the method of the request.
+  example:
+    bad: |
+      # tests/smoke.hurl
+      DELETE {{host}}/me
+      HTTP 200
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /me:
+          delete:
+            operationId: DeleteMe
+            requestBody:
+              required: true
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      reauth_token: {type: string}
+            responses:
+              "200": {description: ok}
+    good: |
+      # tests/smoke.hurl
+      DELETE {{host}}/me
+      { "reauth_token": "t" }
+      HTTP 200
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /me:
+          delete:
+            operationId: DeleteMe
+            requestBody:
+              required: true
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      reauth_token: {type: string}
+            responses:
+              "200": {description: ok}
+  fix: Send the request body the operation requires, or expect the status the server gives a request without it.
+  why: "단순: 필수 본문·본문 없음·2xx 기대 세 조건의 곱(if 2단계 이내). 2xx가 아닌 기대는 일부러 본문을 빼는 거절 시험이라 건너뛴다. 짝이 없는 요청은 HUOAV-001 몫"
+  basis: "생성 다리는 필수 본문이 없는 요청을 400으로 거절한다. 시험이 2xx를 기대하면 생성 서버에서 늘 실패하고, 실패 원인이 시험 쪽 누락인데 서버 결함으로 읽힌다(실사용 결함 5: 탈퇴 시나리오가 본문 없이 DeleteMe를 불렀다)."
+
+- code: HUOAV-005
+  summary: Hurl JSON request body leaves out a property the request schema requires, yet expects a 2xx status
+  legacy: ""
+  explain: |
+    Each property listed in required by the operation's application/json
+    request schema (and its allOf parts) must be a top-level key of a
+    JSON object body that expects a 2xx status. A body with a key holding
+    a placeholder is not judged, nor a request without a body (HUOAV-004)
+    or one that expects any other status. The diagnostic is at the body.
+  example:
+    bad: |
+      # tests/smoke.hurl
+      POST {{host}}/login
+      { "email": "a@b.c" }
+      HTTP 200
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /login:
+          post:
+            operationId: Login
+            requestBody:
+              required: true
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    required: [email, password]
+                    properties:
+                      email: {type: string}
+                      password: {type: string}
+            responses:
+              "200": {description: ok}
+    good: |
+      # tests/smoke.hurl
+      POST {{host}}/login
+      { "email": "a@b.c", "password": "p" }
+      HTTP 200
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /login:
+          post:
+            operationId: Login
+            requestBody:
+              required: true
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    required: [email, password]
+                    properties:
+                      email: {type: string}
+                      password: {type: string}
+            responses:
+              "200": {description: ok}
+  fix: Add the required property to the body, or expect the status the server gives an incomplete body.
+  why: "단순: required 이름이 본문 최상위 키에 있는지만 본다(if 2단계 이내). 2xx가 아닌 기대는 일부러 빼는 거절 시험, 본문이 없으면 HUOAV-004 몫이라 건너뛴다"
+  basis: "생성 다리는 요청 스키마의 required가 빠진 본문을 400으로 거절한다. 2xx를 기대한 시험은 생성 서버에서 늘 실패하고, 원인이 시험 본문인데 서버 결함으로 읽힌다."
+
+- code: HUOAV-006
+  summary: Hurl jsonpath query reads a field that the expected response schema does not have
+  legacy: XOH-04, XOH-08
+  explain: |
+    A jsonpath query of [Captures] or [Asserts] walks the application/json
+    schema of the response the operation declares for the expected
+    status (the status, its NXX range, else default). Each name step must
+    be a property of an object schema (with its allOf parts) and each
+    index step must enter an array schema. The walk stops, judging the
+    rest reachable, at a schema that does not close its property set (no
+    properties, additionalProperties allowed, oneOf or anyOf) and at a
+    wildcard, filter, slice or recursive step. A query string with a
+    placeholder or that is not a plain jsonpath is not judged, nor a
+    response line HTTP *, a status the operation does not declare
+    (HUOAV-002) or a response without a JSON schema. The diagnostic is
+    at the query.
+  example:
+    bad: |
+      # tests/smoke.hurl
+      GET {{host}}/posts/1
+      HTTP 200
+      [Asserts]
+      jsonpath "$.name" == "a"
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts/{id}:
+          get:
+            operationId: GetPost
+            parameters:
+              - {name: id, in: path, required: true, schema: {type: integer}}
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      properties:
+                        title: {type: string}
+    good: |
+      # tests/smoke.hurl
+      GET {{host}}/posts/1
+      HTTP 200
+      [Asserts]
+      jsonpath "$.title" == "a"
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts/{id}:
+          get:
+            operationId: GetPost
+            parameters:
+              - {name: id, in: path, required: true, schema: {type: integer}}
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      properties:
+                        title: {type: string}
+  fix: Query a field the response schema declares, or declare the field in the response schema.
+  why: "단순: jsonpath 단계를 스키마에 따라 걷는다(반복 + 선택 하나). 닫히지 않은 스키마·와일드카드는 판정하지 않고 멈춘다. 선언하지 않은 상태는 HUOAV-002, 짝이 없는 요청은 HUOAV-001 몫이라 건너뛴다"
+  basis: "생성 다리는 응답을 OpenAPI 응답 타입에 맞춰 채우므로 스키마에 없는 필드는 응답에 나오지 않는다. 그 필드를 잡거나 단정하는 시험은 생성 서버에서 늘 실패하거나, 잡은 빈 값을 뒤 요청에 넘겨 엉뚱한 곳에서 실패한다."
+
+- code: HUOAV-007
+  summary: tests/smoke.hurl has no request that calls an OpenAPI operation
+  legacy: XOH-11
+  explain: |
+    smoke.hurl is the basic test that calls every operation once
+    (GRAMMAR.md of the hurl package). When the parsed files include a
+    smoke.hurl, every OpenAPI operation of the app must be the
+    operation of at least one of its requests (matched as at the top of
+    codes.yaml), whatever status it expects. Without a smoke.hurl nothing
+    is reported here (HUOAV-008 reports the missing file). The diagnostic is at the operation's operationId (else
+    its method key).
+  example:
+    bad: |
+      # tests/smoke.hurl
+      GET {{host}}/posts
+      HTTP 200
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts:
+          get:
+            operationId: ListPosts
+            responses:
+              "200": {description: ok}
+          post:
+            operationId: CreatePost
+            responses:
+              "201": {description: created}
+    good: |
+      # tests/smoke.hurl
+      GET {{host}}/posts
+      HTTP 200
+      POST {{host}}/posts
+      HTTP 201
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts:
+          get:
+            operationId: ListPosts
+            responses:
+              "200": {description: ok}
+          post:
+            operationId: CreatePost
+            responses:
+              "201": {description: created}
+  fix: Add a request for the operation to tests/smoke.hurl.
+  why: "단순: smoke.hurl 요청이 짝지은 operation 집합에 있는지만 본다(if 2단계 이내). smoke.hurl이 없으면 hurl 단독 몫이라 건너뛴다"
+  basis: "smoke.hurl이 빠뜨린 operation은 생성 서버에서 한 번도 불리지 않아, 생성물이 그 operation을 잘못 만들어도(라우트·다리·흐름) 시험이 통과한다."
+
+- code: HUOAV-008
+  summary: the app has OpenAPI operations and .hurl tests but no tests/smoke.hurl
+  legacy: XOH-10
+  explain: |
+    smoke.hurl is the basic test that calls every operation once
+    (GRAMMAR.md of the hurl package); HUOAV-007 checks it against the
+    operations only when it exists. When the parsed .hurl files of an app
+    include no smoke.hurl (matched case-insensitively, in any
+    sub-directory) while the app's OpenAPI document has at least one
+    operation, this code is reported at the tests directory (the
+    directory of the shallowest .hurl file). An app without .hurl files
+    is not checked here: an app without a tests directory has chosen no
+    tests, and an empty tests directory is HUL-001 of the hurl package.
+  example:
+    bad: |
+      # tests/scenario-posts.hurl
+      GET {{host}}/posts
+      HTTP 200
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts:
+          get:
+            operationId: ListPosts
+            responses:
+              "200": {description: ok}
+    good: |
+      # tests/smoke.hurl
+      GET {{host}}/posts
+      HTTP 200
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts:
+          get:
+            operationId: ListPosts
+            responses:
+              "200": {description: ok}
+  fix: Add tests/smoke.hurl with a request for every operation of the app.
+  why: "단순: smoke.hurl 유무와 operation 수만 본다(if 하나). smoke.hurl이 있으면 HUOAV-007 몫이다"
+  basis: "구 yongol XOH-10을 옮김(구 수준 ERROR → check). 구는 yongol/tests/ 하나에 smoke.hurl을 요구했고, 새 구조는 app마다 yongol/<app>/tests를 읽으므로 app마다 본다. 구도 시험 폴더(Scenario)가 있을 때만 이 단계를 돌렸으므로, .hurl 파일이 없는 app은 대상이 아니다(시험 파생 도입 여부는 사용자 결정 대기, todo3 #14). smoke.hurl이 없으면 HUOAV-007이 아무것도 내지 않아, 어느 operation도 생성 서버에서 한 번 불린다는 보장 없이 생성·배포된다."
+
+- code: HUOAL-001
+  summary: OpenAPI operation declares a status that no Hurl request to it expects
+  legacy: XOH-12
+  explain: |
+    Every status an operation declares (a three-digit key, not 5xx) should
+    be the expected status of at least one Hurl request that calls the
+    operation. Ranges (4XX) and default are not judged, nor an operation
+    that no request calls (HUOAV-007 reports it when smoke.hurl exists).
+    The diagnostic is at the status key of the operation's responses.
+  example:
+    bad: |
+      # tests/smoke.hurl
+      GET {{host}}/posts/1
+      HTTP 200
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts/{id}:
+          get:
+            operationId: GetPost
+            parameters:
+              - {name: id, in: path, required: true, schema: {type: integer}}
+            responses:
+              "200": {description: ok}
+              "404": {description: not found, content: {application/json: {schema: {type: object, required: [code, error], properties: {code: {type: string}, error: {type: string}}}}}}
+              "500": {description: server error, content: {application/json: {schema: {type: object, required: [code, error], properties: {code: {type: string}, error: {type: string}}}}}}
+    good: |
+      # tests/smoke.hurl
+      GET {{host}}/posts/1
+      HTTP 200
+      GET {{host}}/posts/0
+      HTTP 404
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts/{id}:
+          get:
+            operationId: GetPost
+            parameters:
+              - {name: id, in: path, required: true, schema: {type: integer}}
+            responses:
+              "200": {description: ok}
+              "404": {description: not found, content: {application/json: {schema: {type: object, required: [code, error], properties: {code: {type: string}, error: {type: string}}}}}}
+              "500": {description: server error, content: {application/json: {schema: {type: object, required: [code, error], properties: {code: {type: string}, error: {type: string}}}}}}
+  fix: Add a Hurl request that expects the status, or remove a status the operation never answers.
+  why: "lint: 선언한 상태마다 기대하는 요청이 있는지 센다(if 2단계 이내). 5xx·범위·default는 시험으로 재현하기 어려워 빼고, 불리지 않는 operation은 HUOAV-007 몫이라 건너뛴다"
+  basis: "시험이 기대하지 않는 상태는 생성 서버가 그 상태를 맞게 내는지(거절 조건·순서) 아무도 확인하지 않는다. 생성 흐름의 거절이 빠지거나 다른 상태로 바뀌어도 시험이 통과한다."
+
+- code: HUOAL-002
+  summary: a Hurl request calls a protected operation without a credential and without an earlier sign-in in its file
+  legacy: XOH-06
+  explain: |
+    An operation is protected when its effective security (its own
+    security when written, even security: [], else the document's) is
+    not empty; the generated server then answers 401 without a valid
+    token. A request matched to a protected operation (as at the top of
+    codes.yaml) that does not expect 401 needs a credential: an
+    Authorization or Cookie header, or a [Cookies] section. Hurl also
+    keeps the cookies a file receives for its later requests, so in a
+    file where no request sends an Authorization header the request is
+    taken as signed in after an earlier request of the same file that
+    calls a public operation and expects 2xx (the first token of a file
+    can only come from a public operation). Variables and cookies do not
+    cross files, so every file signs in again. The diagnostic is at the
+    request.
+  example:
+    bad: |
+      # tests/smoke.hurl
+      GET {{host}}/me
+      HTTP 200
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      security:
+        - bearerAuth: []
+      paths:
+        /me:
+          get:
+            operationId: GetMe
+            responses:
+              "200": {description: ok}
+      components:
+        securitySchemes:
+          bearerAuth: {type: http, scheme: bearer}
+    good: |
+      # tests/smoke.hurl
+      POST {{host}}/login
+      { "email": "a@example.com", "password": "pw" }
+      HTTP 200
+      [Captures]
+      token: jsonpath "$.access_token"
+      GET {{host}}/me
+      Authorization: Bearer {{token}}
+      HTTP 200
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      security:
+        - bearerAuth: []
+      paths:
+        /login:
+          post:
+            operationId: Login
+            security: []
+            requestBody:
+              required: true
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      email: {type: string}
+                      password: {type: string}
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      properties:
+                        access_token: {type: string}
+        /me:
+          get:
+            operationId: GetMe
+            responses:
+              "200": {description: ok}
+      components:
+        securitySchemes:
+          bearerAuth: {type: http, scheme: bearer}
+  fix: "Sign in earlier in the same file and send the token (Authorization: Bearer {{token}}, or the cookie the sign-in sets), or expect HTTP 401 when the request tests the missing token."
+  why: "lint: 파일마다 요청을 차례로 걸으며 '공개 op 2xx를 지났는지'만 기억한다(if 2단계 이내). 인증 단계를 경로 이름(/login, /auth/)으로 가리지 않고, 생성기가 쓰는 실효 보안(빈지 아닌지)과 Hurl 쿠키 저장소 의미만 쓴다. 401을 기대하는 요청은 토큰 없이 부르는 시험이라 뺀다"
+  basis: "구 yongol XOH-06을 옮김(구 수준 WARNING → lint). 구는 manifest backend.auth가 있을 때 모든 요청을 보고, 인증 단계를 경로 꼴(/auth/, /login, /signin, /register, /signup)로 골랐다. 새 규칙은 보호 여부를 OpenAPI 실효 보안(생성 publicOps와 같은 판정)으로 정하고, 이름 짐작 대신 '그 파일에서 공개 op를 2xx로 부른 뒤'를 쿠키 로그인으로 본다. manifest 인증 모드를 읽지 않으므로, 모드 대신 파일이 Authorization 헤더를 쓰는지로 bearer 파일을 가른다. 인증 없이 보호 API를 불러 시험이 401로 깨지는 것을 막는다."

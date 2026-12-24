@@ -1,0 +1,468 @@
+# Diagnostic codes of the TANGDOWN documents under yongol/services: the single
+# source of the code constants (codes_gen.go), the summaries and the
+# explain text. Only the yongol TANGDOWN profile codes are here: YG, with P =
+# parse, V = validate (check), L = lint (YGL-001..003, from 2026-12-11);
+# YGV-033 and YGV-034 also look at the features catalog and yongol/internal
+# (yongl check only).
+# The TANGDOWN engine (the tangdown library) reports its own codes TGP-NNN,
+# TGV-NNN and TGL-NNN; yongol passes them on as they are, with tangdown's
+# message, and they are explained in the tangdown repository
+# DIAGNOSTICS.ko.md, not here (RULES.md).
+# The legacy TG-* codes were renumbered on 2026-12-04 without
+# gaps; the old numbers TG-18, TG-19 and TG-27..29 never existed.
+
+- code: YGP-001
+  name: CodeRead
+  summary: file or directory under yongol/services cannot be read
+  legacy: TG-P01
+  explain: |
+    A file or directory under <specs>/services cannot be read. A missing
+    services directory is not an error: the SSOT is absent.
+  fix: Make the file or directory readable, or move it out of services/.
+
+- code: YGP-002
+  name: CodeLayout
+  summary: TANGDOWN Markdown must be under the app services/ directory at any depth
+  legacy: TG-P02
+  explain: |
+    For OpenCLI and OpenAPI, place TANGDOWN documents anywhere under the app's
+    services/ directory. Folder names need not match features. Keep Go
+    implementations in pkg/ and ordinary Markdown outside services/.
+  example:
+    bad: |
+      pkg/workflow/RunWorkflow.md
+    good: |
+      cli/services/workflow/admin/RunWorkflow.md
+  fix: Move TANGDOWN documents into app services/ and update relative package references.
+
+- code: YGP-003
+  name: CodeNotTangdown
+  summary: .md file under services/ has no `## tangdown:` section header (README or notes in services/)
+  legacy: TG-P03
+  explain: |
+    Every .md under services/ is a TANGDOWN document. One without any
+    `## tangdown:` header (a README, notes) is reported instead of being
+    skipped silently, and is not parsed.
+  example:
+    bad: |
+      # 서비스 메모
+
+      흐름 문서는 feature 폴더에 둔다.
+    good: |
+      # 로그인
+
+      ## tangdown:주제
+      - 이 문서는 `auth` 의 `Login` 이다
+  fix: Write the tangdown sections, or move ordinary markdown out of services/.
+
+- code: YGP-004
+  name: CodeTangdownCodec
+  summary: "TANGDOWN document is not encoded: manifest.yaml backend.tangdown is not ko or en, or the tangdown codec failed without a coded diagnostic"
+  explain: |
+    A TANGDOWN document is parsed in the surface language manifest.yaml
+    backend.tangdown names: ko with tangdown codec/ko, en with codec/en. Another
+    language parses nothing and is one diagnostic at the file, never a
+    guess. The same code carries a codec failure that comes without a
+    tangdown diagnostic code (tangdown's message as is). Parse problems with a
+    code are tangdown's own TGP-NNN.
+  example:
+    bad: |
+      manifest.yaml:
+      backend:
+        tangdown: ja
+    good: |
+      manifest.yaml:
+      backend:
+        tangdown: ko
+  fix: Set manifest.yaml backend.tangdown to ko or en, the language the documents are written in.
+
+- code: YGV-001
+  retired: true
+
+- code: YGV-002
+  retired: true
+
+- code: YGV-003
+  summary: "explicit attack force (retired: both OpenAPI and OpenCLI allow partial attacks)"
+  legacy: TG-03
+  explain: |
+    TANGDOWN validates the force and passes it to Tangine. Omitting the force
+    still applies full defeat.
+  retired: true
+
+- code: YGV-005
+  retired: true
+
+- code: YGV-006
+  retired: true
+
+- code: YGV-007
+  retired: true
+
+- code: YGV-008
+  retired: true
+
+- code: YGV-009
+  retired: true
+
+- code: YGV-010
+  retired: true
+
+- code: YGV-011
+  retired: true
+
+- code: YGV-012
+  summary: "resource document case has a do/undo/run edge (retired: tangdown rejects every execution inside a case)"
+  explain: |
+    Retired: cases only judge in tangdown v0.1.0. A do, undo or run statement
+    inside any case is a tangdown parse error (TGP), so the profile rule is
+    no longer needed. No code replaces this one.
+  retired: true
+
+- code: YGV-013
+  retired: true
+
+- code: YGV-014
+  summary: "resource document case name is neither a permission \"… 권한\" nor a transition \"A → B\" (retired: a shared case document also holds general shared cases)"
+  explain: |
+    Retired (2026-12-05, user decision): a resource document
+    services/<table>.md holds the cases several flow documents share, and
+    a shared case may be any judgment - a permission "… 권한", a
+    transition "A → B" or a general shared case such as `세션 있음` (the
+    row the flow document wrote exists). Flow documents gate on a general
+    shared case like on the other kinds (YGV-023), with any status. No
+    code replaces this one.
+  retired: true
+
+- code: YGV-015
+  retired: true
+
+- code: YGV-016
+  retired: true
+
+- code: YGV-017
+  summary: "permission case \"… 권한\" in a resource document has no general rule, so it never allows (retired: a case name has no permission form)"
+  legacy: TG-17
+  explain: |
+    Retired (2026-12-05, user decision): a resource case whose name ends
+    in " 권한" is no longer a permission case. A permission is judged by a
+    tangstd policy rule (IsAuthenticated, IsInRole, IsOwner, …) and a case
+    name carries no meaning but the transition form "A → B". Any case
+    without a general rule never holds; that is not specific to
+    permissions. No code replaces this one.
+  retired: true
+
+- code: YGV-018
+  retired: true
+
+- code: YGV-019
+  retired: true
+
+- code: YGV-020
+  name: CodeSeePath
+  summary: relative TANGDOWN reference points outside the app services/ directory
+  legacy: TG-22
+  explain: Relative document references resolve from the importing directory and stay under services/.
+  fix: Use a relative path to a package inside this app's services/ directory.
+
+- code: YGV-021
+  retired: true
+
+- code: YGV-022
+  summary: "yongol/reject do is attached to a node that is not a counter rule (retired: rejections are do statements of tangstd errors.Response)"
+  explain: |
+    Retired: the yongol/reject built-in is gone. A rejection is the do
+    statement `X` 이 아니면 {code: 403, message: "…"} 로 `error`.`Response`
+    한다 in an endpoint body, so it is attached to no case node. Gates are
+    checked by YGV-023, the arguments by YGV-034.
+  retired: true
+
+- code: YGV-023
+  retired: true
+
+- code: YGV-024
+  summary: "403 rejection (`error`.`Response` with code 403) is not the negated condition of a permission gate case (retired: any premise may refuse with 403)"
+  explain: |
+    Retired (2026-12-05, user decision): a 403 rejection is no longer
+    bound to permission gates. A premise such as a re-authentication
+    proof (`재인증 확인` 이 아니면 {code: 403, message: "Re-authentication
+    required"} 로 `error`.`Response` 한다) refuses with 403 too. A gate
+    case checking resource permission cases still refuses with 403
+    (YGV-023). No code replaces this one.
+  retired: true
+
+- code: YGV-026
+  summary: "do/undo runs a function with no tangdown:정의 binding, or a binding names a function no do/undo executes (retired: do arguments and outputs are written in the do statement)"
+  explain: |
+    Retired: tangdown v0.1.0 writes a do's named arguments and output in the
+    statement itself ({id: 맥락["request"]["id"]} 로 `모델`.`Q` 해서
+    맥락["rows"] 에 result 를 쓴다), so a do no longer takes a tangdown:정의
+    binding. Argument and output names are checked against the Funcs Usage
+    by YGV-034, their case by YGV-032. No code replaces this one.
+  retired: true
+
+- code: YGV-027
+  summary: "one host function is executed or bound twice in one TANGDOWN document (retired: no binding to match by function)"
+  explain: |
+    Retired: bindings were matched by function, so a second do of the same
+    function was ambiguous. Each do statement now carries its own
+    arguments and output, so a function may be called more than once. No
+    code replaces this one.
+  retired: true
+
+- code: YGV-028
+  retired: true
+
+- code: YGV-029
+  retired: true
+
+- code: YGV-030
+  summary: "../<table> resource document a flow document checks, or the checked case there, does not exist (retired: tangdown's package check reports it)"
+  legacy: TG-35
+  explain: |
+    Retired (2026-12-05, TANGDOWN packages): a flow document references the
+    resource documents as the TANGDOWN package `..` (services), and tangdown's
+    package check reads that package: a checked case no resource document
+    declares is tangdown TGV-009, and `..` without any TANGDOWN document is not a
+    TANGDOWN package, so judging through it is tangdown TGV-028. No code
+    replaces this one.
+  retired: true
+
+- code: YGV-031
+  retired: true
+
+- code: YGV-032
+  retired: true
+
+- code: YGV-033
+  name: CodeOpDocument
+  summary: features operations, topic handles or diagnostic declarations disagree with their TANGDOWN workflows
+  explain: |
+    Each features operation or topic handle needs an endpoint with the
+    corresponding name. Other workflows may be used internally.
+    An operation using tangstd/diagnostic
+    must declare its diagnostics on that operation. Read the injected
+    catalog with Begin. Each executable code must correspond to a case
+    judged by the workflow and emitted by FromJudgment with the same
+    code and judgment name. Guidance entries are never emitted.
+    Run yongl check with the features catalog for this validation.
+  example:
+    bad: |
+      features.yaml: feature workflow, op ArchiveWorkflow
+      (no services/workflow/ArchiveWorkflow.md)
+    good: |
+      services/workflow/ArchiveWorkflow.md:
+      ## tangdown:업무
+      - `ArchiveWorkflow` 를 한다면
+  fix: Match each workflow to its feature op or topic handle and each executable diagnostic to its judgment.
+
+- code: YGV-034
+  name: CodeFuncs
+  summary: called package does not exist, or the called host function is not in its package's Funcs registry, or its kind or do argument and output names do not match the entry (R2)
+  explain: |
+    User packages bound by the project must register referenced functions
+    in Funcs with the expected kind, arguments and outputs. The built-in
+    package yongol/serve exists only in a project whose commands start its
+    servers: backend.controller lists opencli beside openapi.
+  example:
+    bad: |
+      1. `권한 확인` 이 아니면 {status: 403, message: "Forbidden"} 로 `error`.`Response` 한다
+    good: |
+      1. `권한 확인` 이 아니면 {code: 403, message: "Forbidden"} 로 `error`.`Response` 한다
+  fix: Register the function in the package's Funcs and use the in/out names of its Usage.
+
+- code: YGV-035
+  retired: true
+
+- code: YGV-036
+  name: CodeHandlerRoot
+  summary: handler endpoint reads request, query, current-claim or client, or an operation endpoint reads message
+  explain: |
+    A handler endpoint (a features topic handle) runs for one queue
+    message, without an HTTP request or a signed-in user: its only input
+    root is message. An operation endpoint answers a request and has no
+    message. Do outputs of the document stay readable in both. Checked by
+    yongl check against the features catalog.
+  example:
+    bad: |
+      - `OnWorkflowExecuted` 를 한다면
+        1. {id: 맥락["request"]["id"]} 로 `모델`.`WorkflowFindByID` 해서 {result: 맥락["workflows"]} 에 쓴다
+    good: |
+      - `OnWorkflowExecuted` 를 한다면
+        1. {id: 맥락["message"]["workflow-id"]} 로 `모델`.`WorkflowFindByID` 해서 {result: 맥락["workflows"]} 에 쓴다
+  fix: Read the message fields in a handler, and request, query, client or current-claim in an operation; put what the handler needs into the published message.
+
+- code: YGV-037
+  name: CodeHandlerResponse
+  summary: handler endpoint writes a response (a do of tangstd response, or an output to 맥락["response"])
+  explain: |
+    Nobody waits for the answer of a handler: the queue only learns
+    whether it failed (an error) or not. A response do or a write to the
+    response root would be lost. Checked by yongl check against the
+    features catalog.
+  example:
+    bad: |
+      - `OnWorkflowExecuted` 를 한다면
+        1. {status: 맥락["message"]["status"]} 로 `response`.`JSON` 한다
+    good: |
+      - `OnWorkflowExecuted` 를 한다면
+        1. {url: "simulated", payload: 맥락["message"]["status"]} 로 `웹훅`.`Deliver` 한다
+  fix: Remove the response do from the handler; return an error (error.Response or a failing do) to report a failure.
+
+- code: YGV-038
+  name: CodeMessageField
+  summary: handler reads 맥락["message"]["x"] where x is not a field of its topic's message in features
+  explain: |
+    The message of a handler is the message of its features topic entry:
+    its fields, written in kebab-case (workflow_id is
+    맥락["message"]["workflow-id"]). A field the topic does not declare is
+    never sent. Checked by yongl check.
+  example:
+    bad: |
+      features: topics: [{topic: workflow.executed, handle: OnWorkflowExecuted, message: {workflow_id: int64, status: string}}]
+      1. {payload: 맥락["message"]["state"]} 로 `웹훅`.`Deliver` 한다
+    good: |
+      features: topics: [{topic: workflow.executed, handle: OnWorkflowExecuted, message: {workflow_id: int64, status: string}}]
+      1. {payload: 맥락["message"]["status"]} 로 `웹훅`.`Deliver` 한다
+  fix: Read a field the topic's message declares, or add the field to the message on both sides (publish and topics).
+
+- code: YGV-039
+  name: CodePublishSpec
+  summary: queue Publish do of an operation document does not match the op's features publish (topic not a string literal or not listed, a listed topic never published, or payload keys differ from the message fields)
+  explain: |
+    An op lists what it publishes under publish in features.yaml; its
+    document publishes it with {topic: "<topic>", payload: {…}} 로
+    `큐`.`Publish` 한다. The topic is a string literal and one of the op's
+    publish topics, every publish topic of the op is published by the
+    document, and the payload object has exactly the message fields in
+    kebab-case. A handler has no publish list, so a handler does not
+    publish. Checked by yongl check.
+  example:
+    bad: |
+      features: ops: [{op: ExecuteWorkflow, …, publish: [{topic: workflow.executed, message: {workflow_id: int64, status: string}}]}]
+      11. {topic: "workflow.executed", payload: {workflow-id: 맥락["workflows"]["id"]}} 로 `큐`.`Publish` 한다
+    good: |
+      features: ops: [{op: ExecuteWorkflow, …, publish: [{topic: workflow.executed, message: {workflow_id: int64, status: string}}]}]
+      11. {topic: "workflow.executed", payload: {workflow-id: 맥락["workflows"]["id"], status: "completed"}} 로 `큐`.`Publish` 한다
+  fix: Publish exactly the topics the op lists, each with a payload of its message fields.
+
+- code: YGV-040
+  retired: true
+
+- code: YGV-041
+  retired: true
+
+- code: YGV-042
+  name: CodeStateEdges
+  summary: transition cases of the resource documents and the features states of a table differ (a transition that is no features edge or names an undeclared state, or a features edge without its transition case)
+  legacy: XFS-01 (features table state not in the stateDiagram), XMS-25 (SSaC @state transition not in the stateDiagram)
+  explain: |
+    features tables.<table>.states declares which state moves to which
+    (the edges people see), and the resource document services/<table>.md
+    declares each edge as a transition case "A → B" whose rule tests the
+    current state. The two are one set: every transition of a resource
+    document is an edge of the table's features states, both its states
+    are declared there, and every features edge has its transition case.
+    A case "X → X" is no edge but a state condition ("only in state X",
+    features FTV-019): it only needs X declared. A transition on a table
+    without features states is reported too. Checked by yongl check
+    against the features catalog.
+  example:
+    bad: |
+      features: contracts: {states: {contracted: [occupied], occupied: []}}
+      services/contracts.md:
+      - `contracted → ended` 의 경우에
+    good: |
+      features: contracts: {states: {contracted: [occupied], occupied: []}}
+      services/contracts.md:
+      - `contracted → occupied` 의 경우에
+  fix: Write one transition case "A → B" per features edge in services/<table>.md, and add a missing edge or state to features tables.<table>.states, or remove the transition.
+  basis: 구 yongol XFS-01(features 상태 ↔ stateDiagram 상태, ERROR)과 XMS-25(@state 전이 ↔ stateDiagram 사건, ERROR)를 옮김. 새 구조에는 stateDiagram이 없고 features tables.<t>.states(상태 → 다음 상태)가 상태 기계의 정본, TANGDOWN 자원 문서의 전이 사안 "A → B"(Set.Transitions)가 전이 판정이다. 그래서 두 규칙을 간선 집합 대조 하나로 합쳤다(양방향). "X → X"는 features가 전이로 받지 않고(FTV-019) TANGDOWN 조건으로 두라고 하므로 상태 선언만 본다. 전이 상태 이름 ↔ DDL CHECK는 tg-pg TGPGV-002가 본다.
+
+- code: YGL-001
+  retired: true
+
+- code: YGL-002
+  retired: true
+
+- code: YGL-003
+  summary: "model lookup by a foreign key is not judged by any later do condition (retired: tg-mo TGMOV-009 judges the result of every :one and :execrows model do)"
+  legacy: S-37 (SSaC FK reference @get without a following @empty/@exists guard, WARNING)
+  explain: |
+    Retired (2026-12-11, user decision): every yongol/model do whose query
+    is :one or :execrows must have its result judged by a later rejection
+    (`사안` 이 아니면 {code: …, message: …} 로 `error`.`Response` 한다)
+    whose condition case reads the result key, not only a lookup by a
+    foreign key: the TANGDOWN ↔ Models cross check TGMOV-009 (check level)
+    covers the foreign key lookups this lint found. A :many lookup is not
+    judged (an empty list is a normal answer).
+  retired: true
+
+- code: YGL-004
+  name: CodeUnusedTransition
+  summary: transition case of a resource document is judged by no op or handler
+  legacy: XSM-23 (stateDiagram transition event has no SSaC function, ERROR)
+  explain: |
+    A transition case "A → B" of services/<table>.md exists so that the
+    op making that move judges it. When no operation or handler document
+    reaches it - by a do condition `별칭`.`A → B` or through the cases it
+    judges - the edge is declared but no op checks it: either the op that
+    makes the move checks the state another way, or no op makes it. Lint:
+    the unused case is dead, not wrong. Checked by yongl check.
+  example:
+    bad: |
+      services/workflows.md: - `active → archived` 의 경우에
+      (no document judges `워크플로`.`active → archived`)
+    good: |
+      services/workflows.md: - `active → archived` 의 경우에
+      services/workflow/ArchiveWorkflow.md:
+        1. `워크플로`.`active → archived` 이 아니면 {code: 409, message: "Workflow is not active"} 로 `error`.`Response` 한다
+  fix: Judge the transition in the op that makes the move, or remove the case together with the features edge.
+  basis: 구 yongol XSM-23(stateDiagram 전이 사건 이름의 SSaC 함수가 없음, ERROR)을 옮김. 구 구조는 사건 이름이 곧 함수 이름이라 빈 사건이 없는 함수를 가리키는 오류였다. 새 구조의 전이 사안 "A → B"는 이름으로 op를 가리키지 않으므로, 쓰지 않는 전이는 죽은 선언일 뿐 깨진 참조가 아니다. 그래서 lint로 낮췄다(RULES.md X4).
+
+- code: YGL-005
+  name: CodeDroppedOutput
+  summary: "do of a user code function whose Funcs Usage has out: names writes no output, so the result is thrown away"
+  legacy: XSF-46 (SSaC @call of a Func with a Response but no @result, WARNING)
+  explain: |
+    A user code function (internal/<path>) that returns values says so
+    with out: names in its Funcs Usage. A do statement calling it without
+    an output (해서 {<out 이름>: 맥락["key"]} 에 쓴다) runs the function and
+    throws its result away: the computed value is never used, which is
+    usually a forgotten output. Lint: the generated backend builds and
+    runs. A function without a readable Usage or without out: names, and
+    tangstd functions, are not checked. Checked by yongl check against
+    yongol/internal.
+  example:
+    bad: |
+      internal/formx Funcs: "ParseDefinition" Usage in: raw / out: pages, form-fields
+      3. {raw: 맥락["format"]["body"]} 로 `formx`.`ParseDefinition` 한다
+    good: |
+      3. {raw: 맥락["format"]["body"]} 로 `formx`.`ParseDefinition` 해서 {pages: 맥락["def"]["pages"], form-fields: 맥락["def"]["form-fields"]} 에 쓴다
+  fix: Write the result to the context where it is used, or call a function that returns nothing.
+  basis: 구 yongol XSF-46(Func에 Response가 있는데 @call에 @result가 없음, WARNING)을 옮겼다. 새 구조에서 Func의 Response는 사용자 코드 Funcs Usage의 out:이고 @result는 do 출력 블록이다. 수준은 구 WARNING을 따라 lint다. 함수 결과가 버려질 뿐 생성 백엔드는 빌드·실행된다(YGL-001과 같은 근거). YGV-034는 쓴 출력 이름이 out:에 있는지만 보므로 출력이 아예 없는 경우는 잡지 않았다.
+
+- code: YGL-006
+  name: CodeUnusedCase
+  summary: case of a resource document that is not a transition (a permission or other shared judgment) is judged by no op or handler
+  legacy: XSP-29 (Rego allow rule used by no SSaC @auth, ERROR)
+  explain: |
+    The cases of the resource documents (services/<table>.md) are the
+    judgments several operations share: permissions (judged with
+    tangstd/policy rules), row checks and the like. A case exists so that
+    operations reject with it. When no operation or handler document
+    reaches it - by a do condition `별칭`.`<사안>` or through the cases it
+    judges - it is declared but guards nothing: either the operations it
+    was meant for check something else (or nothing), or it is dead.
+    Transition cases "A → B" are YGL-004's. Lint: the unused case is dead,
+    not wrong. Checked by yongl check.
+  example:
+    bad: |
+      services/posts.md: - `게시 권한` 의 경우에
+      (no document judges `게시글`.`게시 권한`)
+    good: |
+      services/posts.md: - `게시 권한` 의 경우에
+      services/post/PublishPost.md:
+        2. `게시글`.`게시 권한` 이 아니면 {code: 403, message: "Forbidden"} 로 `error`.`Response` 한다
+  fix: Judge the case in the operations it guards, or remove it.
+  basis: 구 yongol XSP-29(Rego allow(action:resource) 규칙을 쓰는 SSaC @auth가 없음, ERROR)를 옮겼다. 새 구조에서 Rego 규칙은 자원 문서의 사안이고 @auth는 그 사안을 do 조건으로 쓰는 거절이다. 사용자 결정(2026-12-05)으로 사안 이름 끝 권한에는 뜻이 없고, 어떤 사안을 권한 사안으로 볼지는 정하지 않았다(RULES.md X15). 그래서 권한만 가려내지 않고 전이 밖의 자원 사안 전부를 본다(전이는 YGL-004). 수준은 ERROR에서 lint로 낮췄다. 사용자가 ERROR로 올리라고 한 것(history 6768·6769)은 반대 방향(쓰는데 규칙이 없음, 새 구조에서 없는 사안 참조는 tangdown가 막는다)이고, 이 방향은 쓰지 않는 선언일 뿐 깨진 참조가 아니어서 YGL-004(XSM-23)와 같이 lint로 둔다(RULES.md X4).

@@ -1,0 +1,1242 @@
+# Diagnostic codes of the AsyncAPI SSOT (pkg/asyncapi). Single source of the
+# codes: codes_gen.go is generated from this file (diagnostic.GenerateCodes),
+# and CodeInfos returns it. All are check level.
+#
+# A document is read in stages and a stage with problems ends the run: strict
+# YAML (AAP-002 to 005), version (AAP-006), official schema (AAV-001), role
+# (AAV-003), shape (AAV-002 to 010), payloads (AAV-010, AAV-013), channels
+# (AAV-009, AAV-011 to 013). A client document, whose servers are not ws or
+# wss, is held to AAV-001 to 003 only. AAV-014 compares apps (CheckApps).
+
+- code: AAP-001
+  name: CodeRead
+  summary: 'AsyncAPI file of an app (yongol/<app>/api/asyncapi.yaml) exists but cannot be read'
+  explain: |
+    The path is missing, is a folder, or its permissions forbid reading.
+  example:
+    bad: |
+      # yongol/chat/api/asyncapi.yaml is a folder, not a file
+    good: |
+      # yongol/chat/api/asyncapi.yaml is a readable file
+  fix: 'Point the path at a readable AsyncAPI file. Check the file name and its permissions.'
+
+- code: AAP-002
+  name: CodeSyntax
+  summary: 'AsyncAPI document has a YAML syntax error, a key that is not a string, or a value JSON does not have'
+  explain: |
+    AsyncAPI documents are JSON written as YAML. The file has a YAML syntax
+    error, a number, boolean or null as a key, or a value with no JSON
+    counterpart (.nan, .inf, a !!binary or custom tag). For a syntax error the
+    line is the one yaml.v3 reports and the column is 0.
+  example:
+    bad: |
+      asyncapi: 3.1.0
+      info: {404: relay, title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+    good: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+  fix: 'Fix the YAML at the reported line; quote keys that YAML would read as numbers, booleans or null.'
+
+- code: AAP-003
+  name: CodeMultiDoc
+  summary: 'AsyncAPI file holds more than one YAML document'
+  explain: |
+    Only the first document would be read, so a second one after --- is reported instead of ignored.
+  example:
+    bad: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+      ---
+      asyncapi: 3.1.0
+    good: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+  fix: 'Keep one document in the file. Another app''s contract goes into that app''s api/asyncapi.yaml.'
+
+- code: AAP-004
+  name: CodeDuplicateKey
+  summary: 'AsyncAPI document gives a key twice in the same mapping'
+  explain: |
+    YAML readers keep one of the two values, so the other would be lost.
+  example:
+    bad: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          address: /relay
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+    good: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+  fix: 'Keep one of the two entries.'
+
+- code: AAP-005
+  name: CodeMergeKey
+  summary: 'AsyncAPI document uses a YAML merge key (<<) or an alias (*name)'
+  explain: |
+    A merged or aliased definition has no place of its own in the file, so
+    problems in it could not be located. AsyncAPI shares definitions with $ref.
+  example:
+    bad: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {<<: {host: 127.0.0.1:8080}, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+    good: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+  fix: 'Write the keys out, or put the shared definition in components and point to it with $ref.'
+
+- code: AAP-006
+  name: CodeVersion
+  summary: 'AsyncAPI document declares an asyncapi version other than 3.1.0, or none'
+  explain: |
+    The version selects the official schema and the rules. Nothing else in the
+    file is checked until it is one yongol supports.
+  example:
+    bad: |
+      asyncapi: 3.0.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+    good: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+  fix: 'Write asyncapi: 3.1.0 and update the document to that version.'
+
+- code: AAV-001
+  name: CodeSpec
+  summary: 'AsyncAPI document element breaks the AsyncAPI 3.1.0 specification (official JSON Schema)'
+  explain: |
+    The document does not validate against the official AsyncAPI 3.1.0 JSON
+    Schema, which also holds payload schemas to JSON Schema draft-07: a missing
+    required key, a key AsyncAPI does not have, or a value of the wrong type.
+    Names under components must also match ^[a-zA-Z0-9.\-_]+$. A pattern must be
+    a regular expression Go (RE2) can run, because generated code runs it.
+  example:
+    bad: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: recieve
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+    good: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+  fix: 'Correct the reported element. The message names the key, and the allowed values when there is a list.'
+
+- code: AAV-002
+  name: CodeRef
+  summary: 'AsyncAPI $ref does not resolve, or does not point to the place the specification or yongol requires'
+  explain: |
+    An operation's channel must point to a root channel, and its messages to
+    messages of that same channel (#/channels/<channel>/messages/<key>), never
+    straight into components. In a WebSocket server document a channel message
+    points to #/components/messages/<name>, a schema to
+    #/components/schemas/<name> and security to
+    #/components/securitySchemes/<name>, all in the same file; every other object
+    is written in place, nothing stands next to a $ref, and a schema does not lead
+    back to itself except through a property or an item.
+  example:
+    bad: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/components/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+    good: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+  fix: 'Point the $ref at the place the message names, in the same file.'
+
+- code: AAV-003
+  name: CodeServer
+  summary: 'AsyncAPI servers do not settle whether this app is the WebSocket server, or declare it wrongly'
+  explain: |
+    The protocol of servers decides the role: ws or wss means this app accepts
+    the connections, anything else that it connects to an outside broker. The
+    document must name a server, cannot mix the two roles, and a WebSocket server
+    document has exactly one server whose host is a host with an optional port.
+  example:
+    bad: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+        events: {host: broker.example.org, protocol: kafka}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+    good: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+  fix: 'Keep one server with protocol ws or wss. Describe an outside broker in the document of another app.'
+
+- code: AAV-004
+  name: CodeUnsupported
+  summary: 'AsyncAPI document uses a key or a content type outside the subset yongol reads'
+  explain: |
+    The key is valid AsyncAPI, but yongol generates nothing from it, so the
+    server would not do what the document says. Bindings, traits, headers,
+    parameters, server variables, operation security, tags and Multi Format
+    Schemas are outside the subset, as is any content type but application/json.
+    `yongl asyncapi grammar` lists what each object may hold.
+  example:
+    bad: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          security: [{type: X509}]
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+    good: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+  fix: 'Remove the key, or express it the way the message suggests. Notes of your own can go in an x-* key.'
+
+- code: AAV-005
+  name: CodeExtension
+  summary: 'AsyncAPI document has an unknown x-yongol* key, or x-yongol-error outside a channel'
+  explain: |
+    Keys starting with x-yongol belong to yongol. The only one is
+    x-yongol-error, on a channel. Other x-* keys are the author's own and are left
+    alone.
+  example:
+    bad: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          x-yongol-errors: subscribe
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+    good: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+  fix: 'Correct the spelling, move the key to the channel, or remove it.'
+
+- code: AAV-006
+  name: CodeSecurity
+  summary: 'AsyncAPI security scheme is not http bearer or X509'
+  explain: |
+    A connection is authenticated once, when it opens, by the JWT of manifest
+    backend.auth (http with scheme bearer, bearerFormat JWT or left out) or by a
+    client certificate (X509). httpApiKey is refused until API keys are supported.
+  example:
+    bad: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws, security: [{$ref: '#/components/securitySchemes/user'}]}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        securitySchemes:
+          user: {type: httpApiKey, name: X-Key, in: header}
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+    good: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws, security: [{$ref: '#/components/securitySchemes/user'}]}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        securitySchemes:
+          user: {type: http, scheme: bearer}
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+  fix: 'Use type: http with scheme: bearer, or type: X509.'
+
+- code: AAV-007
+  name: CodeAddress
+  summary: 'AsyncAPI channel address is missing, not a fixed path, or used by another channel of the document'
+  explain: |
+    The address is the path clients connect to, after the app's route_prefix. It
+    starts with /, has no {parameter}, query or fragment, no empty, . or ..
+    segment and no trailing /. One path is one connection, so one channel.
+  example:
+    bad: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: '/ws/{room}'
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+    good: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+  fix: 'Write a fixed path such as /ws and carry variable parts in the message payload.'
+
+- code: AAV-008
+  name: CodeOperationName
+  summary: 'AsyncAPI operation key is not PascalCase'
+  explain: |
+    The operation key is the name of the features op and of the TANGDOWN flow
+    (receive), or of the send function, so it must match ^[A-Z][A-Za-z0-9]*$.
+  example:
+    bad: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        subscribe-topic:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+    good: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+  fix: 'Rename the operation, such as Subscribe or RegisterInstance.'
+
+- code: AAV-009
+  name: CodeOperationMessage
+  summary: 'AsyncAPI operation or reply does not come down to one message, or a channel or message is used by no operation'
+  explain: |
+    One operation is one flow with one input, so a receive, a send and a reply
+    each have exactly one message. An operation without messages has all messages
+    of its channel; messages: [] has none. A reply names its messages and the
+    operation's own channel, and only a receive operation has one. Every channel
+    and every channel message must be used, or it would be dropped silently.
+  example:
+    bad: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+            publish: {$ref: '#/components/messages/publish'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+        Publish:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/publish'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+          publish:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: publish}
+    good: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+            publish: {$ref: '#/components/messages/publish'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+        Publish:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/publish'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+          publish:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: publish}
+  fix: 'List exactly one message, and give each further message an operation of its own.'
+
+- code: AAV-010
+  name: CodePayload
+  summary: 'AsyncAPI message payload is missing, is not an object, or has unusable top-level properties'
+  explain: |
+    A frame holds one JSON object, so a payload has type: object at its top (a
+    $ref to such a schema is fine). Names in its required list are declared in
+    properties. Each property gives a kebab-case context key (occurred_at and
+    occurredAt give occurred-at); the key must be valid and unique.
+  example:
+    bad: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: string
+    good: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+  fix: 'Describe the frame as an object and declare every required property.'
+
+- code: AAV-011
+  name: CodeFrame
+  summary: 'two receive messages of an AsyncAPI channel cannot be told apart by a required const property'
+  explain: |
+    AsyncAPI wants every message on a channel to match one, and only one, message
+    object. yongol ensures it for what clients send: any two receive messages of a
+    channel share a property that both require and that has a different const (a
+    string, number or boolean) in each. Generated code picks the message by it.
+  example:
+    bad: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+            publish: {$ref: '#/components/messages/publish'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+        Publish:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/publish'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+          publish:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {type: string}
+    good: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+            publish: {$ref: '#/components/messages/publish'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+        Publish:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/publish'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+          publish:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: publish}
+  fix: 'Give every receive message a required const property, such as type, with a value of its own.'
+
+- code: AAV-012
+  name: CodeErrorMessage
+  summary: 'AsyncAPI x-yongol-error names no message of the channel, or a message generated code cannot fill'
+  explain: |
+    Generated code writes the refusal message itself: the const properties,
+    status (integer), code (string) and message (string). Those three take no
+    constraint such as enum or maxLength. The correlationId property is allowed
+    too, but not as required, since a refused frame may not have it.
+  example:
+    bad: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          x-yongol-error: rejected
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+            rejected: {$ref: '#/components/messages/rejected'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+          rejected:
+            payload:
+              type: object
+              required: [type, status, code]
+              properties:
+                type: {const: rejected}
+                status: {type: integer}
+                code: {type: string}
+                reason: {type: string}
+    good: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          x-yongol-error: rejected
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+            rejected: {$ref: '#/components/messages/rejected'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+          rejected:
+            payload:
+              type: object
+              required: [type, status, code]
+              properties:
+                type: {const: rejected}
+                status: {type: integer}
+                code: {type: string}
+                message: {type: string}
+  fix: 'Name a message of the same channel and keep only const properties, status, code and message in it.'
+
+- code: AAV-013
+  name: CodeCorrelation
+  summary: 'AsyncAPI correlationId is not a payload property or has no counterpart in the answer'
+  explain: |
+    Generated code copies the value from the request to the reply, or to the
+    x-yongol-error message. The location is $message.payload#/<property>, a
+    top-level property of type string or integer. The request and the reply both
+    have it, with the same type, and a reply may require it only if the request
+    does. A message the server sends first has none.
+  example:
+    bad: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+            subscribed: {$ref: '#/components/messages/subscribed'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+          reply:
+            channel: {$ref: '#/channels/relay'}
+            messages: [{$ref: '#/channels/relay/messages/subscribed'}]
+      components:
+        messages:
+          subscribe:
+            correlationId: {location: $message.payload#/id}
+            payload:
+              type: object
+              required: [type, id]
+              properties:
+                type: {const: subscribe}
+                id: {type: string}
+          subscribed:
+            payload:
+              type: object
+              required: [type, id]
+              properties:
+                type: {const: subscribed}
+                id: {type: string}
+    good: |
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+            subscribed: {$ref: '#/components/messages/subscribed'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+          reply:
+            channel: {$ref: '#/channels/relay'}
+            messages: [{$ref: '#/channels/relay/messages/subscribed'}]
+      components:
+        messages:
+          subscribe:
+            correlationId: {location: $message.payload#/id}
+            payload:
+              type: object
+              required: [type, id]
+              properties:
+                type: {const: subscribe}
+                id: {type: string}
+          subscribed:
+            correlationId: {location: $message.payload#/id}
+            payload:
+              type: object
+              required: [type, id]
+              properties:
+                type: {const: subscribed}
+                id: {type: string}
+  fix: 'Give both messages a correlationId pointing to a payload property of the same type, or remove it from both.'
+
+- code: AAV-014
+  name: CodeRoute
+  summary: 'two apps open AsyncAPI WebSocket connections on the same path (route_prefix + channel address)'
+  explain: |
+    One backend serves every app on one port. The later app in name order is
+    reported at its channel address.
+  example:
+    bad: |
+      # yongol/chat/api/asyncapi.yaml
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+      # yongol/feed/api/asyncapi.yaml
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /ws
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+    good: |
+      # yongol/chat/api/asyncapi.yaml
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /chat
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+      # yongol/feed/api/asyncapi.yaml
+      asyncapi: 3.1.0
+      info: {title: relay, version: "1.0.0"}
+      servers:
+        main: {host: 127.0.0.1:8080, protocol: ws}
+      channels:
+        relay:
+          address: /feed
+          messages:
+            subscribe: {$ref: '#/components/messages/subscribe'}
+      operations:
+        Subscribe:
+          action: receive
+          channel: {$ref: '#/channels/relay'}
+          messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+      components:
+        messages:
+          subscribe:
+            payload:
+              type: object
+              required: [type]
+              properties:
+                type: {const: subscribe}
+  fix: 'Change the channel address, or give the apps different route_prefix values in manifest.yaml.'

@@ -1,0 +1,1234 @@
+# Diagnostic codes of the STML ↔ OpenAPI cross check: the single source
+# of the code constants (codes_gen.go), the summaries, the explain text and
+# each rule's basis. V = validate (check), L = lint. The rules read only
+# the STML site of one app (yongol/<app>/frontend: pages, layouts,
+# component contracts) and the OpenAPI document of the same app
+# (yongol/<app>/api/openapi.yaml); rules.go pairs each code with its
+# detector. STML itself
+# (github.com/park-jun-woo/stml, GRAMMAR.md) checks what it can without
+# OpenAPI.
+#
+# STOAV-001..009 and STOAL-001..004 checked the old STML vocabulary
+# (data-bind, data-each, data-field, data-param-*, data-prefill); they are
+# retired, their numbers kept and never reused.
+#
+# Each example holds both SSOTs of one app in one string, the frontend
+# directory first, then the OpenAPI document after the line
+# "# api/openapi.yaml" (both under yongol/<app>/).
+# The frontend part is written as in the examples of the stml module:
+# lines up to the first "<!-- path -->" line belong to page.html, and such
+# a line starts the file at path (components/x.yaml, components/x.tsx, ...).
+# code_examples_test.go parses both: bad must report the code, good must
+# report nothing here and nothing in stml.Check.
+
+- code: STOAV-001
+  summary: "retired: STML names an operationId that the OpenAPI document of its domain does not have"
+  legacy: "TM-01, TM-02, TM-16, TM-37, X-OA-01"
+  explain: "Retired with the old STML vocabulary. The check is now STOAV-010."
+  retired: true
+
+- code: STOAV-002
+  summary: "retired: data-fetch, data-options, data-invalidates, data-prefill, data-for or a sitemap group data-fetch names a non-GET operation"
+  legacy: "TM-16, X-OA-01"
+  explain: "Retired with the old STML vocabulary. The check is now STOAV-011."
+  retired: true
+
+- code: STOAV-003
+  summary: "retired: data-action or a layout data-logout names a GET operation"
+  legacy: "TM-03, TM-37, X-OA-01"
+  explain: "Retired with the old STML vocabulary. The check is now STOAV-012."
+  retired: true
+
+- code: STOAV-004
+  summary: "retired: data-param-* names no argument of the called OpenAPI operation"
+  legacy: "TM-04, X-OA-02"
+  explain: "Retired with the old STML vocabulary. The check is now STOAV-013."
+  retired: true
+
+- code: STOAV-005
+  summary: "retired: data-fetch, data-action or data-options element does not fill a required path or query parameter of its operation"
+  legacy: "X-OA-02"
+  explain: "Retired with the old STML vocabulary. The check is now STOAV-014."
+  retired: true
+
+- code: STOAV-006
+  summary: "retired: data-field names a request body field that the action's OpenAPI operation does not have"
+  legacy: "TM-05, X-OA-03"
+  explain: "Retired with the old STML vocabulary. The check is now STOAV-013, STOAV-016."
+  retired: true
+
+- code: STOAV-007
+  summary: "retired: data-action does not enter a required request body field of its OpenAPI operation"
+  legacy: "X-OA-03"
+  explain: "Retired with the old STML vocabulary. The check is now STOAV-015."
+  retired: true
+
+- code: STOAV-008
+  summary: "retired: STML reads a response field that the 2xx response of its OpenAPI operation does not have"
+  legacy: "TM-06, TM-07, TM-20, TM-30, X-OA-04"
+  explain: "Retired with the old STML vocabulary. The check is now STOAV-017."
+  retired: true
+
+- code: STOAV-009
+  summary: "retired: data-each names a response field that is not an array"
+  legacy: "TM-08, X-OA-04"
+  explain: "Retired with the old STML vocabulary: data-each is gone: a component draws lists, and the value type of what it reads is STOAV-019."
+  retired: true
+
+- code: STOAV-010
+  summary: "data-fetch, data-action or data-logout names an operationId that the OpenAPI document of its app does not have"
+  legacy: "STOAV-001"
+  explain: |
+    Every operationId a page or layout writes in data-fetch, data-action or
+    data-logout is an operation of the OpenAPI document of the same app
+    (yongol/<app>/api/openapi.yaml). The diagnostic is at the operationId.
+  example:
+    bad: |
+      <main data-route="/posts/:PostID">
+        <article data-fetch="GetPosts" data-in='{PostID: ctx["route"]["PostID"]}' data-out='ctx["post"]'></article>
+        <article data-component="post-view" data-in='{post: ctx["post"]}'></article>
+      </main>
+      <!-- components/post-view.yaml -->
+      props:
+        post:
+          $ref: "#/components/schemas/Post"
+      required: [post]
+      <!-- components/post-view.tsx -->
+      export function PostView() { return null }
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /posts/{PostID}:
+          get:
+            operationId: GetPost
+            parameters:
+              - {name: PostID, in: path, required: true, schema: {type: integer}}
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+      components:
+        schemas:
+          Post:
+            type: object
+            properties:
+              id: {type: integer}
+              title: {type: string}
+    good: |
+      <main data-route="/posts/:PostID">
+        <article data-fetch="GetPost" data-in='{PostID: ctx["route"]["PostID"]}' data-out='ctx["post"]'></article>
+        <article data-component="post-view" data-in='{post: ctx["post"]}'></article>
+      </main>
+      <!-- components/post-view.yaml -->
+      props:
+        post:
+          $ref: "#/components/schemas/Post"
+      required: [post]
+      <!-- components/post-view.tsx -->
+      export function PostView() { return null }
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /posts/{PostID}:
+          get:
+            operationId: GetPost
+            parameters:
+              - {name: PostID, in: path, required: true, schema: {type: integer}}
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+      components:
+        schemas:
+          Post:
+            type: object
+            properties:
+              id: {type: integer}
+              title: {type: string}
+  fix: "Write the operationId of an operation of this app's OpenAPI document, or add the operation there."
+  why: "단순: 같은 app operationId 집합에 있는지만 본다(if 2단계 이내, 면제·우선순위 없음)"
+  except:
+    - "app의 OpenAPI 문서가 없거나 읽히지 않았다(nil 문서, 모델 없음): 그 app 사이트는 건너뛴다"
+  basis: "생성기는 STML이 적은 operationId로 데이터 훅(useQuery·useMutation)과 API 클라이언트 호출을 만든다. OpenAPI에 그 operation이 없으면 생성기가 호출을 만들 수 없거나, 생성된 화면이 없는 엔드포인트를 부른다."
+
+- code: STOAV-011
+  summary: "data-fetch names an OpenAPI operation that is not GET"
+  legacy: "STOAV-002"
+  explain: |
+    A fetch reads: the generator makes it a useQuery that runs by itself
+    whenever its inputs are there and again on every invalidation. Its
+    operation is a GET. An operation with another method changes something
+    and belongs to a data-action, which runs on a component event.
+  example:
+    bad: |
+      <main data-route="/posts/:PostID">
+        <article data-fetch="ViewPost" data-in='{PostID: ctx["route"]["PostID"]}' data-out='ctx["post"]'></article>
+        <article data-component="post-view" data-in='{post: ctx["post"]}'></article>
+      </main>
+      <!-- components/post-view.yaml -->
+      props:
+        post:
+          $ref: "#/components/schemas/Post"
+      required: [post]
+      <!-- components/post-view.tsx -->
+      export function PostView() { return null }
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /posts/{PostID}:
+          get:
+            operationId: GetPost
+            parameters:
+              - {name: PostID, in: path, required: true, schema: {type: integer}}
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+          post:
+            operationId: ViewPost
+            parameters:
+              - {name: PostID, in: path, required: true, schema: {type: integer}}
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+      components:
+        schemas:
+          Post:
+            type: object
+            properties:
+              id: {type: integer}
+              title: {type: string}
+    good: |
+      <main data-route="/posts/:PostID">
+        <article data-fetch="GetPost" data-in='{PostID: ctx["route"]["PostID"]}' data-out='ctx["post"]'></article>
+        <article data-component="post-view" data-in='{post: ctx["post"]}'></article>
+      </main>
+      <!-- components/post-view.yaml -->
+      props:
+        post:
+          $ref: "#/components/schemas/Post"
+      required: [post]
+      <!-- components/post-view.tsx -->
+      export function PostView() { return null }
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /posts/{PostID}:
+          get:
+            operationId: GetPost
+            parameters:
+              - {name: PostID, in: path, required: true, schema: {type: integer}}
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+          post:
+            operationId: ViewPost
+            parameters:
+              - {name: PostID, in: path, required: true, schema: {type: integer}}
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+      components:
+        schemas:
+          Post:
+            type: object
+            properties:
+              id: {type: integer}
+              title: {type: string}
+  fix: "Name a GET operation in data-fetch; call a non-GET operation with data-action, run by a component event."
+  why: "단순: op가 있을 때 메서드가 GET인지만 본다(if 2단계 이내). op가 없으면 STOAV-010이 알린다"
+  except:
+    - "op가 문서에 없다: STOAV-010이 알리고 이 규칙은 건너뛴다"
+  basis: "생성기는 fetch를 useQuery(GET 읽기)로 만든다. GET 아닌 op를 fetch로 부르면 화면을 열 때마다, 무효화될 때마다 변경 요청이 저절로 나간다."
+
+- code: STOAV-012
+  summary: "data-action or data-logout names a GET OpenAPI operation"
+  legacy: "STOAV-003"
+  explain: |
+    An action (and the data-logout of a layout component) makes a change
+    when the user acts: the generator makes it a useMutation run by a
+    component event. Its operation is not a GET; a read is a data-fetch.
+  example:
+    bad: |
+      <main data-route="/posts/new">
+        <form data-component="post-form" data-in='{result: ctx["created"]}' data-out='{submit: ctx["draft"]}'></form>
+        <section data-action="ListPosts" data-in='ctx["draft"]' data-out='ctx["created"]' data-redirect="page"></section>
+      </main>
+      <!-- components/post-form.yaml -->
+      props:
+        result:
+          $ref: "#/components/schemas/Post"
+      events:
+        submit:
+          type: object
+          properties:
+            title: {type: string}
+          required: [title]
+      <!-- components/post-form.tsx -->
+      export function PostForm() { return null }
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /posts:
+          get:
+            operationId: ListPosts
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+          post:
+            operationId: CreatePost
+            requestBody:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    required: [title]
+                    properties:
+                      title: {type: string}
+            responses:
+              "201":
+                description: created
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+      components:
+        schemas:
+          Post:
+            type: object
+            properties:
+              id: {type: integer}
+              title: {type: string}
+    good: |
+      <main data-route="/posts/new">
+        <form data-component="post-form" data-in='{result: ctx["created"]}' data-out='{submit: ctx["draft"]}'></form>
+        <section data-action="CreatePost" data-in='ctx["draft"]' data-out='ctx["created"]' data-redirect="page"></section>
+      </main>
+      <!-- components/post-form.yaml -->
+      props:
+        result:
+          $ref: "#/components/schemas/Post"
+      events:
+        submit:
+          type: object
+          properties:
+            title: {type: string}
+          required: [title]
+      <!-- components/post-form.tsx -->
+      export function PostForm() { return null }
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /posts:
+          get:
+            operationId: ListPosts
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+          post:
+            operationId: CreatePost
+            requestBody:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    required: [title]
+                    properties:
+                      title: {type: string}
+            responses:
+              "201":
+                description: created
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+      components:
+        schemas:
+          Post:
+            type: object
+            properties:
+              id: {type: integer}
+              title: {type: string}
+  fix: "Name the non-GET operation that makes the change, or read with data-fetch."
+  why: "단순: op가 있을 때 메서드가 GET인지만 본다(if 2단계 이내). op가 없으면 STOAV-010이 알린다"
+  except:
+    - "op가 문서에 없다: STOAV-010이 알리고 이 규칙은 건너뛴다"
+  basis: "생성기는 action·logout을 사용자 행동에 묶인 useMutation으로 만든다. GET op를 action으로 부르면 읽기가 변경처럼 다뤄져 무효화·이동·세션 저장이 잘못 일어난다."
+
+- code: STOAV-013
+  summary: "data-in of a fetch or action names no argument of its OpenAPI operation (a path or query parameter, or a top-level request body field of an action)"
+  legacy: "STOAV-004, STOAV-006"
+  explain: |
+    Each name of a data-in block fills one argument of the operation: a
+    fetch fills path and query parameters, an action also the top-level
+    fields of the request body. A name that is none of them is not sent, or
+    is sent where the server does not read it. Header and cookie parameters
+    are not data-in arguments. A free-form request body takes any name.
+  example:
+    bad: |
+      <main data-route="/posts/:PostID">
+        <article data-fetch="GetPost" data-in='{PostID: ctx["route"]["PostID"], expand: "author"}' data-out='ctx["post"]'></article>
+        <article data-component="post-view" data-in='{post: ctx["post"]}'></article>
+      </main>
+      <!-- components/post-view.yaml -->
+      props:
+        post:
+          $ref: "#/components/schemas/Post"
+      required: [post]
+      <!-- components/post-view.tsx -->
+      export function PostView() { return null }
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /posts/{PostID}:
+          get:
+            operationId: GetPost
+            parameters:
+              - {name: PostID, in: path, required: true, schema: {type: integer}}
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+      components:
+        schemas:
+          Post:
+            type: object
+            properties:
+              id: {type: integer}
+              title: {type: string}
+    good: |
+      <main data-route="/posts/:PostID">
+        <article data-fetch="GetPost" data-in='{PostID: ctx["route"]["PostID"]}' data-out='ctx["post"]'></article>
+        <article data-component="post-view" data-in='{post: ctx["post"]}'></article>
+      </main>
+      <!-- components/post-view.yaml -->
+      props:
+        post:
+          $ref: "#/components/schemas/Post"
+      required: [post]
+      <!-- components/post-view.tsx -->
+      export function PostView() { return null }
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /posts/{PostID}:
+          get:
+            operationId: GetPost
+            parameters:
+              - {name: PostID, in: path, required: true, schema: {type: integer}}
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+      components:
+        schemas:
+          Post:
+            type: object
+            properties:
+              id: {type: integer}
+              title: {type: string}
+  fix: "Name a parameter or request body field of the operation (case matters), add it to the OpenAPI document, or drop the entry."
+  why: "단순: 이름이 경로·쿼리 매개변수인지, action이면 요청 본문 맨 위 필드인지 본다(선택 한 단). op가 없거나 메서드가 틀리면 STOAV-010~012가 알리므로 건너뛴다"
+  except:
+    - "요청 본문이 자유 객체(속성 없음, additionalProperties)이거나 스키마를 알 수 없다: 맞다고 본다"
+  basis: "생성기는 data-in 이름이 매개변수면 경로·쿼리에, 아니면 요청 본문에 넣는다. fetch에는 본문이 없고 본문 없는 op에 본문 항목을 넣으면 생성이 실패하며, 없는 필드는 서버가 읽지 않아 화면이 적은 값이 닿지 않는다."
+
+- code: STOAV-014
+  summary: "fetch or action does not fill a path parameter or required query parameter of its OpenAPI operation in data-in"
+  legacy: "STOAV-005"
+  explain: |
+    Every path parameter, and every query parameter with required: true, of
+    the operation is named in the data-in block of the fetch or action. A
+    bare data-in (the whole event value as the request body) and an absent
+    data-in fill no parameter.
+  example:
+    bad: |
+      <main data-route="/posts/:PostID">
+        <article data-fetch="GetPost" data-in='{id: ctx["route"]["PostID"]}' data-out='ctx["post"]'></article>
+        <article data-component="post-view" data-in='{post: ctx["post"]}'></article>
+      </main>
+      <!-- components/post-view.yaml -->
+      props:
+        post:
+          $ref: "#/components/schemas/Post"
+      required: [post]
+      <!-- components/post-view.tsx -->
+      export function PostView() { return null }
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /posts/{PostID}:
+          get:
+            operationId: GetPost
+            parameters:
+              - {name: PostID, in: path, required: true, schema: {type: integer}}
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+      components:
+        schemas:
+          Post:
+            type: object
+            properties:
+              id: {type: integer}
+              title: {type: string}
+    good: |
+      <main data-route="/posts/:PostID">
+        <article data-fetch="GetPost" data-in='{PostID: ctx["route"]["PostID"]}' data-out='ctx["post"]'></article>
+        <article data-component="post-view" data-in='{post: ctx["post"]}'></article>
+      </main>
+      <!-- components/post-view.yaml -->
+      props:
+        post:
+          $ref: "#/components/schemas/Post"
+      required: [post]
+      <!-- components/post-view.tsx -->
+      export function PostView() { return null }
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /posts/{PostID}:
+          get:
+            operationId: GetPost
+            parameters:
+              - {name: PostID, in: path, required: true, schema: {type: integer}}
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+      components:
+        schemas:
+          Post:
+            type: object
+            properties:
+              id: {type: integer}
+              title: {type: string}
+  fix: "Name the parameter in data-in, e.g. data-in='{PostID: ctx[\"route\"][\"PostID\"]}'."
+  why: "단순: 필수 매개변수 이름이 data-in 이름 집합에 있는지 본다(if 2단계 이내)"
+  except:
+    - "헤더·쿠키 매개변수: data-in으로 채우지 않으므로 보지 않는다"
+    - "op가 없거나 메서드가 틀리다: STOAV-010~012가 알린다"
+  basis: "생성된 호출은 data-in이 넘긴 값으로만 경로와 쿼리를 채운다. 필수 매개변수가 없으면 경로가 비어 요청이 틀린 주소로 가거나 서버가 400을 돌려준다."
+
+- code: STOAV-015
+  summary: "data-action does not send a required request body field of its OpenAPI operation"
+  legacy: "STOAV-007"
+  explain: |
+    Every required field of the request body is sent: the data-in block
+    names it, or, with a bare data-in, the event schema of the component
+    contract that writes the key has the property. An event payload whose
+    schema is not known (no contract, an unresolved $ref, a free-form
+    object) is not judged.
+  example:
+    bad: |
+      <main data-route="/posts/new">
+        <form data-component="post-form" data-in='{result: ctx["created"]}' data-out='{submit: ctx["draft"]}'></form>
+        <section data-action="CreatePost" data-in='ctx["draft"]' data-out='ctx["created"]' data-redirect="page"></section>
+      </main>
+      <!-- components/post-form.yaml -->
+      props:
+        result:
+          $ref: "#/components/schemas/Post"
+      events:
+        submit:
+          type: object
+          properties:
+            title: {type: string}
+          required: [title]
+      <!-- components/post-form.tsx -->
+      export function PostForm() { return null }
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /posts:
+          post:
+            operationId: CreatePost
+            requestBody:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    required: [title, body]
+                    properties:
+                      title: {type: string}
+                      body: {type: string}
+            responses:
+              "201":
+                description: created
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+      components:
+        schemas:
+          Post:
+            type: object
+            properties:
+              id: {type: integer}
+              title: {type: string}
+    good: |
+      <main data-route="/posts/new">
+        <form data-component="post-form" data-in='{result: ctx["created"]}' data-out='{submit: ctx["draft"]}'></form>
+        <section data-action="CreatePost" data-in='ctx["draft"]' data-out='ctx["created"]' data-redirect="page"></section>
+      </main>
+      <!-- components/post-form.yaml -->
+      props:
+        result:
+          $ref: "#/components/schemas/Post"
+      events:
+        submit:
+          type: object
+          properties:
+            title: {type: string}
+            body: {type: string}
+          required: [title, body]
+      <!-- components/post-form.tsx -->
+      export function PostForm() { return null }
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /posts:
+          post:
+            operationId: CreatePost
+            requestBody:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    required: [title, body]
+                    properties:
+                      title: {type: string}
+                      body: {type: string}
+            responses:
+              "201":
+                description: created
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+      components:
+        schemas:
+          Post:
+            type: object
+            properties:
+              id: {type: integer}
+              title: {type: string}
+  fix: "Send the field: add it to the data-in block, or to the event schema of the component contract when data-in sends the whole event value."
+  why: "단순: 필수 필드마다 블록 이름에 있는지, 맨 참조면 이벤트 스키마 속성에 있는지 본다(선택 한 단)"
+  except:
+    - "이벤트 스키마를 알 수 없거나 자유 객체다: 보지 않는다"
+    - "data-in이 없다: STML(STV-049)이 알린다"
+    - "op에 요청 본문이 없다: 볼 것이 없다"
+  basis: "생성된 action은 data-in이 넘긴 값만 본문에 싣는다. 필수 필드가 빠지면 서버가 요청을 거절해 화면의 행동이 늘 실패한다."
+
+- code: STOAV-016
+  summary: "bare data-in of an action sends an event field that the request body of its OpenAPI operation does not have"
+  legacy: "STOAV-006"
+  explain: |
+    A bare data-in (data-in='ctx["draft"]') sends the whole event value as
+    the request body. Every property of that event's schema in the
+    component contract is a field of the request body. An operation without
+    a request body takes the event only as the trigger and is skipped, and
+    so is a free-form body.
+  example:
+    bad: |
+      <main data-route="/posts/new">
+        <form data-component="post-form" data-in='{result: ctx["created"]}' data-out='{submit: ctx["draft"]}'></form>
+        <section data-action="CreatePost" data-in='ctx["draft"]' data-out='ctx["created"]' data-redirect="page"></section>
+      </main>
+      <!-- components/post-form.yaml -->
+      props:
+        result:
+          $ref: "#/components/schemas/Post"
+      events:
+        submit:
+          type: object
+          properties:
+            title: {type: string}
+            note: {type: string}
+          required: [title]
+      <!-- components/post-form.tsx -->
+      export function PostForm() { return null }
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /posts:
+          post:
+            operationId: CreatePost
+            requestBody:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    required: [title]
+                    properties:
+                      title: {type: string}
+            responses:
+              "201":
+                description: created
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+      components:
+        schemas:
+          Post:
+            type: object
+            properties:
+              id: {type: integer}
+              title: {type: string}
+    good: |
+      <main data-route="/posts/new">
+        <form data-component="post-form" data-in='{result: ctx["created"]}' data-out='{submit: ctx["draft"]}'></form>
+        <section data-action="CreatePost" data-in='ctx["draft"]' data-out='ctx["created"]' data-redirect="page"></section>
+      </main>
+      <!-- components/post-form.yaml -->
+      props:
+        result:
+          $ref: "#/components/schemas/Post"
+      events:
+        submit:
+          type: object
+          properties:
+            title: {type: string}
+          required: [title]
+      <!-- components/post-form.tsx -->
+      export function PostForm() { return null }
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /posts:
+          post:
+            operationId: CreatePost
+            requestBody:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    required: [title]
+                    properties:
+                      title: {type: string}
+            responses:
+              "201":
+                description: created
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+      components:
+        schemas:
+          Post:
+            type: object
+            properties:
+              id: {type: integer}
+              title: {type: string}
+  fix: "Drop the property from the event schema, add the field to the request body, or send named fields with a data-in block."
+  why: "단순: 이벤트 스키마 속성마다 요청 본문 맨 위 필드인지 본다(if 2단계 이내)"
+  except:
+    - "op에 요청 본문이 없다: 이벤트는 실행 계기일 뿐 보내지 않는다"
+    - "요청 본문이 자유 객체이거나 이벤트 스키마를 알 수 없다: 보지 않는다"
+  basis: "생성된 action은 이벤트 값을 그대로 본문으로 보낸다. 본문에 없는 필드는 서버가 버리거나(조용한 손실) 거절해, 컴포넌트가 모은 값이 닿지 않는다."
+
+- code: STOAV-017
+  summary: "data-out of a fetch or action names a result that the 2xx response body of its OpenAPI operation does not have"
+  legacy: "STOAV-008"
+  explain: |
+    A data-out result name is a top-level field of the 2xx response body
+    (200, 201, 202 first, then the other 2xx); the bare form writes the
+    whole body. An operation whose 2xx responses have no body has nothing
+    to write. A free-form response body has any field.
+  example:
+    bad: |
+      <main data-route="/posts/:PostID">
+        <article data-fetch="GetPost" data-in='{PostID: ctx["route"]["PostID"]}' data-out='{post: ctx["post"]}'></article>
+        <article data-component="post-view" data-in='{post: ctx["post"]}'></article>
+      </main>
+      <!-- components/post-view.yaml -->
+      props:
+        post:
+          $ref: "#/components/schemas/Post"
+      required: [post]
+      <!-- components/post-view.tsx -->
+      export function PostView() { return null }
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /posts/{PostID}:
+          get:
+            operationId: GetPost
+            parameters:
+              - {name: PostID, in: path, required: true, schema: {type: integer}}
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+      components:
+        schemas:
+          Post:
+            type: object
+            properties:
+              id: {type: integer}
+              title: {type: string}
+    good: |
+      <main data-route="/posts/:PostID">
+        <article data-fetch="GetPost" data-in='{PostID: ctx["route"]["PostID"]}' data-out='ctx["post"]'></article>
+        <article data-component="post-view" data-in='{post: ctx["post"]}'></article>
+      </main>
+      <!-- components/post-view.yaml -->
+      props:
+        post:
+          $ref: "#/components/schemas/Post"
+      required: [post]
+      <!-- components/post-view.tsx -->
+      export function PostView() { return null }
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /posts/{PostID}:
+          get:
+            operationId: GetPost
+            parameters:
+              - {name: PostID, in: path, required: true, schema: {type: integer}}
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+      components:
+        schemas:
+          Post:
+            type: object
+            properties:
+              id: {type: integer}
+              title: {type: string}
+  fix: "Name a top-level field of the 2xx response body, use the bare form for the whole body, or add the field to the response schema."
+  why: "단순: 결과 이름이 2xx 응답 본문 맨 위 필드인지, 맨 참조면 본문이 있는지 본다(선택 한 단)"
+  except:
+    - "응답 본문이 자유 객체이거나 스키마를 알 수 없다: 맞다고 본다"
+    - "op가 없거나 메서드가 틀리다: STOAV-010~012가 알린다"
+  basis: "생성기는 결과 이름으로 응답 본문의 필드를 꺼내 ctx 키에 담는다. 없는 필드는 늘 undefined라 그 키를 읽는 컴포넌트가 값을 받지 못하고, 세션·carry에 쓰면 토큰·넘길 값이 비어 버린다."
+
+- code: STOAV-018
+  summary: "value type of a data-in entry of a fetch or action does not fit the type of the OpenAPI parameter or request body field it fills"
+  explain: |
+    The value a data-in entry passes has a type: a literal its JSON type,
+    ctx["route"] and ctx["query"] values are text, ctx["env"] text, a
+    response key the type of the 2xx response (or its field) in the
+    OpenAPI document, an event key the type of the event schema in the
+    component contract; a second step is a field of it. It fits the
+    parameter or request body field it fills: the same type, an integer
+    for a number, and route or query text for a scalar parameter (the
+    generator converts it). A bare data-in compares each event property
+    with the body field of the same name. Claims, carried values, nested
+    objects and values whose type is not known are not judged; neither is
+    null in a value read from ctx.
+  example:
+    bad: |
+      <main data-route="/posts/new">
+        <form data-component="post-form" data-in='{result: ctx["created"]}' data-out='{submit: ctx["draft"]}'></form>
+        <section data-action="CreatePost" data-in='{title: ctx["draft"]}' data-out='ctx["created"]' data-redirect="page"></section>
+      </main>
+      <!-- components/post-form.yaml -->
+      props:
+        result:
+          $ref: "#/components/schemas/Post"
+      events:
+        submit:
+          type: object
+          properties:
+            title: {type: string}
+          required: [title]
+      <!-- components/post-form.tsx -->
+      export function PostForm() { return null }
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /posts:
+          post:
+            operationId: CreatePost
+            requestBody:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    required: [title]
+                    properties:
+                      title: {type: string}
+            responses:
+              "201":
+                description: created
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+      components:
+        schemas:
+          Post:
+            type: object
+            properties:
+              id: {type: integer}
+              title: {type: string}
+    good: |
+      <main data-route="/posts/new">
+        <form data-component="post-form" data-in='{result: ctx["created"]}' data-out='{submit: ctx["draft"]}'></form>
+        <section data-action="CreatePost" data-in='{title: ctx["draft"]["title"]}' data-out='ctx["created"]' data-redirect="page"></section>
+      </main>
+      <!-- components/post-form.yaml -->
+      props:
+        result:
+          $ref: "#/components/schemas/Post"
+      events:
+        submit:
+          type: object
+          properties:
+            title: {type: string}
+          required: [title]
+      <!-- components/post-form.tsx -->
+      export function PostForm() { return null }
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /posts:
+          post:
+            operationId: CreatePost
+            requestBody:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    required: [title]
+                    properties:
+                      title: {type: string}
+            responses:
+              "201":
+                description: created
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+      components:
+        schemas:
+          Post:
+            type: object
+            properties:
+              id: {type: integer}
+              title: {type: string}
+  fix: "Pass a value of the declared type: read the right field (ctx[\"draft\"][\"title\"] instead of the whole event), or change the schema."
+  why: "단순: 값 형과 받는 형을 형 이름으로 비교한다(integer → number, URL 글자 → 스칼라 매개변수, 배열은 항목 한 단). 형을 모르면 맞다고 본다"
+  except:
+    - "current-claim·carry 값, 중첩 객체 안, 형을 모르는 값: 보지 않는다"
+    - "ctx에서 읽은 값의 null 가능성: 보지 않는다(리터럴 null만 nullable과 대조)"
+  basis: "생성된 클라이언트는 OpenAPI 형으로 요청을 만든다. 형이 다른 값은 TypeScript 검사에서 깨지거나, 서버가 400으로 거절하거나, 객체가 글자 필드에 실려 엉뚱한 값이 저장된다."
+
+- code: STOAV-019
+  summary: "value type of a data-in entry of a component does not fit the prop type of its contract"
+  explain: |
+    The value a component data-in entry passes (typed as in STOAV-018)
+    fits the prop schema of components/<name>.yaml. A $ref prop has the
+    type of the OpenAPI schema it names, which only the cross check knows.
+    Route and query text is not converted for a prop.
+  example:
+    bad: |
+      <main data-route="/posts/:PostID">
+        <article data-fetch="GetPost" data-in='{PostID: ctx["route"]["PostID"]}' data-out='ctx["post"]'></article>
+        <article data-component="post-view" data-in='{post: ctx["post"]}'></article>
+      </main>
+      <!-- components/post-view.yaml -->
+      props:
+        post:
+          type: string
+      required: [post]
+      <!-- components/post-view.tsx -->
+      export function PostView() { return null }
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /posts/{PostID}:
+          get:
+            operationId: GetPost
+            parameters:
+              - {name: PostID, in: path, required: true, schema: {type: integer}}
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+      components:
+        schemas:
+          Post:
+            type: object
+            properties:
+              id: {type: integer}
+              title: {type: string}
+    good: |
+      <main data-route="/posts/:PostID">
+        <article data-fetch="GetPost" data-in='{PostID: ctx["route"]["PostID"]}' data-out='ctx["post"]'></article>
+        <article data-component="post-view" data-in='{post: ctx["post"]}'></article>
+      </main>
+      <!-- components/post-view.yaml -->
+      props:
+        post:
+          $ref: "#/components/schemas/Post"
+      required: [post]
+      <!-- components/post-view.tsx -->
+      export function PostView() { return null }
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /posts/{PostID}:
+          get:
+            operationId: GetPost
+            parameters:
+              - {name: PostID, in: path, required: true, schema: {type: integer}}
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+      components:
+        schemas:
+          Post:
+            type: object
+            properties:
+              id: {type: integer}
+              title: {type: string}
+  fix: "Pass a value of the prop type (another key or field), or change the prop schema in the contract."
+  why: "단순: STOAV-018과 같은 형 비교를 계약 prop 스키마와 한다($ref는 같은 app OpenAPI 스키마로 푼다)"
+  except:
+    - "계약이 없거나 계약에 없는 prop: STML(STV-052, STV-053)이 알린다"
+    - "형을 모르는 값·prop: 보지 않는다"
+  basis: "생성된 contracts.ts는 prop 형을 계약에서, $ref는 OpenAPI 스키마에서 만든다. 형이 다른 값을 넘기면 생성된 페이지가 TypeScript 검사에서 깨지거나 컴포넌트가 엉뚱한 값을 그린다."
+
+- code: STOAV-020
+  summary: "component contract $ref names no schema under components.schemas of the OpenAPI document of its app"
+  explain: |
+    A contract writes $ref only as "#/components/schemas/<Name>". The
+    schema is one of the OpenAPI document of the same app: the generated
+    props type is components["schemas"]["<Name>"] of that document. The
+    diagnostic is at the schema in the contract file.
+  example:
+    bad: |
+      <main data-route="/posts/:PostID">
+        <article data-fetch="GetPost" data-in='{PostID: ctx["route"]["PostID"]}' data-out='ctx["post"]'></article>
+        <article data-component="post-view" data-in='{post: ctx["post"]}'></article>
+      </main>
+      <!-- components/post-view.yaml -->
+      props:
+        post:
+          $ref: "#/components/schemas/Article"
+      required: [post]
+      <!-- components/post-view.tsx -->
+      export function PostView() { return null }
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /posts/{PostID}:
+          get:
+            operationId: GetPost
+            parameters:
+              - {name: PostID, in: path, required: true, schema: {type: integer}}
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+      components:
+        schemas:
+          Post:
+            type: object
+            properties:
+              id: {type: integer}
+              title: {type: string}
+    good: |
+      <main data-route="/posts/:PostID">
+        <article data-fetch="GetPost" data-in='{PostID: ctx["route"]["PostID"]}' data-out='ctx["post"]'></article>
+        <article data-component="post-view" data-in='{post: ctx["post"]}'></article>
+      </main>
+      <!-- components/post-view.yaml -->
+      props:
+        post:
+          $ref: "#/components/schemas/Post"
+      required: [post]
+      <!-- components/post-view.tsx -->
+      export function PostView() { return null }
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /posts/{PostID}:
+          get:
+            operationId: GetPost
+            parameters:
+              - {name: PostID, in: path, required: true, schema: {type: integer}}
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Post"}
+      components:
+        schemas:
+          Post:
+            type: object
+            properties:
+              id: {type: integer}
+              title: {type: string}
+  fix: "Name a schema under components.schemas of this app's OpenAPI document, or add the schema there."
+  why: "단순: $ref 이름이 components.schemas에 있는지만 본다(if 2단계 이내)"
+  except:
+    - "app의 OpenAPI 문서가 없거나 읽히지 않았다: 그 app 사이트는 건너뛴다"
+  basis: "생성기는 $ref prop·이벤트 형을 OpenAPI에서 만든 형(components[\"schemas\"][\"Name\"])으로 적는다. 없는 스키마를 가리키면 생성된 프런트가 TypeScript 검사에서 깨진다."
+
+- code: STOAV-021
+  summary: "data-action calls a non-GET OpenAPI operation and names no data-redirect page"
+  legacy: "TM-57"
+  explain: |
+    Where the screen goes after a change succeeds is the author's
+    decision: data-redirect names the page. Without it the generated
+    screen stays where it was, so a create leaves the filled form and a
+    delete reads again what it just removed. An action whose data-out
+    writes ctx["session"] (a sign-in that keeps the session it receives;
+    the legacy data-capture) is exempt, as the legacy TM-57 exempted
+    capture actions. Explicit data-invalidates and results read by a component
+    in the same scope also specify how to handle success. data-redirect names a page without route segments
+    (STML STV-030).
+  example:
+    bad: |
+      <main data-route="/posts/new">
+        <form data-component="post-form" data-out='{submit: ctx["draft"]}'></form>
+        <section data-action="CreatePost" data-in='ctx["draft"]'></section>
+      </main>
+      <!-- components/post-form.yaml -->
+      events:
+        submit: {type: object}
+      <!-- components/post-form.tsx -->
+      export function PostForm() { return null }
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /posts:
+          post:
+            operationId: CreatePost
+            requestBody:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    required: [title, body]
+                    properties:
+                      title: {type: string}
+                      body: {type: string}
+            responses:
+              "201":
+                description: created
+    good: |
+      <main data-route="/posts/new">
+        <form data-component="post-form" data-out='{submit: ctx["draft"]}'></form>
+        <section data-action="CreatePost" data-in='ctx["draft"]' data-redirect="page"></section>
+      </main>
+      <!-- components/post-form.yaml -->
+      events:
+        submit: {type: object}
+      <!-- components/post-form.tsx -->
+      export function PostForm() { return null }
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: blog, version: "1"}
+      paths:
+        /posts:
+          post:
+            operationId: CreatePost
+            requestBody:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    required: [title, body]
+                    properties:
+                      title: {type: string}
+                      body: {type: string}
+            responses:
+              "201":
+                description: created
+  fix: "Specify a redirect, use the result in a local component, save the session or invalidate a fetch."
+  why: "tangine 그래프로 성공 후 동작을 명시한 경우를 구분한다."
+  except:
+    - "같은 화면 컴포넌트의 입력이 결과 키를 읽거나 data-invalidates로 재조회를 명시했다"
+    - "op가 문서에 없다(STOAV-010) 또는 GET이다(STOAV-012): 이 규칙은 건너뛴다"
+    - "data-out이 ctx[\"session\"]에 쓰는 action(로그인): 세션을 받은 뒤 진입 화면은 사이트맵 data-index가 정한다(레거시 TM-57의 capture 면제)"
+    - "data-logout: action이 아니라 레이아웃 컴포넌트 속성이고 생성기가 진입 첫 화면으로 보낸다"
+  basis: "사용자 결정(history 30649, 2026-06-14, BUG-132): 작성자가 이동 대상을 직접 적지 않으면 검증 단계에서 error. 생성된 CRUD 화면이 등록·삭제 뒤 이동하지 않아 빈 폼에 머물거나 지운 것을 다시 읽었다."
+
+- code: STOAL-001
+  summary: "retired: data-bind shows a response field that is an object or an array as text"
+  legacy: "TM-53, X-OA-10"
+  explain: "Retired with the old STML vocabulary: data-bind is gone: a component draws text, and the value type of what it reads is STOAV-019."
+  retired: true
+
+- code: STOAL-002
+  summary: "retired: data-prefill operation's 2xx response has no field for a data-field of the form"
+  legacy: "TM-54, X-OA-11"
+  explain: "Retired with the old STML vocabulary: data-prefill and data-field are gone: a form component reads the fetched value as a prop."
+  retired: true
+
+- code: STOAL-003
+  summary: "retired: PATCH data-action calls an operation whose request body requires every one of its several fields"
+  legacy: "TM-56, X-OA-11"
+  explain: "Retired with the old STML vocabulary: data-field is gone: what an action sends comes from a component event (STOAV-015, STOAV-016)."
+  retired: true
+
+- code: STOAL-004
+  summary: "retired: edit screen PUT or PATCH data-action with inputs has no data-prefill although the page fetches by a route parameter"
+  legacy: "TM-55, X-OA-11"
+  explain: "Retired with the old STML vocabulary: data-prefill is gone: a form component reads the fetched value as a prop."
+  retired: true

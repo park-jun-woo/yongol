@@ -1,0 +1,191 @@
+# Diagnostic codes of the TANGDOWN ↔ DDL cross check: the single source of
+# the code constants (codes_gen.go), the summaries, the explain text and
+# each rule's basis. V = validate (check), L = lint. The rules read only
+# the TANGDOWN resource documents of one app (yongol/<app>/services/<table>.md)
+# and the DDL tables of every database, shared by all apps
+# (yongol/dbs/<DB>/*.sql); rules.go pairs each code with its detector.
+#
+# Each example holds both SSOTs in one string, one file after another:
+# a line "=== <path>" starts the file at that path. services/<table>.md
+# (under yongol/<app>/) is a resource document, dbs/<DB>/*.sql (under
+# yongol/) a DDL file.
+
+- code: TGPGV-001
+  summary: resource document services/<table>.md has a subject that is no DDL table of any database
+  explain: |
+    A resource document holds the shared cases of one table: its subject
+    (이 문서는 `services` 의 `<table>` 이다) is the table name as the
+    DDL writes it, and its row key 맥락["<table in kebab-case>"] is a row
+    of that table. Some database's DDL must create a table of that name
+    (any schema). The diagnostic is at the subject name.
+  example:
+    bad: |
+      === services/post.md
+      # 판매글
+
+      ## tangdown:주제
+      - 이 문서는 `services` 의 `post` 이다
+
+      ## tangdown:참조
+      - `expression` 은 `tangstd/expression` 에서 참조한다
+
+      ## tangdown:규칙
+      - `글 있음` 은 {value: 맥락["post"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `판매글 있음` 의 경우에
+        1. `글 있음` 은 일반 규칙이다
+      === dbs/main/posts.sql
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY,
+          title TEXT NOT NULL
+      );
+    good: |
+      === services/posts.md
+      # 판매글
+
+      ## tangdown:주제
+      - 이 문서는 `services` 의 `posts` 이다
+
+      ## tangdown:참조
+      - `expression` 은 `tangstd/expression` 에서 참조한다
+
+      ## tangdown:규칙
+      - `글 있음` 은 {value: 맥락["posts"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `판매글 있음` 의 경우에
+        1. `글 있음` 은 일반 규칙이다
+      === dbs/main/posts.sql
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY,
+          title TEXT NOT NULL
+      );
+  fix: Rename the document (and its subject) after the DDL table, or add the CREATE TABLE.
+  legacy: XDP-31
+  why: "TANGDOWN TGPGV001.md — 주제가 모든 DB 테이블 이름 집합에 있는지 본다"
+  basis: "자원 문서는 한 테이블의 공유 사안이고, 흐름 문서는 그 테이블 행을 행 키에 넣어 사안을 판정한다. 테이블이 없으면 생성 서버의 어떤 쿼리도 그 행을 채우지 못해 이 문서의 상태 전이·권한 판정이 늘 빈 행을 보고, 승인한 판정이 실제로는 일어나지 않는다."
+
+- code: TGPGV-002
+  summary: transition "A → B" of a resource document names a state that the state column's CHECK (col IN (...)) does not allow
+  explain: |
+    A transition case "A → B" of services/<table>.md tests the state
+    column it reads (맥락["<row key>"]["<column>"] in its from-state
+    rule). When that column of the DDL table has an enum CHECK
+    (column IN ('a', 'b', ...)), both A and B must be among its values.
+    A column without an enum CHECK is not judged, and a column the table
+    does not have is TGPGV-003's. The diagnostic is at the case name.
+  example:
+    bad: |
+      === services/posts.md
+      # 판매글
+
+      ## tangdown:주제
+      - 이 문서는 `services` 의 `posts` 이다
+
+      ## tangdown:참조
+      - `state` 는 `tangstd/state` 에서 참조한다
+
+      ## tangdown:규칙
+      - `작성 중` 은 {from: "draft", current-state: 맥락["posts"]["status"]} 을 기준으로 하는 `state`.`IsCurrentState` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `draft → public` 의 경우에
+        1. `posts` 는 필수다
+        2. `작성 중` 은 일반 규칙이다
+      === dbs/main/posts.sql
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY,
+          status VARCHAR(20) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published'))
+      );
+    good: |
+      === services/posts.md
+      # 판매글
+
+      ## tangdown:주제
+      - 이 문서는 `services` 의 `posts` 이다
+
+      ## tangdown:참조
+      - `state` 는 `tangstd/state` 에서 참조한다
+
+      ## tangdown:규칙
+      - `작성 중` 은 {from: "draft", current-state: 맥락["posts"]["status"]} 을 기준으로 하는 `state`.`IsCurrentState` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `draft → published` 의 경우에
+        1. `posts` 는 필수다
+        2. `작성 중` 은 일반 규칙이다
+      === dbs/main/posts.sql
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY,
+          status VARCHAR(20) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published'))
+      );
+  fix: Name states the column's CHECK allows in the case name, or add the state to the CHECK (col IN (...)) of the DDL.
+  except:
+    - the state column has no enum CHECK (col IN (...))
+    - the case breaks the transition form, so its column is unknown (YGV-015)
+    - the document's table or the column is not in the DDL (TGPGV-001, TGPGV-003)
+  why: "TANGDOWN TGPGV002.md — 전이마다 상태 열의 enum CHECK 값 집합에 from·to가 있는지 본다. 열·테이블이 없으면 TGPGV-001·TGPGV-003이 알리므로 건너뛴다"
+  basis: "전이 사안은 상태 열을 A에서 B로 바꾸는 업무의 판정이다. B가 DDL CHECK 밖이면 생성 서버가 상태를 B로 쓰는 UPDATE를 PostgreSQL이 CHECK 위반으로 거절해 승인한 전이가 500으로 끝나고, A가 CHECK 밖이면 행이 결코 A가 아니어서 전이가 영영 판정되지 않는다."
+
+- code: TGPGV-003
+  summary: resource document reads 맥락["<row key>"]["<column>"] where the row key is a DDL table's and the column is not a column of it
+  legacy: XDP-32
+  explain: |
+    In a resource document a context path whose root is the row key of a
+    DDL table (the table name in kebab-case, e.g. 맥락["user-sessions"]
+    for user_sessions) reads a row of that table: its second step must be
+    the kebab-case name of one of the table's columns. The document's own
+    row key and the row keys of other tables are judged alike. Paths of
+    flow documents are not judged here: their rows are whatever the
+    writing model query returns (TANGDOWN ↔ Models). The diagnostic is at
+    the line of the path.
+  example:
+    bad: |
+      === services/posts.md
+      # 판매글
+
+      ## tangdown:주제
+      - 이 문서는 `services` 의 `posts` 이다
+
+      ## tangdown:참조
+      - `expression` 은 `tangstd/expression` 에서 참조한다
+
+      ## tangdown:규칙
+      - `공개 글` 은 {value: 맥락["posts"]["is-public"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `공개됨` 의 경우에
+        1. `공개 글` 은 일반 규칙이다
+      === dbs/main/posts.sql
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY,
+          public BOOLEAN NOT NULL DEFAULT FALSE
+      );
+    good: |
+      === services/posts.md
+      # 판매글
+
+      ## tangdown:주제
+      - 이 문서는 `services` 의 `posts` 이다
+
+      ## tangdown:참조
+      - `expression` 은 `tangstd/expression` 에서 참조한다
+
+      ## tangdown:규칙
+      - `공개 글` 은 {value: 맥락["posts"]["public"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `공개됨` 의 경우에
+        1. `공개 글` 은 일반 규칙이다
+      === dbs/main/posts.sql
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY,
+          public BOOLEAN NOT NULL DEFAULT FALSE
+      );
+  fix: Write the kebab-case name of a column of the table, or add the column to the table's DDL.
+  except:
+    - the path has one step (the whole row)
+    - the root is not the row key of any DDL table
+  why: "TANGDOWN TGPGV003.md — 행 키 뿌리 경로마다 둘째 단계가 그 테이블 열의 kebab 꼴 집합에 있는지 본다"
+  basis: "생성된 yongol/model do는 행을 열 이름의 kebab 키 맵으로 맥락에 쓴다. 테이블에 없는 열을 읽는 경로는 늘 빈 값이라, 그 경로로 판정하는 권한·상태·존재 사안이 실제 행과 상관없이 늘 같은 답을 낸다."

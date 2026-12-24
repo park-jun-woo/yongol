@@ -1,0 +1,213 @@
+# 변환 초안: 레거시 features.yaml에서 자동 변환. name은 임시(테이블 키), data의 CRUD는 추정.
+tables:
+  users:
+    name: "users"
+    has_many: ["gallery_managers", "posts", "comments", "votes", "bans"]
+  galleries:
+    name: "galleries"
+    has_many: ["gallery_managers", "posts", "reports", "bans"]
+    states:
+      "active": ["suspended"]
+      "suspended": ["active"]
+  gallery_managers:
+    name: "gallery_managers"
+    belongs_to: ["galleries", "users"]
+  posts:
+    name: "posts"
+    has_many: ["comments", "votes"]
+    belongs_to: ["galleries", "users"]
+    states:
+      "published": ["hidden", "deleted"]
+      "hidden": ["published"]
+      "deleted": []
+  comments:
+    name: "comments"
+    belongs_to: ["posts", "users"]
+    states:
+      "published": ["hidden", "deleted"]
+      "hidden": []
+      "deleted": []
+  votes:
+    name: "votes"
+    belongs_to: ["posts", "users"]
+  reports:
+    name: "reports"
+    belongs_to: ["galleries"]
+    states:
+      "pending": ["resolved", "dismissed"]
+      "resolved": []
+      "dismissed": []
+  bans:
+    name: "bans"
+    belongs_to: ["galleries", "users"]
+features:
+  - id: auth
+    name: "Auth"
+    desc: "Auth"
+    ops:
+      - op: Register
+        path: "POST /auth/register"
+        desc: "Register a new user account"
+        data: {users: C}
+        public: true
+      - op: Login
+        path: "POST /auth/login"
+        desc: "Authenticate user and issue JWT token"
+        data: {users: C}
+        public: true
+  - id: gallery
+    name: "Gallery"
+    desc: "Gallery"
+    ops:
+      - op: CreateGallery
+        path: "POST /galleries"
+        desc: "Create a new gallery board"
+        data: {galleries: C}
+      - op: ListGalleries
+        path: "GET /galleries"
+        desc: "List galleries with category filter"
+        data: {galleries: R}
+        public: true
+      - op: GetGallery
+        path: "GET /galleries/{slug}"
+        desc: "Get gallery detail by slug"
+        data: {galleries: R}
+        public: true
+      - op: SuspendGallery
+        path: "POST /galleries/{id}/suspend"
+        desc: "Suspend a gallery (admin only)"
+        data: {galleries: C}
+      - op: UnsuspendGallery
+        path: "POST /galleries/{id}/unsuspend"
+        desc: "Unsuspend a gallery (admin only)"
+        data: {galleries: C}
+  - id: gallery_management
+    name: "Gallery Management"
+    desc: "Gallery Management"
+    ops:
+      - op: AddGalleryManager
+        path: "POST /galleries/{id}/managers"
+        desc: "Add a manager to the gallery"
+        data: {gallery_managers: C}
+      - op: RemoveGalleryManager
+        path: "DELETE /galleries/{id}/managers/{userId}"
+        desc: "Remove a manager from the gallery"
+        data: {gallery_managers: D}
+      - op: ListGalleryManagers
+        path: "GET /galleries/{id}/managers"
+        desc: "List gallery management team"
+        data: {gallery_managers: R}
+        public: true
+  - id: post
+    name: "Post"
+    desc: "Post"
+    ops:
+      - op: CreatePost
+        path: "POST /galleries/{galleryId}/posts"
+        desc: "Create a new post in a gallery"
+        data: {posts: C}
+      - op: ListPosts
+        path: "GET /galleries/{galleryId}/posts"
+        desc: "List posts in a gallery"
+        data: {posts: R}
+        public: true
+      - op: GetPost
+        path: "GET /posts/{id}"
+        desc: "Get post detail"
+        data: {posts: R}
+        public: true
+      - op: DeletePost
+        path: "DELETE /posts/{id}"
+        desc: "Delete own post (author only)"
+        data: {posts: D}
+      - op: HidePost
+        path: "POST /posts/{id}/hide"
+        desc: "Hide a post (gallery owner or admin)"
+        data: {posts: C}
+      - op: UnhidePost
+        path: "POST /posts/{id}/unhide"
+        desc: "Unhide a post (gallery owner or admin)"
+        data: {posts: C}
+  - id: comment
+    name: "Comment"
+    desc: "Comment"
+    ops:
+      - op: CreateComment
+        path: "POST /posts/{postId}/comments"
+        desc: "Add a comment to a post"
+        data: {comments: C}
+      - op: ListComments
+        path: "GET /posts/{postId}/comments"
+        desc: "List comments on a post"
+        data: {comments: R}
+        public: true
+      - op: DeleteComment
+        path: "DELETE /comments/{id}"
+        desc: "Delete own comment (author only)"
+        data: {comments: D}
+      - op: HideComment
+        path: "POST /comments/{id}/hide"
+        desc: "Hide a comment (admin only)"
+        data: {comments: C}
+  - id: vote
+    name: "Vote"
+    desc: "Vote"
+    ops:
+      - op: VotePost
+        path: "POST /posts/{id}/vote"
+        desc: "Upvote or downvote a post"
+        data: {votes: C}
+  - id: report
+    name: "Report"
+    desc: "Report"
+    ops:
+      - op: CreateReport
+        path: "POST /posts/{id}/report"
+        desc: "Report a post"
+        data: {reports: C}
+      - op: CreateCommentReport
+        path: "POST /comments/{id}/report"
+        desc: "Report a comment"
+        data: {reports: C}
+      - op: ListReports
+        path: "GET /galleries/{id}/reports"
+        desc: "List reports for a gallery"
+        data: {reports: R}
+      - op: ResolveReport
+        path: "POST /reports/{id}/resolve"
+        desc: "Resolve a report"
+        data: {reports: C}
+      - op: DismissReport
+        path: "POST /reports/{id}/dismiss"
+        desc: "Dismiss a report"
+        data: {reports: C}
+  - id: ban
+    name: "Ban"
+    desc: "Ban"
+    ops:
+      - op: BanUser
+        path: "POST /galleries/{id}/bans"
+        desc: "Ban a user from a gallery"
+        data: {bans: C}
+      - op: UnbanUser
+        path: "DELETE /galleries/{id}/bans/{banId}"
+        desc: "Unban a user from a gallery"
+        data: {bans: D}
+      - op: ListBans
+        path: "GET /galleries/{id}/bans"
+        desc: "List active bans in a gallery"
+        data: {bans: R}
+  - id: feed
+    name: "Feed"
+    desc: "Feed"
+    ops:
+      - op: ListConceptPosts
+        path: "GET /posts/concept"
+        desc: "List concept posts across all galleries"
+        data: {posts: R}
+        public: true
+      - op: ListRealtimePosts
+        path: "GET /posts/realtime"
+        desc: "List realtime posts across all galleries"
+        data: {posts: R}
+        public: true

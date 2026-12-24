@@ -4,7 +4,7 @@
 
 ## tangdown:참조
 
-- `engine` 는 `yongolcore/cli` 에서 참조한다
+- `engine` 는 `consumer/pkg/cli` 에서 참조한다
 - `expression` 는 `tangstd/expression` 에서 참조한다
 
 ## tangdown:규칙

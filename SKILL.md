@@ -42,4 +42,4 @@ yongl check yongol
 yongl gen yongol artifacts
 ```
 
-생성한 백엔드는 `artifacts/backend`에서 프로젝트 빌드 절차로 확인한다. 용골 자체를 수정했다면 그 폴더에서 `GOWORK=off go build -o ../yongl ./cmd/yongl`을 실행하고 저장소 루트에서 `./artifacts/yongl check yongol`로 새 실행 파일을 검증한다. 변경한 명세, 검사와 lint 수, 생성 경로, 실행한 시험과 생략한 시험을 보고한다.
+생성한 백엔드는 `artifacts/backend`에서 프로젝트 빌드 절차로 확인한다. 용골 자체를 수정했다면 그 폴더에서 `GOWORK=off go build -o ../yongl ./cmd/yongl`을 실행하고 저장소 루트에서 `./artifacts/yongl check yongol`로 새 실행 파일을 검증한다. 용골의 Go 엔진은 `yongol/cli/custom/pkg/`에 있으며 시험은 `yongol/cli/custom/`에서 `GOWORK=off go test ./...`로 돌린다. 변경한 명세, 검사와 lint 수, 생성 경로, 실행한 시험과 생략한 시험을 보고한다.

@@ -1,0 +1,13 @@
+//ff:type feature=tangdown type=model
+//ff:what endpointCall — 업무 본문의 do 하나가 부르는 것(부른 업무, 불린 업무 열쇠, yongol/serve의 Run인지)
+package tangdown
+
+// endpointCall is one do statement of an endpoint: the endpoint Name and
+// its key Caller, the key Callee the called name would have as an endpoint
+// of services/ (caseKey), and whether it calls yongol/serve.Run.
+type endpointCall struct {
+	Name   string
+	Caller string
+	Callee string
+	Serve  bool
+}

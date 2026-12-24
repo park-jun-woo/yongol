@@ -1,0 +1,218 @@
+# Diagnostic codes of the DDL ↔ Manifest cross check: the single source of
+# the code constants (codes_gen.go), the summaries, the explain text and
+# each rule's basis. V = validate (check). The rules read only the
+# manifest (backend.auth user_table and claims, the root roles of
+# yongol/manifest.yaml) and the DDL tables of every database
+# (yongol/dbs/<DB>/*.sql); rules.go pairs each code with its detector.
+#
+# Each example holds both SSOTs in one string, one file after another:
+# a line "=== <path>" starts the file at that path. manifest.yaml is the
+# manifest, dbs/<DB>/*.sql a DDL file.
+
+- code: PGMFV-001
+  summary: backend.auth.user_table names no DDL table of any database
+  legacy: XDN-02
+  explain: |
+    backend.auth.user_table is the table the claims come from (GRAMMAR.md
+    backend.auth): each claim key is a column of it, and the database whose
+    DDL creates it is the auth database. Some database's DDL must create a
+    table of that name, written as the DDL folds it (users) or
+    schema-qualified (public.users). The diagnostic is at the user_table
+    key.
+  example:
+    bad: |
+      === manifest.yaml
+      roles: []
+      backend:
+        auth:
+          type: jwt
+          secret_env: JWT_SECRET
+          user_table: user
+          claims:
+            ID: id:int64
+      === dbs/main/users.sql
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY
+      );
+    good: |
+      === manifest.yaml
+      roles: []
+      backend:
+        auth:
+          type: jwt
+          secret_env: JWT_SECRET
+          user_table: users
+          claims:
+            ID: id:int64
+      === dbs/main/users.sql
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY
+      );
+  fix: Name the table as its DDL writes it, or add its CREATE TABLE under yongol/dbs/<DB>/.
+  why: "단순: user_table 이름이 모든 DB 테이블 이름 집합에 있는지 본다(if 2단계 이내)"
+  basis: "구 yongol XDN-02(user_table이 DDL에 없음, 오류)를 옮겼다. 새 구조에서 user_table은 클레임 열의 원천이자 인증 DB를 정하는 선언이라(GRAMMAR.md backend.auth·dbs), 없는 테이블을 적으면 클레임 열 대조(PGMFV-002~004)가 모두 빠지고 인증 DB가 정해지지 않는다. MFV-011은 비었는지만 본다."
+
+- code: PGMFV-002
+  summary: claim key of backend.auth.claims is no column of the user_table
+  legacy: XDN-03
+  explain: |
+    A claim written "key:type" names the JWT claim key and the user_table
+    column it comes from (GRAMMAR.md backend.auth claims). The key must be
+    a column of the table backend.auth.user_table names (in some database
+    that creates it). Nothing is judged when the user_table is no table
+    (PGMFV-001). The diagnostic is at the claim field.
+  example:
+    bad: |
+      === manifest.yaml
+      roles: []
+      backend:
+        auth:
+          type: jwt
+          secret_env: JWT_SECRET
+          user_table: users
+          claims:
+            ID: id:int64
+            Email: mail:string
+      === dbs/main/users.sql
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY,
+          email TEXT NOT NULL
+      );
+    good: |
+      === manifest.yaml
+      roles: []
+      backend:
+        auth:
+          type: jwt
+          secret_env: JWT_SECRET
+          user_table: users
+          claims:
+            ID: id:int64
+            Email: email:string
+      === dbs/main/users.sql
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY,
+          email TEXT NOT NULL
+      );
+  fix: Write the key as the user_table column the claim comes from, or add the column to the table.
+  except:
+    - the user_table is no table (PGMFV-001)
+  why: "단순: 클레임마다 키가 user_table 정의들 중 하나의 열 이름인지 본다(if 2단계 이내). 테이블이 없으면 PGMFV-001이 알리므로 건너뛴다"
+  basis: "구 yongol XDN-03(클레임 열이 user_table에 없음, 오류)을 옮겼다. 클레임 키는 JWT 키이자 user_table 열이라는 선언(manifest Claim, GRAMMAR.md)을 지키게 한다. 열이 없으면 손으로 쓴 로그인이 토큰에 담을 값의 원천이 없고, 클레임 타입 대조(PGMFV-003)와 역할 CHECK 대조(PGMFV-004)도 할 수 없다."
+
+- code: PGMFV-003
+  summary: claim type does not fit the type of its user_table column (uuid UUID, string TEXT/VARCHAR, int64 BIGINT, int32 INTEGER, bool BOOLEAN, []string TEXT[])
+  legacy: XDN-06
+  explain: |
+    A claim's type is the kind of value the token carries for it, and its
+    value comes from the user_table column of the same key. The column type
+    must hold that kind:
+
+    | claim type | column type |
+    |---|---|
+    | uuid | UUID |
+    | string | TEXT, VARCHAR(n), CHAR(n) |
+    | int64 | BIGINT (BIGSERIAL, identity) |
+    | int32 | INTEGER (SERIAL) |
+    | bool | BOOLEAN |
+    | []string | TEXT[] (any one-dimensional character array) |
+
+    When several databases create the table, a fitting column in one of
+    them passes. A claim without a column (PGMFV-002) or with a type that
+    is no claim type (manifest MFV) is not judged. The diagnostic is at the
+    claim field.
+  example:
+    bad: |
+      === manifest.yaml
+      roles: []
+      backend:
+        auth:
+          type: jwt
+          secret_env: JWT_SECRET
+          user_table: users
+          claims:
+            ID: id:string
+      === dbs/main/users.sql
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY
+      );
+    good: |
+      === manifest.yaml
+      roles: []
+      backend:
+        auth:
+          type: jwt
+          secret_env: JWT_SECRET
+          user_table: users
+          claims:
+            ID: id:int64
+      === dbs/main/users.sql
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY
+      );
+  fix: Declare the claim with the type the column holds (table above), or change the column type.
+  except:
+    - the claim key is no column of the user_table (PGMFV-002)
+    - the claim type is missing or no claim type (manifest MFV)
+  why: "단순: 클레임 타입별 허용 열 타입 표를 switch 하나로 본다(if 2단계 이내)"
+  basis: "구 yongol XDN-06(클레임 타입 ↔ DDL 열 타입 호환표, 오류)을 옮기고 새 클레임 타입 []string(Roles) ↔ TEXT[]를 더했다. 클레임 타입은 TANGDOWN가 맥락[\"current-claim\"] 값의 꼴로 읽는 선언이라(tg-mo TGMOV-010) 열과 어긋나면 그 값을 넘기는 쿼리 매개변수 대조가 틀린 꼴로 통과하거나 막힌다."
+
+- code: PGMFV-004
+  summary: role of the root roles is not allowed by the CHECK (col IN (...)) of the role claim's user_table column
+  legacy: XDP-65
+  explain: |
+    The role claim (claim field Role, one role, or Roles) names the
+    user_table column that stores a user's role. When that column has an
+    enum CHECK (column IN ('a', 'b', ...)), every role declared in the
+    root roles must be one of its values, or no user can be given that
+    role. A role column without an enum CHECK is not judged. The reserved
+    roles (guest, signed, admin) are judged only when the root roles
+    declare them: guest and signed are never stored. The diagnostic is at
+    the role id.
+  example:
+    bad: |
+      === manifest.yaml
+      roles:
+        - id: member
+          desc: 회원
+        - id: admin
+          desc: 관리자
+      backend:
+        auth:
+          type: jwt
+          secret_env: JWT_SECRET
+          user_table: users
+          claims:
+            ID: id:int64
+            Role: role:string
+      === dbs/main/users.sql
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY,
+          role TEXT NOT NULL CHECK (role IN ('user', 'admin'))
+      );
+    good: |
+      === manifest.yaml
+      roles:
+        - id: member
+          desc: 회원
+        - id: admin
+          desc: 관리자
+      backend:
+        auth:
+          type: jwt
+          secret_env: JWT_SECRET
+          user_table: users
+          claims:
+            ID: id:int64
+            Role: role:string
+      === dbs/main/users.sql
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY,
+          role TEXT NOT NULL CHECK (role IN ('member', 'admin'))
+      );
+  fix: Add the role to the CHECK (col IN (...)) of the role column, or drop it from the root roles.
+  except:
+    - the role column has no enum CHECK (col IN (...))
+    - the manifest declares no Role or Roles claim, or its column is missing (PGMFV-002)
+  why: "단순: 역할 클레임 열의 enum CHECK 값 집합에 루트 역할마다 있는지 본다(if 2단계 이내)"
+  basis: "구 yongol XDP-65(Rego가 비교하는 역할 값이 DDL role 열 CHECK에 없음, 오류)를 옮겼다. 구 규칙은 이름이 role인 열을 아무 테이블에서나 찾았지만, 새 구조에서는 역할 클레임(Role·Roles)의 키가 user_table의 역할 열을 정하므로 그 열만 보고, 정책 역할 대신 역할 어휘(루트 roles)를 대조한다(정책 역할 ⊆ roles는 tg-mf). CHECK가 막는 역할은 누구에게도 저장될 수 없어 그 역할에 준 권한이 영영 쓰이지 않는다."

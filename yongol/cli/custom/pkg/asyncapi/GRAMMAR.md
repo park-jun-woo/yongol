@@ -1,0 +1,442 @@
+# AsyncAPI 문법서
+
+용골이 읽는 AsyncAPI 파일을 처음부터 바르게 쓰기 위한 안내다. AsyncAPI는 메시지로 주고받는 입구의 계약이다. 어떤 메시지를 받고(receive), 무엇으로 답하고(reply), 무엇을 먼저 보내는지(send)를 정한다. 이 문서가 다루는 것은 파일 하나의 단독 문법이다.
+
+## 1. 판과 출처
+
+판은 **3.1.0** 하나다. `asyncapi: 3.1.0`이 아니면 AAP-006만 내고 나머지는 보지 않는다.
+
+- 명세: https://www.asyncapi.com/docs/reference/specification/v3.1.0
+- 명세 원문: https://github.com/asyncapi/spec/blob/v3.1.0/spec/asyncapi.md
+- WebSocket 바인딩: https://github.com/asyncapi/bindings/blob/master/websockets/README.md (용골은 바인딩을 받지 않는다)
+
+공식 JSON Schema로 먼저 검증하고(AAV-001), 통과한 문서에만 용골의 부분집합 규칙을 본다. 단계마다 진단이 있으면 거기서 멈춘다. 고친 뒤 다시 검사하면 다음 단계의 진단이 나올 수 있다.
+
+## 2. 파일 위치와 YAML
+
+app마다 하나, `<app>/api/asyncapi.yaml`이다.
+
+- YAML 문서 하나만 둔다(`---` 뒤의 둘째 문서는 AAP-003).
+- 같은 키를 두 번 쓰지 않는다(AAP-004). 병합 키 `<<`와 별칭 `*이름`은 받지 않는다(AAP-005). 정의를 함께 쓰려면 `components`와 `$ref`를 쓴다.
+- 키는 문자열이다. 수·불리언·null로 읽히는 키는 따옴표로 감싼다(AAP-002).
+- `info.version`은 문자열이다. `"1.0"`처럼 따옴표를 친다.
+
+## 3. 역할은 protocol이 정한다
+
+| `servers.<이름>.protocol` | 이 app은 | 용골이 하는 일 |
+|---|---|---|
+| `ws`, `wss` | **WebSocket 서버**다. 접속을 받는다 | 4~8절의 규칙을 모두 본다 |
+| 그 밖의 값(`kafka`, `amqp`, `mqtt` …) | 바깥 중개자에 접속하는 **클라이언트**다 | 9절만 본다. 코드를 만들지 않는다 |
+
+한 문서에 두 쪽을 섞지 않는다. `servers`는 꼭 적는다. 서버 문서의 `servers`에는 항목이 정확히 하나다(AAV-003). `WS`처럼 대문자로 쓰지 않는다.
+
+`action`은 언제나 **이 app의 관점**이다. `receive`는 이 app이 받는 것, `send`는 이 app이 보내는 것이다. 클라이언트의 관점으로 뒤집어 적지 않는다.
+
+## 4. 서버 문서의 전체 모양
+
+```yaml ok api/asyncapi.yaml
+asyncapi: 3.1.0
+info: {title: relay, version: "0.1.0"}
+defaultContentType: application/json
+servers:
+  main:
+    host: 127.0.0.1:8443
+    protocol: wss
+    security:
+      - $ref: '#/components/securitySchemes/bearer'
+channels:
+  relay:
+    address: /ws
+    x-yongol-error: rejected
+    messages:
+      subscribe: {$ref: '#/components/messages/subscribe'}
+      subscribed: {$ref: '#/components/messages/subscribed'}
+      unsubscribe: {$ref: '#/components/messages/unsubscribe'}
+      delivery: {$ref: '#/components/messages/delivery'}
+      rejected: {$ref: '#/components/messages/rejected'}
+operations:
+  Subscribe:
+    action: receive
+    channel: {$ref: '#/channels/relay'}
+    messages: [{$ref: '#/channels/relay/messages/subscribe'}]
+    reply:
+      channel: {$ref: '#/channels/relay'}
+      messages: [{$ref: '#/channels/relay/messages/subscribed'}]
+  Unsubscribe:
+    action: receive
+    channel: {$ref: '#/channels/relay'}
+    messages: [{$ref: '#/channels/relay/messages/unsubscribe'}]
+  Deliver:
+    action: send
+    channel: {$ref: '#/channels/relay'}
+    messages: [{$ref: '#/channels/relay/messages/delivery'}]
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer}
+  schemas:
+    topic: {type: string, minLength: 1, maxLength: 200}
+  messages:
+    subscribe:
+      summary: 주제를 구독한다
+      correlationId: {location: $message.payload#/request_id}
+      payload:
+        type: object
+        required: [type, request_id, topic]
+        additionalProperties: false
+        properties:
+          type: {const: subscribe}
+          request_id: {type: string}
+          topic: {$ref: '#/components/schemas/topic'}
+    subscribed:
+      correlationId: {location: $message.payload#/request_id}
+      payload:
+        type: object
+        required: [type, request_id, topic]
+        properties:
+          type: {const: subscribed}
+          request_id: {type: string}
+          topic: {$ref: '#/components/schemas/topic'}
+    unsubscribe:
+      payload:
+        type: object
+        required: [type, topic]
+        additionalProperties: false
+        properties:
+          type: {const: unsubscribe}
+          topic: {$ref: '#/components/schemas/topic'}
+    delivery:
+      payload:
+        type: object
+        required: [type, topic, body]
+        properties:
+          type: {const: delivery}
+          topic: {$ref: '#/components/schemas/topic'}
+          body: {type: object}
+    rejected:
+      correlationId: {location: $message.payload#/request_id}
+      payload:
+        type: object
+        required: [type, status, code, message]
+        properties:
+          type: {const: rejected}
+          status: {type: integer}
+          code: {type: string}
+          message: {type: string}
+          request_id: {type: string}
+```
+
+- 채널은 접속 하나다. `address`는 접속 경로이고 필수다. `/`로 시작하는 고정된 경로만 쓴다. `{매개변수}`, `?`, `#`, 끝의 `/`는 받지 않고, 두 채널이 같은 주소를 쓰지 않는다(AAV-007). app끼리도 겹치지 않는다(app의 `route_prefix` + `address`, AAV-014).
+- `host`는 문서용이다. 호스트와 포트만 적고 경로나 `wss://`를 붙이지 않는다(AAV-003).
+- 오퍼레이션의 키는 PascalCase다(AAV-008).
+- 오퍼레이션 하나에 메시지 하나다. `messages`를 생략하면 "채널의 모든 메시지"라는 뜻이고 `[]`는 "메시지 없음"이라는 뜻이다. 둘 다 하나가 아니면 AAV-009다. 늘 하나를 적는다.
+- 채널에 적은 메시지는 모두 쓰여야 한다. 어느 오퍼레이션도 받거나 답하거나 보내지 않고 `x-yongol-error`도 아니면 AAV-009다.
+
+### `$ref`가 가리키는 곳
+
+| 자리 | 가리키는 곳 |
+|---|---|
+| `operations.*.channel`, `reply.channel` | `#/channels/<채널>` |
+| `operations.*.messages`, `reply.messages`의 항목 | `#/channels/<채널>/messages/<키>` (**`components`가 아니다**) |
+| `channels.*.messages.<키>` | `#/components/messages/<이름>` (그 자리에 바로 적어도 된다) |
+| `servers.*.security`의 항목 | `#/components/securitySchemes/<이름>` (그 자리에 바로 적어도 된다) |
+| payload 안의 스키마 | `#/components/schemas/<이름>` |
+
+모두 같은 파일 안이다. 그 밖의 객체(서버, 채널, 오퍼레이션, reply, correlationId, `components`의 메시지와 보안 스킴)는 `$ref`로 적지 않고 제자리에 적는다. `$ref` 옆에 적은 키는 명세가 무시하므로 받지 않는다. 스키마가 속성이나 항목을 거치지 않고 자기 자신으로 돌아오면 안 된다. 어기면 AAV-002다.
+
+### payload
+
+payload는 JSON Schema draft-07이다. 프레임 하나가 JSON 객체 하나이므로 맨 위는 `type: object`다(AAV-010).
+
+- 업무가 읽는 속성은 payload 맨 위의 `properties`에 적은 것뿐이다. `allOf`·`oneOf` 안에만 적은 속성은 속성 목록에 들지 않는다. 맨 위 `required`의 이름은 모두 `properties`에 있어야 한다.
+- 속성 이름은 kebab-case 맥락 키가 된다(`occurred_at`, `occurredAt` → `occurred-at`). 두 속성이 같은 키가 되거나 키로 쓸 수 없는 이름(한글, 숫자로 시작하는 이름)이면 AAV-010이다.
+- `pattern`은 Go(RE2)가 돌릴 수 있는 정규식이어야 한다. 앞보기 `(?=…)`는 AAV-001이다.
+- draft-07에 없는 키워드(`nullable`, `$defs`, `unevaluatedProperties`)와 `$id`, `$schema`, `definitions`, `discriminator`는 받지 않는다. null을 허용하려면 `type: [string, "null"]`로 쓴다.
+
+## 5. 받는 것과 받지 않는 것 (서버 문서)
+
+표에 없는 키는 AAV-004다. 조용히 무시하는 키는 없다.
+
+| 객체 | 받는 키 | 받지 않는 키의 예 |
+|---|---|---|
+| 루트 | `asyncapi`, `info`, `defaultContentType`, `servers`, `channels`, `operations`, `components` | `id` |
+| `info` | `title`, `version`, `description` | `contact`, `license`, `tags`, `externalDocs`, `termsOfService` |
+| 서버 | `host`, `protocol`, `security` | `pathname`, `variables`, `bindings`, `protocolVersion`, `description` |
+| 채널 | `address`, `messages`, `x-yongol-error` | `parameters`, `servers`, `bindings`, `description` |
+| 오퍼레이션 | `action`, `channel`, `messages`, `reply` | `security`, `traits`, `bindings`, `description` |
+| `reply` | `channel`, `messages` (둘 다 필수) | `address` |
+| 메시지 | `payload`(필수), `name`, `title`, `summary`, `description`, `contentType`, `correlationId` | `headers`, `traits`, `bindings`, `examples`, `tags` |
+| `correlationId` | `location` | `description` |
+| payload | JSON Schema draft-07 키워드, `deprecated`, `externalDocs` | `schemaFormat`·`schema`(Multi Format Schema), `discriminator` |
+| `components` | `messages`, `schemas`, `securitySchemes` | 나머지 모두 |
+
+- `contentType`과 `defaultContentType`은 `application/json`만 받는다. 적지 않으면 그것으로 본다.
+- 보안 스킴은 `{type: http, scheme: bearer}`(`bearerFormat`은 생략하거나 `JWT`)와 `{type: X509}`(클라이언트 인증서)만 받는다. `httpApiKey`는 API 키를 지원할 때 연다. 그전에는 거절한다(AAV-006). `security`는 대안 목록이다. 하나만 만족하면 접속된다. 생략하거나 `[]`이면 누구나 접속한다.
+- 인증은 접속할 때 한 번이다. 그래서 오퍼레이션에는 `security`를 적지 않는다.
+- `x-yongol`로 시작하는 키는 채널의 `x-yongol-error` 하나뿐이다(AAV-005). 그 밖의 `x-*` 키는 작성자의 것이라 그대로 둔다.
+
+## 6. 프레임 가르기
+
+텍스트 프레임 하나에 UTF-8 JSON 객체 하나가 온다. 명세는 "채널로 오는 메시지는 그 채널의 메시지 가운데 하나에만 맞아야 한다"고 정한다. 용골은 이것을 검사로 보장한다.
+
+**같은 채널의 receive 메시지는 둘씩 견주어, 둘 다 `required`이고 둘 다 `const`인데 값이 다른 속성이 하나 이상 있어야 한다**(AAV-011).
+
+- 관례는 `type: {const: <메시지 이름>}`이다. 이름은 자유이고 따로 선언하지 않는다.
+- `const`는 문자열·수·불리언이어야 한다. `enum: [subscribe]`나 `type: string`은 가르는 데 쓰이지 않는다.
+- `1`과 `1.0`은 같은 값이다.
+- receive 메시지가 하나뿐인 채널에는 필요 없다.
+
+## 7. 답, 거절, correlationId
+
+### 답
+
+`reply`는 receive에만 쓴다. 채널은 오퍼레이션과 같은 채널, 메시지는 정확히 하나다(AAV-009). `reply`가 없으면 업무가 끝나도 아무것도 보내지 않는다.
+
+### 거절
+
+채널의 `x-yongol-error`에 그 채널의 메시지 키를 적으면 거절을 그 메시지로 알리고 연결을 유지한다. 적지 않으면 거절할 때 연결을 닫는다. 생성 코드가 이 메시지를 채우므로 payload에는 다음 속성만 둘 수 있다(AAV-012).
+
+| 속성 | 꼴 | 채우는 값 |
+|---|---|---|
+| 아무 이름 | `const` | 적은 값 |
+| `status` | `type: integer` | 상태 코드(400, 403, 500 …) |
+| `code` | `type: string` | 오류 코드. 없으면 빈 문자열 |
+| `message` | `type: string` | 설명 |
+| `correlationId`가 가리키는 속성 | `string` 또는 `integer`, **`required`에 넣지 않는다** | 요청의 값. 요청에 없었으면 뺀다 |
+
+`status`·`code`·`message`에는 `enum`, `maxLength` 같은 제약을 걸지 않는다. 쓰지 않는 것은 빼도 된다.
+
+### correlationId
+
+요청의 값을 답에 옮겨 적어 짝을 맞춘다(AAV-013).
+
+- `location`은 `$message.payload#/<속성>` 꼴만 받는다. 맨 위 속성이고 형은 `string`이나 `integer`다. `$message.header#/…`는 받지 않는다.
+- 요청과 답 **양쪽**에 적고 형을 맞춘다. 속성 이름은 달라도 된다. 한쪽에만 적지 않는다.
+- 답이 그 속성을 `required`로 요구하면 요청도 `required`여야 한다.
+- 답이 없는 receive는 거절 메시지에 `correlationId`가 있을 때만 적는다.
+- send 메시지에는 적지 않는다.
+
+## 8. 서버가 먼저 보내기
+
+요청의 답이 아니라 서버가 먼저 보내는 메시지는 `action: send` 오퍼레이션으로 적는다. 메시지는 하나이고 `reply`는 없다. 클라이언트가 그 메시지에 답한다면 그 답은 따로 receive 오퍼레이션이다.
+
+다음은 통문(Tongmun)의 메시지 계약 v1이다. 토문이 등록·발행·수신 확인을 보내고, 서버가 답하고, `delivery`는 서버가 먼저 보낸다. `ack`는 `delivery`에 대한 클라이언트의 확인이므로 receive다.
+
+```yaml ok api/tongmun.yaml
+asyncapi: 3.1.0
+info: {title: tongmun, version: "1", description: 통문 메시지 계약 v1}
+defaultContentType: application/json
+servers:
+  main:
+    host: 127.0.0.1:8443
+    protocol: wss
+    security:
+      - $ref: '#/components/securitySchemes/clientCertificate'
+channels:
+  relay:
+    address: /ws
+    x-yongol-error: error
+    messages:
+      register: {$ref: '#/components/messages/register'}
+      registered: {$ref: '#/components/messages/registered'}
+      unregister: {$ref: '#/components/messages/unregister'}
+      unregistered: {$ref: '#/components/messages/unregistered'}
+      publish: {$ref: '#/components/messages/publish'}
+      accepted: {$ref: '#/components/messages/accepted'}
+      delivery: {$ref: '#/components/messages/delivery'}
+      ack: {$ref: '#/components/messages/ack'}
+      acked: {$ref: '#/components/messages/acked'}
+      error: {$ref: '#/components/messages/error'}
+operations:
+  Register:
+    action: receive
+    channel: {$ref: '#/channels/relay'}
+    messages: [{$ref: '#/channels/relay/messages/register'}]
+    reply:
+      channel: {$ref: '#/channels/relay'}
+      messages: [{$ref: '#/channels/relay/messages/registered'}]
+  Unregister:
+    action: receive
+    channel: {$ref: '#/channels/relay'}
+    messages: [{$ref: '#/channels/relay/messages/unregister'}]
+    reply:
+      channel: {$ref: '#/channels/relay'}
+      messages: [{$ref: '#/channels/relay/messages/unregistered'}]
+  Publish:
+    action: receive
+    channel: {$ref: '#/channels/relay'}
+    messages: [{$ref: '#/channels/relay/messages/publish'}]
+    reply:
+      channel: {$ref: '#/channels/relay'}
+      messages: [{$ref: '#/channels/relay/messages/accepted'}]
+  Deliver:
+    action: send
+    channel: {$ref: '#/channels/relay'}
+    messages: [{$ref: '#/channels/relay/messages/delivery'}]
+  Ack:
+    action: receive
+    channel: {$ref: '#/channels/relay'}
+    messages: [{$ref: '#/channels/relay/messages/ack'}]
+    reply:
+      channel: {$ref: '#/channels/relay'}
+      messages: [{$ref: '#/channels/relay/messages/acked'}]
+components:
+  securitySchemes:
+    clientCertificate: {type: X509}
+  schemas:
+    topics: {type: array, items: {type: string}}
+    occurredAt: {type: string, format: date-time}
+  messages:
+    register:
+      payload:
+        type: object
+        required: [type, version, instance, publish, subscribe]
+        properties:
+          type: {const: register}
+          version: {const: 1}
+          instance: {type: string}
+          publish: {$ref: '#/components/schemas/topics'}
+          subscribe: {$ref: '#/components/schemas/topics'}
+    registered:
+      payload:
+        type: object
+        required: [type, version, instance]
+        properties:
+          type: {const: registered}
+          version: {const: 1}
+          instance: {type: string}
+    unregister:
+      payload:
+        type: object
+        required: [type, version, instance]
+        properties:
+          type: {const: unregister}
+          version: {const: 1}
+          instance: {type: string}
+    unregistered:
+      payload:
+        type: object
+        required: [type, version, instance]
+        properties:
+          type: {const: unregistered}
+          version: {const: 1}
+          instance: {type: string}
+    publish:
+      payload:
+        type: object
+        required: [type, version, id, publisher, topic, occurred_at, subject, payload]
+        properties:
+          type: {const: publish}
+          version: {const: 1}
+          id: {type: string}
+          publisher: {type: string}
+          topic: {type: string}
+          occurred_at: {$ref: '#/components/schemas/occurredAt'}
+          subject: {type: string}
+          payload: {type: object}
+    accepted:
+      payload:
+        type: object
+        required: [type, version, instance, publisher, id]
+        properties:
+          type: {const: accepted}
+          version: {const: 1}
+          instance: {type: string}
+          publisher: {type: string}
+          id: {type: string}
+    delivery:
+      payload:
+        type: object
+        required: [type, version, publisher, id, topic, occurred_at, subject, payload]
+        properties:
+          type: {const: delivery}
+          version: {const: 1}
+          publisher: {type: string}
+          id: {type: string}
+          topic: {type: string}
+          occurred_at: {$ref: '#/components/schemas/occurredAt'}
+          subject: {type: string}
+          payload: {type: object}
+    ack:
+      payload:
+        type: object
+        required: [type, version, publisher, id]
+        properties:
+          type: {const: ack}
+          version: {const: 1}
+          publisher: {type: string}
+          id: {type: string}
+    acked:
+      payload:
+        type: object
+        required: [type, version, publisher, id]
+        properties:
+          type: {const: acked}
+          version: {const: 1}
+          publisher: {type: string}
+          id: {type: string}
+    error:
+      payload:
+        type: object
+        required: [type, version, code]
+        properties:
+          type: {const: error}
+          version: {const: 1}
+          code: {type: string}
+```
+
+`version`은 모든 메시지에서 같은 값이라 프레임을 가르지 못한다. 가르는 것은 `type`이다.
+
+## 9. 바깥 중개자 선언
+
+`protocol`이 `ws`·`wss`가 아니면 이 app은 그 중개자의 클라이언트다. 받지 않는 키의 표(5절)는 적용하지 않는다. 바인딩, 헤더, 매개변수, 트레이트를 명세대로 쓸 수 있다. 검사는 셋뿐이다.
+
+1. 공식 JSON Schema(AAV-001). 모든 서버가 `ws`·`wss`가 아니어야 한다(AAV-003).
+2. 문서 안 `$ref`(`#/…`)가 풀린다(AAV-002). 문서 밖을 가리키는 `$ref`는 읽지 않고 그대로 둔다.
+3. 최상위 오퍼레이션의 `channel`은 최상위 채널을, `messages`는 그 채널의 메시지를 가리킨다. `reply`와 채널의 `servers`도 같다(AAV-002).
+
+```yaml ok api/broker.yaml
+asyncapi: 3.1.0
+info: {title: billing, version: "1.0.0"}
+servers:
+  events: {host: 'broker.example.org:9092', protocol: kafka}
+channels:
+  orders:
+    address: orders.v1
+    messages:
+      placed: {$ref: '#/components/messages/placed'}
+    bindings:
+      kafka: {partitions: 12}
+operations:
+  onOrderPlaced:
+    action: receive
+    channel: {$ref: '#/channels/orders'}
+    messages: [{$ref: '#/channels/orders/messages/placed'}]
+components:
+  messages:
+    placed:
+      headers:
+        type: object
+        properties: {trace: {type: string}}
+      payload:
+        type: object
+        properties: {order_id: {type: string}}
+```
+
+## 10. 자주 틀리는 것
+
+| 잘못 | 바르게 | 코드 |
+|---|---|---|
+| `asyncapi: 3.0.0`, `2.6.0` | `asyncapi: 3.1.0` | AAP-006 |
+| 2.x처럼 채널 아래에 `publish`·`subscribe`를 적는다 | 최상위 `operations`에 `action: receive`·`send`로 적는다 | AAV-001 |
+| 오퍼레이션의 `messages`가 `#/components/messages/…`를 가리킨다 | `#/channels/<채널>/messages/<키>` | AAV-002 |
+| 클라이언트가 보내는 메시지를 `action: send`로 적는다 | 이 app이 받으므로 `receive` | (뜻이 뒤집힌다) |
+| `servers`를 생략한다 | `protocol: ws`나 `wss`인 서버 하나를 적는다 | AAV-003 |
+| `host: wss://a.example/ws` | `host: a.example`, 경로는 채널의 `address` | AAV-003 |
+| `address: relay`, `/ws/{room}`, `/ws/` | `address: /ws`. 방 이름은 payload에 | AAV-007 |
+| 오퍼레이션 이름 `receivePing`, `on-ping` | `Ping` | AAV-008 |
+| 오퍼레이션 하나에 메시지 여럿 | 메시지마다 오퍼레이션 하나 | AAV-009 |
+| `type: {type: string}`이나 `enum: [ping]`으로 메시지를 가른다 | `type: {const: ping}`, `required: [type]` | AAV-011 |
+| `const`만 적고 `required`를 빼먹는다 | `required`에도 적는다 | AAV-011 |
+| 거절 메시지에 `reason`, `error` 같은 속성을 둔다 | `status`, `code`, `message` | AAV-012 |
+| `correlationId`를 요청에만 적는다 | 답에도 적는다 | AAV-013 |
+| 토큰을 `headers`나 payload에 적는다 | 서버의 `security` | AAV-004 |

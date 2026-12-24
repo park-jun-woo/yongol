@@ -1,0 +1,41 @@
+module {{.Module}}
+
+go 1.27.5
+
+{{if .CLI -}}
+require (
+	github.com/spf13/cobra v1.10.2
+	github.com/spf13/pflag v1.0.10
+{{- if .HTTP}}
+{{- template "http" .}}
+{{- end}}
+{{- else -}}
+// oapi-codegen v2.9.0 output needs github.com/oapi-codegen/runtime v1.9 or later.
+require (
+{{- template "http" .}}
+{{- end}}
+	github.com/tangine/tangine/go v1.0.2
+{{- if .Tangdown}}
+	github.com/tangine/tangcore/go v1.0.2
+{{- end}}
+	github.com/tangine/tangstd/go v1.0.2
+	github.com/tangine/tangast/go v1.0.2
+	github.com/tangine/tangauth/go v1.0.2
+	github.com/tangine/tangbiz/go v1.0.2
+	github.com/tangine/tanginfra/go v1.0.2
+	github.com/tangine/tangmodel/go v1.0.2
+	github.com/tangine/tangweb/go v1.0.2
+)
+{{- if .Replaces}}
+
+// The local checkouts yongl was built from.
+replace (
+{{- range .Replaces}}
+	{{.Path}} => {{.Dir}}
+{{- end}}
+)
+{{- end}}
+{{- define "http"}}
+	github.com/oapi-codegen/runtime v1.9.1
+	github.com/getkin/kin-openapi v0.153.0
+{{- end}}

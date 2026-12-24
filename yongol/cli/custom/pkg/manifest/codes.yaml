@@ -1,0 +1,1426 @@
+# Diagnostic codes of manifest.yaml: the single source of the codes.
+# codes_gen.go is generated from this file (diagnostic.GenerateCodes).
+# invariant, why and basis describe each rule. except and supersedes
+# document the TANGDOWN edges in ManifestRelations.md, checked by TestRuleMeta.
+- code: MFP-001
+  name: CodeRead
+  summary: "manifest.yaml cannot be read: the file does not exist at the given path or is not readable"
+  legacy: "MF-P01"
+  explain: "The manifest file could not be opened or read: it does not exist at <specs>/manifest.yaml, or permissions forbid reading it. Nothing else is checked."
+  example:
+    bad: "yongl manifest check yongol/   # yongol/manifest.yaml does not exist"
+  fix: "Create manifest.yaml at the root of the specs directory, or pass the path of an existing, readable file."
+- code: MFP-002
+  name: CodeSyntax
+  summary: "manifest.yaml is not valid YAML; the first syntax error is reported and no rule runs"
+  legacy: "MF-P02"
+  explain: "The file is not valid YAML. Only the first syntax error is reported, and no rule runs until it is fixed."
+  example:
+    bad: |
+      metadata:
+        name: [demo
+    good: |
+      metadata:
+        name: demo
+  fix: "Fix the YAML syntax at the reported position: close brackets and quotes, and indent with spaces only."
+- code: MFP-003
+  name: CodeUnknownKey
+  summary: "manifest.yaml has a key the schema does not define at that place (typo, wrong nesting or removed key)"
+  legacy: "MF-P03"
+  explain: "The parser knows every key of the manifest schema. A key it does not know (a typo, a key at the wrong nesting level, a legacy key) is reported instead of being ignored; the message lists the keys allowed at that place. A key that was removed from the schema also carries advice on where its decision lives now: frontend.theme moves into the @theme block of style.css, frontend.design (DESIGN.md) is replaced by style.css named with frontend.style, and metadata.favicon and metadata.og_image are replaced by favicon.ico and og-image.png in the metadata.images folder."
+  example:
+    bad: |
+      metadata:
+        label: demo
+    good: |
+      metadata:
+        name: demo
+  fix: "Use only the keys the message lists for that block; check spelling and nesting (for example rate_limit belongs under backend, not backend.auth)."
+- code: MFP-004
+  name: CodeType
+  summary: "manifest.yaml value has a YAML type other than its key expects (string, number, bool, mapping or list)"
+  legacy: "MF-P04"
+  explain: "Values must have the YAML type the schema expects. A number or boolean is not silently turned into a string, and a string is not read as a number; a mapping or list must be where the schema wants one."
+  example:
+    bad: |
+      backend:
+        http:
+          port: "8080"
+    good: |
+      backend:
+        http:
+          port: 8080
+  fix: "Write the value with the type the schema expects: numbers unquoted for integer keys, quoted strings for string keys (\"1m\", \"on\"), true/false for booleans, a list where a list is expected."
+- code: MFP-005
+  name: CodeDuplicate
+  summary: "manifest.yaml has the same key twice in one mapping"
+  legacy: "MF-P05"
+  explain: "A mapping holds the same key twice. YAML would keep only one of the values, so the parser rejects it."
+  example:
+    bad: |
+      kind: Project
+      kind: Project
+    good: |
+      kind: Project
+  fix: "Keep the key once per mapping and merge the two values."
+- code: MFP-006
+  name: CodeMultiDoc
+  summary: "manifest.yaml holds more than one YAML document (a --- separator follows the first)"
+  legacy: "MF-P06"
+  explain: "manifest.yaml must hold exactly one YAML document. Documents after a --- separator would be ignored, so each is reported."
+  example:
+    bad: |
+      kind: Project
+      ---
+      kind: Project
+    good: |
+      kind: Project
+  fix: "Keep one YAML document; remove the --- separator and merge the documents."
+- code: MFP-007
+  name: CodeMergeKey
+  summary: "manifest.yaml uses the YAML merge key <<, which is not supported"
+  legacy: "MF-P07"
+  explain: "The YAML merge key << is not supported, because merged keys hide where a value comes from. Anchors and aliases on plain values are accepted."
+  example:
+    bad: |
+      metadata:
+        <<: {name: demo}
+    good: |
+      metadata:
+        name: demo
+  fix: "Write the keys out instead of merging them with <<."
+- code: MFP-008
+  name: CodeClaim
+  summary: "manifest.yaml backend.auth.claims value is not column:type (empty column or more than one colon)"
+  legacy: "MF-P08"
+  explain: "A claim in backend.auth.claims is written \"column:type\". An empty column or a second colon cannot be read and is not silently cut."
+  example:
+    bad: |
+      backend:
+        auth:
+          claims:
+            ID: "id:int64:pk"
+    good: |
+      backend:
+        auth:
+          claims:
+            ID: "id:int64"
+  fix: "Write each claim as \"column:type\" with one colon and a non-empty column, for example ID: id:int64."
+- code: MFV-001
+  summary: "manifest.yaml apiVersion is missing or not yongol/v1"
+  legacy: "MF-H01, C-2"
+  explain: "The reader only knows version yongol/v1 of the manifest document."
+  example:
+    bad: |
+      apiVersion: v1
+    good: |
+      apiVersion: yongol/v1
+  fix: "Set apiVersion: yongol/v1."
+  invariant: I-DOC
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "판독기가 아는 판은 v1뿐"
+- code: MFV-002
+  summary: "manifest.yaml kind is missing or not Project"
+  legacy: "MF-H02, C-3"
+  explain: "A manifest document is always of kind Project."
+  example:
+    bad: |
+      kind: Manifest
+    good: |
+      kind: Project
+  fix: "Set kind: Project."
+  invariant: I-DOC
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "다른 kind는 없다"
+- code: MFV-003
+  summary: "manifest.yaml metadata.name or metadata.version is missing or blank"
+  legacy: "MF-H03, C-4"
+  explain: "Every project must declare a name and a version. An inherited CLI uses the project version."
+  example:
+    bad: |
+      metadata:
+        description: shop
+    good: |
+      metadata:
+        name: shop
+        version: "0.1.0"
+  fix: "Set metadata.name and metadata.version to nonblank strings."
+  invariant: I-DOC
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "프로젝트 이름과 버전·기본 issuer·service.name"
+- code: MFV-004
+  summary: "manifest.yaml backend.module (Go module path) is missing or blank"
+  legacy: "MF-H04, C-5"
+  explain: "backend.module is the Go module path written to the generated go.mod."
+  example:
+    bad: |
+      backend:
+        lang: go
+    good: |
+      backend:
+        module: github.com/acme/shop
+  fix: "Set backend.module to the Go module path of the generated backend, for example github.com/acme/shop."
+  invariant: I-DOC
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "go.mod 모듈 경로"
+- code: MFV-005
+  summary: "manifest.yaml backend stack does not match the selected controller (openapi: go/gin, opencli: go/cobra, several contracts: go with no framework key)"
+  legacy: "MF-H05, C-9"
+  explain: "The controller selects the Go framework. OpenAPI uses Gin and OpenCLI uses Cobra. A project whose backend.controller lists several contracts needs more than one, so backend.framework is left out there."
+  example:
+    bad: |
+      backend:
+        lang: go
+        framework: echo
+    good: |
+      backend:
+        lang: go
+        framework: gin
+  fix: "Use lang: go and omit framework: it is gin for openapi, cobra for opencli, and never written with several contracts."
+  invariant: I-DOC
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "OpenAPI는 Go Gin, OpenCLI는 Go Cobra로 생성한다"
+- code: MFV-006
+  summary: "manifest.yaml backend.auth is missing for OpenAPI"
+  legacy: "MF-A01, C-6"
+  explain: "OpenAPI requires backend.auth. When it is missing, MFV-023 is suppressed."
+  example:
+    bad: |
+      backend:
+        module: github.com/acme/shop
+  fix: "Declare backend.auth (type: jwt, secret_env, user_table, claims) for OpenAPI."
+  invariant: I-AUTH
+  except: [X-OPENCLI]
+  why: "그래프: 연쇄 오류 억제(supersedes)"
+  supersedes: [MFV-023]
+  basis: "OpenAPI 백엔드는 인증이 필요하다"
+- code: MFV-007
+  summary: "manifest.yaml backend.auth.type is missing or not jwt"
+  legacy: "MF-A02"
+  explain: "jwt is the only implemented auth type. The legacy reader took none as \"auth off\" silently."
+  example:
+    bad: |
+      backend:
+        auth:
+          type: session
+    good: |
+      backend:
+        auth:
+          type: jwt
+  fix: "Set auth.type: jwt; it is the only implemented type."
+  invariant: I-AUTH
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "구현된 것은 jwt뿐(레거시는 `none`을 조용히 \"인증 꺼짐\"으로 읽었다)"
+- code: MFV-008
+  summary: "manifest.yaml backend.auth.secret holds a literal signing key instead of naming an env var with secret_env"
+  legacy: "MF-A03, SEC-401"
+  explain: "A signing key written in the manifest leaks through git and cannot be rotated. The generator never reads auth.secret; it reads the key from the environment variable named by secret_env."
+  example:
+    bad: |
+      backend:
+        auth:
+          secret: s3cr3t
+    good: |
+      backend:
+        auth:
+          secret_env: JWT_SECRET
+  fix: "Remove auth.secret and name an environment variable with secret_env (default JWT_SECRET); set the key in the environment."
+  invariant: I-AUTH
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "git 유출·교체 불가. 생성기는 읽지 않는다"
+- code: MFV-009
+  summary: "manifest.yaml backend.auth.secret_env is not an environment variable name ([A-Za-z_][A-Za-z0-9_]*)"
+  legacy: "MF-A04"
+  explain: "The generated server reads the signing key with os.Getenv, so secret_env must be an environment variable name."
+  example:
+    bad: |
+      backend:
+        auth:
+          secret_env: jwt-secret
+    good: |
+      backend:
+        auth:
+          secret_env: JWT_SECRET
+  fix: "Use an environment variable name matching [A-Za-z_][A-Za-z0-9_]*, for example JWT_SECRET."
+  invariant: I-AUTH
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "생성된 서버가 `os.Getenv`로 읽는다"
+- code: MFV-010
+  summary: "manifest.yaml backend.auth.mode is set to something other than cookie, bearer or hybrid"
+  legacy: "MF-A05, SEC-403"
+  explain: "auth.mode selects how tokens travel: cookie, bearer or hybrid. An unknown value would silently behave like bearer, and cookie-related rules cannot be judged while it is unknown."
+  example:
+    bad: |
+      backend:
+        auth:
+          mode: session
+    good: |
+      backend:
+        auth:
+          mode: cookie
+  fix: "Set auth.mode to cookie, bearer or hybrid, or omit it (jwt defaults to bearer)."
+  invariant: I-AUTH
+  why: "그래프: 연쇄 오류 억제(supersedes): 모르는 전송 방식이면 쿠키 판정(MFV-022·MFL-007, MFL-004)이 무의미"
+  supersedes: [MFV-022, MFL-007, MFL-004]
+  basis: "모르는 값은 bearer처럼 떨어진다. supersedes MFV-022, MFL-007, MFL-004"
+- code: MFV-011
+  summary: "manifest.yaml backend.auth.user_table is missing or empty while backend.auth is declared"
+  legacy: "MF-A06, XDN-01"
+  explain: "auth.user_table names the DDL table the claims are read from."
+  example:
+    bad: |
+      backend:
+        auth:
+          type: jwt
+          claims:
+            ID: id:int64
+  fix: "Set auth.user_table to the DDL table the claims come from, for example users."
+  invariant: I-AUTH
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "클레임 원천 테이블"
+- code: MFV-012
+  summary: "manifest.yaml backend.auth.claims is empty or missing while backend.auth is declared"
+  legacy: "MF-A07"
+  explain: "Without claims the generated UserClaim struct is empty and tokens carry no subject."
+  example:
+    bad: |
+      backend:
+        auth:
+          claims: {}
+    good: |
+      backend:
+        auth:
+          claims:
+            ID: id:int64
+  fix: "Declare at least one claim, usually ID: id:int64."
+  invariant: I-AUTH
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "UserClaim 구조체가 비고 토큰에 주체가 없다"
+- code: MFV-013
+  summary: "manifest.yaml backend.auth.claims entry has no type or a type other than string/int64/int32/bool/uuid/[]string"
+  legacy: "MF-A08, XDN-05"
+  explain: "Each claim type becomes the Go type of a UserClaim field, so it must be written and be one of string, int64, int32, bool, uuid, []string."
+  example:
+    bad: |
+      backend:
+        auth:
+          claims:
+            ID: id
+    good: |
+      backend:
+        auth:
+          claims:
+            ID: id:int64
+  fix: "Write the type after the column: string, int64, int32, bool, uuid or []string (ID: id:int64)."
+  invariant: I-AUTH
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "Go 필드 타입이 된다"
+- code: MFV-014
+  summary: "manifest.yaml backend.auth.claims entry uses a reserved JWT claim key (typ, jti, iat, exp, nbf) as its column"
+  legacy: "MF-A09, XDN-07"
+  example:
+    bad: |
+      backend:
+        auth:
+          claims:
+            Expires: exp:int64
+  fix: "Rename the claim key (the column part); typ, jti, iat, exp and nbf are set by the runtime."
+  invariant: I-AUTH
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "런타임이 덮어쓴다. `typ`은 토큰 종류 구분이다"
+- code: MFV-015
+  summary: "manifest.yaml backend.auth.claims: two claim fields use the same column key (compared case-insensitively)"
+  legacy: "MF-A10"
+  example:
+    bad: |
+      backend:
+        auth:
+          claims:
+            Email: email:string
+            Mail: EMAIL:string
+  fix: "Give each claim field its own JSON key; keys are compared case-insensitively."
+  invariant: I-AUTH
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "encoding/json은 키를 대소문자 무시로 맞춰 하나가 사라진다"
+- code: MFV-016
+  summary: "manifest.yaml backend.auth.claims field name is not an exported Go identifier ([A-Z][A-Za-z0-9_]*)"
+  legacy: "MF-A11"
+  explain: "Claim field names become exported fields of the generated UserClaim struct."
+  example:
+    bad: |
+      backend:
+        auth:
+          claims:
+            user_id: id:int64
+    good: |
+      backend:
+        auth:
+          claims:
+            UserID: id:int64
+  fix: "Name the claim field as an exported Go identifier (UserID, ID, Email); it becomes a field of the UserClaim struct."
+  invariant: I-AUTH
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "`UserClaim` 구조체 필드가 된다"
+- code: MFV-017
+  summary: "manifest.yaml backend.auth.claims Role is typed other than string, or Roles other than []string"
+  legacy: "MF-A12"
+  example:
+    bad: |
+      backend:
+        auth:
+          claims:
+            Role: role:int32
+  fix: "Declare Role as string (single role) or Roles as []string (several roles)."
+  invariant: I-AUTH
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "단일 역할/다중 역할 클레임의 뜻이 이름에 묶여 있다(MFA·사이트맵이 이름으로 찾는다)"
+- code: MFV-018
+  summary: "manifest.yaml backend.auth.cookie.same_site is not exactly Lax, Strict or None (case-sensitive)"
+  legacy: "MF-A16, SEC-406"
+  example:
+    bad: |
+      backend:
+        auth:
+          cookie:
+            same_site: lax
+  fix: "Write same_site exactly as Lax, Strict or None (case-sensitive)."
+  invariant: I-AUTH
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "생성된 parseSameSite는 다른 값을 Lax로 바꾼다"
+- code: MFV-019
+  summary: "manifest.yaml frontend.auth.store is set to something other than localStorage or memory"
+  legacy: "MF-A18, SEC-404"
+  explain: "frontend.auth.store is where the generated frontend keeps the tokens: localStorage (default) or memory. Not reported with frontend.enabled: false, where the frontend keys are ignored."
+  example:
+    bad: |
+      frontend:
+        enabled: true
+        auth:
+          store: sessionStorage
+  fix: "Set frontend.auth.store to localStorage or memory, or omit it (default localStorage)."
+  invariant: I-AUTH
+  why: "그래프: 면제 조건(except)(X-FRONT-OFF 공유: 순수 백엔드면 frontend.auth를 무시한다)"
+  except: [X-FRONT-OFF]
+  basis: "다른 값은 생성기가 모른다. 순수 백엔드면 `frontend.auth`를 무시한다"
+- code: MFV-020
+  summary: "manifest.yaml frontend.auth.role_field is not a field name declared in backend.auth.claims"
+  legacy: "MF-A19, TM-47(일부)"
+  explain: "frontend.auth.role_field names the backend.auth.claims field the generated menu reads to filter entries by role. Not reported with frontend.enabled: false, where the frontend keys are ignored."
+  example:
+    bad: |
+      frontend:
+        enabled: true
+        auth:
+          role_field: role
+  fix: "Set role_field to a claim field name declared in backend.auth.claims (the field, for example Role, not the column)."
+  invariant: I-AUTH
+  why: "그래프: 면제 조건(except)(X-FRONT-OFF 공유: 순수 백엔드면 frontend.auth를 무시한다)"
+  except: [X-FRONT-OFF]
+  basis: "메뉴 역할 필터가 읽을 클레임이 없다. 순수 백엔드면 `frontend.auth`를 무시한다"
+- code: MFV-021
+  summary: "manifest.yaml backend.auth access_token_ttl/refresh_token_ttl is not a positive Go duration (7d is not one)"
+  legacy: "MF-T01, SEC-405"
+  explain: "The generated server parses token TTLs with time.ParseDuration at startup and exits on failure. Go durations have no day unit."
+  example:
+    bad: |
+      backend:
+        auth:
+          refresh_token_ttl: 7d
+    good: |
+      backend:
+        auth:
+          refresh_token_ttl: 168h
+  fix: "Write TTLs as positive Go durations: 15m, 168h (Go has no d unit)."
+  invariant: I-TOKEN
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "생성된 서버가 기동 때 ParseDuration 실패로 종료"
+- code: MFV-022
+  summary: "manifest.yaml backend.auth.csrf.enabled is false while a cookie or hybrid transport is used"
+  legacy: "MF-S01, SEC-201"
+  explain: "Browsers attach cookies automatically, so a cookie (or hybrid) transport without CSRF defense is open to cross-site requests. Not reported when no transport uses cookies."
+  example:
+    bad: |
+      backend:
+        auth:
+          mode: cookie
+          csrf:
+            enabled: false
+    good: |
+      backend:
+        auth:
+          mode: cookie
+          csrf:
+            exempt_paths: [/webhooks/stripe]
+  fix: "Remove csrf.enabled: false; cookie and hybrid transports need CSRF defense. Use csrf.exempt_paths for specific paths."
+  invariant: I-CSRF
+  why: "그래프: 면제 조건(except)(쿠키 전송 조건을 MFL-007·MFL-004와 공유)"
+  except: [X-NO-COOKIE]
+  basis: "쿠키는 브라우저가 자동으로 붙인다. 도메인 `auth_mode: cookie`도 포함(R-9)"
+- code: MFV-023
+  summary: "manifest.yaml backend.rate_limit is missing or empty for OpenAPI"
+  legacy: "MF-R01, C-7"
+  explain: "For OpenAPI, the login endpoint needs brute-force protection; backend.rate_limit must be declared. While it is missing, the missing Login entry (MFV-024) is not reported separately."
+  example:
+    bad: |
+      backend:
+        auth:
+          type: jwt
+  fix: "Declare backend.rate_limit with at least a Login entry: Login: {rate: 5, period: 1m}."
+  invariant: I-ABUSE
+  except: [X-OPENCLI]
+  why: "그래프: 연쇄 오류 억제(supersedes)"
+  supersedes: [MFV-024]
+  basis: "인증이 있으면 방어 필수"
+- code: MFV-024
+  summary: "manifest.yaml backend.rate_limit has no Login entry for OpenAPI"
+  legacy: "MF-R02, C-8"
+  explain: "For OpenAPI, Login is the main brute-force target, so backend.rate_limit must have an entry keyed by the login operationId Login."
+  example:
+    bad: |
+      backend:
+        rate_limit:
+          Signup: {rate: 5, period: 1m}
+    good: |
+      backend:
+        rate_limit:
+          Login: {rate: 5, period: 1m}
+  fix: "Add a Login entry (the OpenAPI operationId of the login operation) to backend.rate_limit."
+  invariant: I-ABUSE
+  except: [X-OPENCLI]
+  why: "그래프: 연쇄 오류 억제(supersedes)"
+  basis: "주된 공격 표면"
+- code: MFV-025
+  summary: "manifest.yaml backend.rate_limit entry has rate below 1 (0 disables the limit)"
+  legacy: "MF-R03, C-10"
+  example:
+    bad: |
+      backend:
+        rate_limit:
+          Login: {rate: 0, period: 1m}
+  fix: "Set rate to 1 or more requests per period."
+  invariant: I-ABUSE
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "0이면 제한이 꺼진다"
+- code: MFV-026
+  summary: "manifest.yaml backend.rate_limit entry period is missing or not a positive Go duration"
+  legacy: "MF-R04, C-10"
+  explain: "The rate window is parsed as a Go duration; a value that does not parse means the window never fills."
+  example:
+    bad: |
+      backend:
+        rate_limit:
+          Login: {rate: 5, period: "60"}
+    good: |
+      backend:
+        rate_limit:
+          Login: {rate: 5, period: 1m}
+  fix: "Write period as a positive quoted Go duration, for example \"1m\"."
+  invariant: I-ABUSE
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "창이 쌓이지 않는다"
+- code: MFV-027
+  summary: "manifest.yaml backend.rate_limit entry key is set to something other than ip"
+  legacy: "MF-R05, C-10"
+  example:
+    bad: |
+      backend:
+        rate_limit:
+          Login: {rate: 5, period: 1m, key: user}
+  fix: "Set key: ip or omit it; the generated limiter keys only by client IP."
+  invariant: I-ABUSE
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "생성된 제한기는 ip만 안다(R-8)"
+- code: MFV-028
+  summary: "manifest.yaml backend.auth.mfa.encrypt_key_env is missing or not an env var name while 2FA is on"
+  legacy: "MF-M01"
+  example:
+    bad: |
+      backend:
+        auth:
+          mfa:
+            issuer: shop
+  fix: "Set mfa.encrypt_key_env to the environment variable holding the TOTP secret encryption key, for example MFA_ENCRYPT_KEY."
+  invariant: I-MFA
+  why: "그래프: 면제 조건(except)(X-MFA-OFF를 MFV-028~032·MFL-009~010이 공유)"
+  except: [X-MFA-OFF]
+  basis: "TOTP 비밀 암호화 키"
+- code: MFV-029
+  summary: "manifest.yaml backend.auth.mfa pending_ttl/setup_ttl/lockout is not a positive Go duration"
+  legacy: "MF-M02"
+  example:
+    bad: |
+      backend:
+        auth:
+          mfa:
+            pending_ttl: "5"
+  fix: "Write pending_ttl, setup_ttl and lockout as positive Go durations such as 5m."
+  invariant: I-MFA
+  why: "그래프: 면제 조건(except)(X-MFA-OFF를 MFV-028~032·MFL-009~010이 공유)"
+  except: [X-MFA-OFF]
+  basis: "기동 때 파싱"
+- code: MFV-030
+  summary: "manifest.yaml backend.auth.mfa max_attempts is negative or backup_codes is not 0 or 1..20"
+  legacy: "MF-M03"
+  example:
+    bad: |
+      backend:
+        auth:
+          mfa:
+            backup_codes: 50
+  fix: "Keep max_attempts at 0 or more and backup_codes at 0 (default) or 1..20."
+  invariant: I-MFA
+  why: "그래프: 면제 조건(except)(X-MFA-OFF를 MFV-028~032·MFL-009~010이 공유)"
+  except: [X-MFA-OFF]
+  basis: "런타임 범위"
+- code: MFV-031
+  summary: "manifest.yaml backend.auth.mfa.required_roles entry is \"*\", guest, not a snake_case role id, or a role neither declared under roles nor signed or admin"
+  legacy: "MF-M04"
+  explain: "required_roles lists the roles that must use 2FA. Each entry is a role declared under the manifest root roles, or the reserved signed (every signed-in user) or admin. The old \"*\" for every user is no longer read (write signed), and guest is never signed in. Not reported when 2FA is off."
+  example:
+    bad: |
+      backend:
+        auth:
+          mfa:
+            required_roles: ["*"]
+    good: |
+      backend:
+        auth:
+          mfa:
+            required_roles: [signed]
+  fix: "Write role ids declared under roles, or signed for every signed-in user (instead of \"*\") and admin for the administrator; drop guest."
+  invariant: I-MFA
+  why: "그래프: 면제 조건(except)(X-MFA-OFF를 MFV-028~032·MFL-009~010이 공유)"
+  except: [X-MFA-OFF]
+  basis: "역할 이름이 될 수 없는 값: 옛 `\"*\"`(이제 예약 역할 `signed`), 로그인하지 않는 `guest`, snake_case 역할 id가 아닌 값, 루트 `roles`에 선언되지 않은 역할(역할 어휘가 manifest 루트로 돌아와 단독 판정, 2026-12-12)"
+- code: MFV-032
+  summary: "manifest.yaml backend.auth.mfa user, role or account claim does not resolve to a claim in backend.auth.claims"
+  legacy: "MF-M05, MFA-03(계획)"
+  example:
+    bad: |
+      backend:
+        auth:
+          claims:
+            Email: email:string
+          mfa:
+            encrypt_key_env: MFA_KEY
+  fix: "Declare an ID claim (and Role/Roles when required_roles is set), or name declared claim keys in mfa.user_id_claim / role_claim / account_claim."
+  invariant: I-MFA
+  why: "그래프: 면제 조건(except)(X-MFA-OFF를 MFV-028~032·MFL-009~010이 공유)"
+  except: [X-MFA-OFF]
+  basis: "ResolvedMFAClaims가 빈 키를 돌려준다"
+- code: MFV-033
+  summary: "manifest.yaml backend.http.port is negative or above 65535"
+  legacy: "MF-X01, C-19"
+  example:
+    bad: |
+      backend:
+        http:
+          port: 70000
+  fix: "Set http.port between 1 and 65535, or omit it (default 8080)."
+  invariant: I-HTTP
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "ListenAndServe 실패"
+- code: MFV-034
+  summary: "manifest.yaml backend.http body/multipart/header limit (or an override's) is not a parsable size"
+  legacy: "MF-X02, C-19"
+  example:
+    bad: |
+      backend:
+        http:
+          body_limit: 10 megabytes
+  fix: "Write sizes as a byte count or a number with B, KB, MB, GB, TB, KiB, MiB, GiB or TiB, for example 10MiB."
+  invariant: I-HTTP
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "조용히 기본 한도로 떨어진다(R-50)"
+- code: MFV-035
+  summary: "manifest.yaml backend.http.trusted_proxies entry is neither an IP address nor a CIDR range"
+  legacy: "MF-X03"
+  example:
+    bad: |
+      backend:
+        http:
+          trusted_proxies: [loadbalancer]
+  fix: "List IP addresses or CIDR ranges, for example 10.0.0.0/8 or 127.0.0.1."
+  invariant: I-HTTP
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "SetTrustedProxies가 기동 때 실패"
+- code: MFV-036
+  summary: "manifest.yaml cors (backend or domain) has allow_origins * together with allow_credentials: true"
+  legacy: "MF-C01, CORS-01"
+  explain: "Browsers reject credentialed CORS responses with Access-Control-Allow-Origin: *. Not reported while CORS is off."
+  example:
+    bad: |
+      backend:
+        cors:
+          enabled: true
+          allow_origins: ["*"]
+          allow_credentials: true
+    good: |
+      backend:
+        cors:
+          enabled: true
+          allow_origins: ["https://app.example.com"]
+          allow_credentials: true
+  fix: "List the real origins instead of \"*\", or set allow_credentials: false."
+  invariant: I-ORIGIN
+  why: "그래프: 면제 조건(except)"
+  except: [X-CORS-OFF]
+  basis: "브라우저가 거부한다"
+- code: MFV-037
+  summary: "manifest.yaml cors.max_age (backend or domain) is not a non-negative Go duration"
+  legacy: "MF-C03"
+  example:
+    bad: |
+      backend:
+        cors:
+          max_age: "3600"
+  fix: "Write max_age as a quoted Go duration such as \"12h\" (0 or more)."
+  invariant: I-ORIGIN
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "레거시는 정수를 나노초로 조용히 읽었다"
+- code: MFV-038
+  summary: "manifest.yaml backend.security_headers.profile is set to something other than production, dev or api"
+  legacy: "MF-SH03"
+  example:
+    bad: |
+      backend:
+        security_headers:
+          profile: strict
+  fix: "Set profile to production, dev or api, or omit it."
+  invariant: I-HEADER
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "모르는 값은 production처럼 떨어진다"
+- code: MFV-039
+  summary: "manifest.yaml backend.security_headers.x_frame_options is set to something other than DENY or SAMEORIGIN"
+  legacy: "MF-SH04"
+  example:
+    bad: |
+      backend:
+        security_headers:
+          x_frame_options: ALLOW-FROM https://a.example
+  fix: "Set x_frame_options to DENY or SAMEORIGIN; restrict framing with the CSP frame-ancestors directive instead."
+  invariant: I-HEADER
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "브라우저가 무시한다"
+- code: MFV-040
+  summary: "manifest.yaml backend.observability.metrics.path does not start with /"
+  legacy: "MF-O01, OBS-001"
+  example:
+    bad: |
+      backend:
+        observability:
+          metrics:
+            path: metrics
+  fix: "Start metrics.path with /, for example /metrics (the default)."
+  invariant: I-OBS
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "라우트 등록 실패"
+- code: MFV-041
+  summary: "manifest.yaml backend.observability.tracing.exporter is not otlp, stdout or noop while tracing is on"
+  legacy: "MF-O02, OBS-003"
+  example:
+    bad: |
+      backend:
+        observability:
+          tracing:
+            enabled: true
+            exporter: jaeger
+  fix: "Set tracing.exporter to otlp, stdout or noop."
+  invariant: I-OBS
+  why: "그래프: 면제 조건(except)(X-TRACE-OFF를 MFV-041·MFV-042가 공유)"
+  except: [X-TRACE-OFF]
+  basis: "span이 조용히 사라진다"
+- code: MFV-042
+  summary: "manifest.yaml backend.observability.tracing.sample_rate is outside [0, 1] while tracing is on"
+  legacy: "MF-O03, OBS-004"
+  example:
+    bad: |
+      backend:
+        observability:
+          tracing:
+            enabled: true
+            sample_rate: 10
+  fix: "Set sample_rate between 0 and 1 (0.1 = 10%)."
+  invariant: I-OBS
+  why: "그래프: 면제 조건(except)(X-TRACE-OFF를 MFV-041·MFV-042가 공유)"
+  except: [X-TRACE-OFF]
+  basis: "SDK가 조용히 자른다"
+- code: MFV-043
+  summary: "manifest.yaml backend.observability.metrics.buckets entry is not positive or not above the previous one"
+  legacy: "MF-O04"
+  example:
+    bad: |
+      backend:
+        observability:
+          metrics:
+            buckets: [1, 0.5, 5]
+  fix: "List positive bucket bounds in strictly increasing order."
+  invariant: I-OBS
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "prometheus가 등록 때 panic"
+- code: MFV-044
+  summary: "manifest.yaml session/cache/queue backend is not postgres or memory, or file.backend is not s3 or local"
+  legacy: "MF-B01, C-18"
+  example:
+    bad: |
+      session:
+        backend: redis
+  fix: "Use postgres or memory for session, cache and queue, and s3 or local for file, in lowercase."
+  invariant: I-STORE
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "생성기가 memory/local로 조용히 바꾼다(R-46)"
+- code: MFV-045
+  summary: "two apps have the same route_prefix (<app>.route_prefix; an app without one has the empty prefix, which counts)"
+  legacy: "MF-D04, C-14"
+  explain: "Each app's routes are grouped under its route_prefix in the one backend; two apps with the same prefix collide. An app folder without a manifest block, or a block without route_prefix, has the empty prefix, and the empty prefix counts as a value. With the specs folder known every app folder is compared, else only the app blocks."
+  example:
+    bad: |
+      admin:
+        route_prefix: /api
+      shop:
+        route_prefix: /api
+    good: |
+      admin:
+        route_prefix: /admin
+      shop:
+        route_prefix: /shop
+  fix: "Give each app its own route_prefix under its root key (<app>: {route_prefix: /admin}); at most one app may leave it empty."
+  invariant: I-APP
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "라우트 그룹 충돌(레거시는 빈 값을 건너뛰었다). app 폴더 전부를 본다(블록 없는 app은 빈 접두사)"
+- code: MFV-046
+  summary: "manifest.yaml <app>.auth_mode is set to something other than cookie, bearer or hybrid"
+  legacy: "MF-D05, C-15"
+  example:
+    bad: |
+      admin:
+        auth_mode: session
+  fix: "Set auth_mode to cookie, bearer or hybrid, or omit it to inherit backend.auth.mode."
+  invariant: I-APP
+  why: "그래프: 연쇄 오류 억제(supersedes): 모르는 app 전송 방식이면 쿠키 판정이 무의미"
+  supersedes: [MFV-022, MFL-007, MFL-004]
+  basis: "MFV-010과 같은 열거. supersedes MFV-022, MFL-007, MFL-004"
+- code: MFV-047
+  summary: "manifest.yaml <app>.route_prefix is set but does not start with /"
+  legacy: "MF-D07"
+  explain: "route_prefix becomes a gin route group path and must start with /."
+  example:
+    bad: |
+      admin:
+        route_prefix: admin
+    good: |
+      admin:
+        route_prefix: /admin
+  fix: "Start route_prefix with /, for example /admin."
+  invariant: I-APP
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "gin 그룹 경로"
+- code: MFV-048
+  summary: "manifest.yaml backend.databases key (database name) does not match [a-z][a-z0-9_]* (retired: databases are the yongol/dbs/ folders)"
+  legacy: "MF-DB01"
+  explain: "Retired: backend.databases was removed. A database is a folder yongol/dbs/<name>/ (DDL *.sql, queries models/<featureId>/*.sql) and its name is the folder name; a backend.databases key is now MFP-003."
+  basis: "이름 꼴 `[a-z][a-z0-9_]*`. DB 이름은 폴더 이름이다"
+  retired: true
+- code: MFV-049
+  summary: "manifest.yaml backend.databases.<name>.dialect is not postgres (retired: databases are the yongol/dbs/ folders)"
+  legacy: "MF-DB02"
+  explain: "Retired: backend.databases was removed. Every database folder yongol/dbs/<name>/ is PostgreSQL, the only dialect the DDL converter knows; a backend.databases key is now MFP-003."
+  basis: "`dialect` 키가 없다. 모든 DB 폴더가 PostgreSQL이다"
+  retired: true
+- code: MFV-050
+  summary: "manifest.yaml backend.databases: two databases resolve to the same DDL dir (retired: databases are the yongol/dbs/ folders)"
+  legacy: "MF-DB03"
+  explain: "Retired: backend.databases and its dir key were removed. Each database is its own folder yongol/dbs/<name>/, so two databases cannot share a DDL directory."
+  basis: "두 DB의 DDL 폴더 겹침. DB마다 자기 폴더라 생기지 않는다"
+  retired: true
+- code: MFV-051
+  summary: "manifest.yaml backend.databases declares several databases but none is named default (retired: databases are the yongol/dbs/ folders)"
+  legacy: "MF-DB04"
+  explain: "Retired: backend.databases and the database default were removed. The auth tables live in the database whose DDL folder defines backend.auth.user_table, and the built-in backend tables go to that database as well."
+  basis: "여럿인데 `default` 없음. `default` 개념이 없다: 인증 DB는 `auth.user_table`을 정의한 DDL 폴더의 DB이고 내장 백엔드 테이블도 그 DB에 둔다"
+  retired: true
+- code: MFV-052
+  summary: "manifest.yaml frontend.lang/framework/bundler is not typescript/react/vite while the frontend is on"
+  legacy: "MF-FE01"
+  explain: "The frontend generator only produces TypeScript + React + Vite. An empty bundler means vite; an empty lang or framework while frontend.enabled is true is MFV-059. Not reported with frontend.enabled: false."
+  example:
+    bad: |
+      frontend:
+        enabled: true
+        lang: typescript
+        framework: vue
+    good: |
+      frontend:
+        enabled: true
+        lang: typescript
+        framework: react
+  fix: "Use lang: typescript, framework: react and bundler: vite (bundler may be left empty), or set frontend.enabled: false for a backend-only project."
+  invariant: I-FRONT
+  why: "그래프: 면제 조건(except)(X-FRONT-OFF 공유)"
+  except: [X-FRONT-OFF]
+  basis: "생성기는 React+Vite만"
+- code: MFV-053
+  summary: "manifest.yaml metadata.title is written but blank or contains a line break or other control character"
+  explain: "metadata.title is the name people see: the page <title> and og:title. It is optional and falls back to metadata.name; when written it must be one line of text, not blank and without line breaks or other control characters."
+  example:
+    bad: |
+      metadata:
+        name: shop
+        title: "  "
+    good: |
+      metadata:
+        name: shop
+        title: Acme Shop
+  fix: "Write the display name on one line, or remove metadata.title to show metadata.name."
+  invariant: I-DOC
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "표시 이름(`<title>`, og:title)은 한 줄. 비우면 metadata.name"
+- code: MFV-054
+  summary: "manifest.yaml metadata.logo/images is not a clean relative path inside the specs folder"
+  explain: "metadata.logo (an image file) and metadata.images (a folder of brand images) are relative to the specs folder (the folder of manifest.yaml), like every other manifest path. The brand assets are part of the SSOT and the generator copies them into the build, so URLs, absolute paths, backslashes, paths leaving the specs folder (..) and unclean forms (./a, a//b, a trailing /) are rejected."
+  example:
+    bad: |
+      metadata:
+        name: shop
+        logo: https://cdn.example.com/logo.svg
+    good: |
+      metadata:
+        name: shop
+        logo: brand/logo.png
+  fix: "Put the image (or the images folder) under the specs folder (for example brand/) and write its relative path with / separators in clean form."
+  invariant: I-DOC
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "브랜드 이미지는 SSOT의 일부라 specs 기준 깨끗한 상대 경로만(URL·절대·`..` 금지). 파일은 Options.Dir가 있을 때 MFV-062..065·MFL-015가 읽는다"
+- code: MFV-055
+  summary: "manifest.yaml metadata.logo has a file extension other than .svg, .png or .webp"
+  explain: "The logo is either a raster the generator decodes and derives the brand images from (.png, .webp) or an SVG it copies without rasterizing (MFV-065). The extension is compared case-insensitively. metadata.images is a folder and has no extension to check."
+  example:
+    bad: |
+      metadata:
+        name: shop
+        logo: brand/logo.gif
+    good: |
+      metadata:
+        name: shop
+        logo: brand/logo.png
+  fix: "Export the logo as PNG or WebP (or SVG with a full metadata.images folder) and point the key at that file."
+  invariant: I-DOC
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "로고는 파생 원본(PNG·WebP 디코딩) 또는 복사만 하는 SVG. 경로가 틀린 것(MFV-054)은 건너뛴다"
+- code: MFV-056
+  name: CodeInternal
+  summary: "internal yongol error: the manifest rule graph could not be built or evaluated (not a manifest problem)"
+  explain: "Not a problem of the manifest but of yongol itself: the tangine graph that judges the graph rules could not be built (tangine rejected a node, for example one without a name) or failed to run (a supersede cycle in the rule table, a rule that panicked). The message carries the tangine error or panic text as is. The other rules' diagnostics are still reported, but generation stops because the graph verdicts are missing."
+  fix: "Report it as a yongol bug together with the message and the manifest file."
+- code: MFV-057
+  summary: "manifest.yaml features is not a clean app-relative path to a .yaml file (not manifest.yaml) or a subfolder"
+  explain: "Every app has its own features catalog, and features names it relative to each app folder (yongol/<app>/<features>): one .yaml file (lower-case extension, any name but manifest.yaml), or a folder whose .yaml files are merged (a name without an extension, or with one trailing /). Unset means features.yaml (yongol/<app>/features.yaml); a folder is never detected on its own. URLs, absolute paths, backslashes, paths leaving the folder (..), unclean forms (./a, a//b), the app folder itself (it holds the app's other documents), manifest.yaml itself and every other extension (.yml included) are rejected. Whether the file or folder exists, and what the folder holds, is reported by the features reader, not here."
+  example:
+    bad: |
+      features: features.yml
+    good: |
+      features: features/
+  fix: "Write the catalog file (.yaml) or folder relative to the app folder, or remove the key to use features.yaml."
+  invariant: I-DOC
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "features 카탈로그는 app마다 하나이고(사용자 결정 2026-12-12) app 폴더 기준 깨끗한 상대 경로의 `.yaml` 파일 하나(`manifest.yaml` 아님, `.yml` 안 됨) 또는 하위 폴더(확장자 없음·끝 `/` 하나). app 폴더 자신(`.`)은 그 app의 다른 문서를 담으므로 features 폴더가 될 수 없다. 안 쓰면 `features.yaml`, 폴더 자동 탐지 없음. 파일 존재와 폴더 내용은 features 판독기가 본다"
+- code: MFV-058
+  summary: "manifest.yaml frontend.enabled is not written (the frontend block may be missing); it must be true or false"
+  explain: "frontend.enabled is required, true included: it is the only switch that decides whether a frontend is generated. false means a backend-only project: Style (style.css) and STML are neither read nor checked, and the other frontend keys are ignored. true means the frontend is generated, with frontend.lang and frontend.framework required (MFV-059). Nothing is guessed from the other keys: empty lang and framework do not turn the frontend off, and a missing frontend block is reported here too, so a backend-only project still writes frontend: {enabled: false}. While enabled is unwritten the frontend is treated as on and this check stops generation."
+  example:
+    bad: |
+      frontend:
+        lang: typescript
+        framework: react
+    good: |
+      frontend:
+        enabled: true
+        lang: typescript
+        framework: react
+  fix: "Write frontend.enabled: true to generate the frontend, or frontend: {enabled: false} for a backend-only project without Style and STML."
+  invariant: I-FRONT
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "`frontend.enabled`는 필수(true도 적는다). 프런트엔드를 만들지 다른 키에서 추측하지 않는다(사용자 결정). 블록이 없어도 이것이다: 순수 백엔드도 `frontend: {enabled: false}`를 적는다. 안 쓴 동안은 켜진 것으로 보고 이 check가 생성을 막는다(조용히 꺼지거나 켜지지 않는다)"
+- code: MFV-059
+  summary: "manifest.yaml frontend.lang or frontend.framework is empty while frontend.enabled is true"
+  explain: "With frontend.enabled: true the frontend is generated, and frontend.lang and frontend.framework name what the generator produces (the only supported pair is typescript with react, MFV-052). An empty one is reported instead of turning the frontend off or picking a default; bundler may stay empty (vite). To have no frontend, write enabled: false."
+  example:
+    bad: |
+      frontend:
+        enabled: true
+        lang: typescript
+    good: |
+      frontend:
+        enabled: true
+        lang: typescript
+        framework: react
+  fix: "Set frontend.lang: typescript and frontend.framework: react, or set frontend.enabled: false for a backend-only project."
+  invariant: I-FRONT
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "`enabled: true`면 생성기가 만들 대상 `lang`·`framework`가 필수(키마다 하나). 레거시는 둘 다 비면 조용히 꺼진 것으로 보았다(`frontendEnabled`, docs/manifest.md \"block has content\"). `bundler`는 비우면 vite, `name`·`style`·`auth`·`defaultLayout`·`index`는 기본값·선택이라 필수가 아니다"
+- code: MFV-060
+  summary: "manifest.yaml backend.tangdown (TANGDOWN document language) is missing or not ko or en"
+  explain: "backend.tangdown names the surface language every TANGDOWN document under services/ is written in: ko (Korean) or en (English). It is required, and the language is never guessed from the documents. yongl tangdown check reads services/ in this language; without the specs folder's manifest.yaml it stops with MFP-001 and without this key with MFV-060, reading no TANGDOWN."
+  example:
+    bad: |
+      backend:
+        module: github.com/acme/shop
+    good: |
+      backend:
+        module: github.com/acme/shop
+        tangdown: ko
+  fix: "Set backend.tangdown to ko or en, the language the services/ documents are written in."
+  invariant: I-DOC
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "TANGDOWN 문서(`services/**/*.md`)의 표면 언어 `ko`/`en`. 필수이고 문서에서 추측하지 않는다(사용자 결정). `yongl tangdown check`가 명세 폴더의 이 값으로 `codec/ko`·`codec/en`을 고른다"
+- code: MFV-061
+  summary: "manifest.yaml metadata.logo is missing while the frontend is on"
+  explain: "With the frontend on (anything but frontend.enabled: false) metadata.logo is required: the generator serves it at /logo.<ext> and derives from it every brand image that the metadata.images folder does not hold (favicon.ico, apple-touch-icon.png, icon-192.png, icon-512.png, icon-maskable-512.png, og-image.png). A backend-only project (frontend.enabled: false) needs no logo."
+  example:
+    bad: |
+      metadata:
+        name: shop
+      frontend:
+        enabled: true
+        lang: typescript
+        framework: react
+    good: |
+      metadata:
+        name: shop
+        logo: brand/logo.png
+      frontend:
+        enabled: true
+        lang: typescript
+        framework: react
+  fix: "Put the logo image under the specs folder and name it with metadata.logo (a PNG or WebP at least 512 px on its long side, or an SVG together with a full metadata.images folder)."
+  invariant: I-DOC
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "프런트엔드가 켜졌으면 로고는 필수(사용자 결정 2026-12-11). 생성기가 `/logo.<확장자>`로 내고, images 폴더에 없는 브랜드 이미지를 모두 로고에서 파생한다. `frontend.enabled: false`면 쓰는 곳이 없어 묻지 않는다(`frontendOff`)"
+- code: MFV-062
+  summary: "manifest.yaml metadata.logo or a file in the metadata.images folder cannot be read or decoded, or the folder cannot be listed"
+  explain: "Checked with the specs folder (yongl check, yongl manifest check): the logo file must exist and, when it is a PNG or WebP, decode as one (an SVG is only read); the metadata.images folder must be a readable folder; favicon.ico in it must be an ICO file (header and entry table) and every other image of the set a PNG. Paths MFV-054 or MFV-055 reject are not read."
+  example:
+    bad: |
+      metadata:
+        name: shop
+        logo: brand/logo.webp
+    good: |
+      metadata:
+        name: shop
+        logo: brand/logo.png
+  fix: "Point the key at a file that exists under the specs folder, and save each image in the format its name says (favicon.ico as ICO, the rest as PNG)."
+  invariant: I-DOC
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "생성기가 로고를 디코딩해 파생하고 images 폴더의 파일을 복사하므로 check가 먼저 읽어 본다(`Options.Dir`). 래스터 로고는 PNG·WebP, ico는 머리·항목 표까지, 나머지는 PNG"
+- code: MFV-063
+  summary: "manifest.yaml metadata.images folder holds an entry whose name is not one of the brand image names"
+  explain: "The metadata.images folder holds only the fixed names of the brand image set: favicon.ico, apple-touch-icon.png, icon-192.png, icon-512.png, icon-maskable-512.png and og-image.png. Any other file or a sub-folder is reported (a misspelt name would be ignored and that image derived from the logo instead)."
+  example:
+    bad: |
+      metadata:
+        name: shop
+        logo: brand/logo.png
+        images: brand/typo
+    good: |
+      metadata:
+        name: shop
+        logo: brand/logo.png
+        images: brand/images
+  fix: "Rename the file to one of the brand image names, or move it out of the images folder."
+  invariant: I-DOC
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "images 폴더의 이름은 세트 여섯으로 고정(오타 방지). 표에 없는 이름·하위 폴더는 진단"
+- code: MFV-064
+  summary: "manifest.yaml metadata.images file is not the pixel size its name stands for"
+  explain: "Each file of the brand image set has its size: apple-touch-icon.png 180×180, icon-192.png 192×192, icon-512.png and icon-maskable-512.png 512×512, og-image.png 1200×630 (exactly), and favicon.ico holds 16×16, 32×32 and 48×48 entries (others may be added). A file MFV-062 reports is not measured."
+  example:
+    bad: |
+      metadata:
+        name: shop
+        logo: brand/logo.png
+        images: brand/wrong
+    good: |
+      metadata:
+        name: shop
+        logo: brand/logo.png
+        images: brand/images
+  fix: "Export the image at the size its name stands for, or remove it from the images folder so the generator derives it from the logo."
+  invariant: I-DOC
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "이름이 크기를 정한다(웹 조사 세트: ico 16·32·48, apple 180, 매니페스트 192·512·maskable 512, og 1200×630). png는 정확히 그 크기, ico는 셋을 모두 담는다"
+- code: MFV-065
+  summary: "manifest.yaml metadata.logo is an SVG while the metadata.images folder lacks some brand image"
+  explain: "The generator does not rasterize SVG: an SVG logo is copied (as /logo.svg and /favicon.svg) but nothing can be derived from it, so the metadata.images folder must hold all six images of the set. The message lists the missing names."
+  example:
+    bad: |
+      metadata:
+        name: shop
+        logo: brand/logo.svg
+    good: |
+      metadata:
+        name: shop
+        logo: brand/logo.svg
+        images: brand/images
+  fix: "Put the missing images in the metadata.images folder, or use a PNG or WebP logo the generator can derive them from."
+  invariant: I-DOC
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "SVG 래스터화는 하지 않는다(사용자 결정 2026-12-11). SVG 로고면 래스터 여섯이 images에 모두 있어야 한다"
+- code: MFV-066
+  summary: "manifest.yaml <app>: block names an app that has no app folder yongol/<app>/"
+  explain: "The folder is the app: yongol/<app>/ holding api/openapi.yaml, services/, frontend/, style.css, tests/ or features.yaml. A root key named after an app only overrides that app's route_prefix, auth_mode, cors and domains, so a block without its folder declares nothing (often a typo of the folder name). Checked only when the specs folder is known."
+  example:
+    bad: |
+      # yongol/shop/ does not exist
+      shop:
+        auth_mode: bearer
+    good: |
+      # yongol/admin/api/openapi.yaml exists
+      admin:
+        auth_mode: bearer
+  fix: "Create the app folder yongol/<app>/ (with at least api/openapi.yaml), rename the key to the folder's name, or remove the block."
+  invariant: I-APP
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "폴더가 app이다(사용자 결정 2026-12-12). manifest app 키만 있고 폴더가 없으면 오류"
+- code: MFV-067
+  summary: "app folder or manifest app block has a name that cannot be an app name (not lower-case kebab, a manifest root key, or dbs/internal)"
+  explain: "An app's name is its folder's name and the root key of its manifest block. It must be a lower-case kebab name ([a-z][a-z0-9]*, words joined by single -), must not be a manifest root key (its block would be that key: metadata, features, backend, frontend, deploy, session, cache, queue, file, authz, kind) and must not be a shared folder of the specs folder (dbs, internal). Folders are checked only when the specs folder is known; a folder has no manifest position, so its diagnostic is at the document start."
+  fix: "Rename the folder (and its manifest block) to a lower-case kebab name that is not a manifest root key, dbs or internal."
+  invariant: I-APP
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "app 이름은 자유 소문자 kebab. manifest 루트 키·공용 폴더 이름과 겹치면 안 된다(사용자 결정 2026-12-12)"
+- code: MFV-068
+  summary: "specs folder holds api/, services/, frontend/, style.css, tests/ or features.yaml directly (the retired single-site layout)"
+  explain: "Every app lives in its own folder yongol/<app>/, even when there is only one: features.yaml, api/openapi.yaml, services/, frontend/, style.css and tests/ go there. The shared parts stay at the specs root: manifest.yaml, dbs/ and internal/. An app entry left at the root is read by nothing. Checked only when the specs folder is known; the diagnostic is at the document start."
+  fix: "Move the entries into an app folder (git mv yongol/api yongol/<app>/api and so on) and write that app's own settings under the root key <app>:."
+  invariant: I-APP
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "단일 사이트 `yongol/api/openapi.yaml`·`yongol/frontend/`는 없어졌다(사용자 결정 2026-12-12). 남은 항목을 조용히 무시하지 않는다"
+- code: MFV-069
+  summary: "manifest.yaml <app>.domains is an empty list, or an entry is empty or not a lower-case host name"
+  explain: "<app>.domains lists the host names this app answers (for example admin.example.com). Written, it must hold at least one entry, and each entry is a lower-case host name: dot-separated labels of a-z, 0-9 and inner hyphens, each 1 to 63 characters and 253 in all. A scheme (https://), port (:8080), path, wildcard (*.example.com) or upper-case letter does not belong there. Without the key the app answers any host."
+  example:
+    bad: |
+      admin:
+        domains: [https://Admin.example.com:443]
+    good: |
+      admin:
+        domains: [admin.example.com]
+  fix: "Write the bare lower-case host names, or remove the key to answer any host."
+  invariant: I-APP
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "app마다 응답하는 호스트 이름 여럿(사용자 결정 2026-12-12). 빈 목록·빈 값·호스트 이름 꼴이 아닌 값은 오류"
+- code: MFV-070
+  summary: "manifest.yaml lists the same host name twice in <app>.domains (within one app or across two apps)"
+  explain: "A host name is answered by one app: the same name twice in one app's domains is redundant, and in two apps' domains it leaves the host without one owner. Apps are compared in name order; the later entry is reported."
+  example:
+    bad: |
+      admin:
+        domains: [example.com]
+      public:
+        domains: [example.com]
+    good: |
+      admin:
+        domains: [admin.example.com]
+      public:
+        domains: [example.com]
+  fix: "List each host name once, under the one app that answers it."
+  invariant: I-APP
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "app끼리 같은 도메인 네임 중복 금지(사용자 결정 2026-12-12)"
+- code: MFV-071
+  summary: "manifest.yaml has no root roles key (write roles: [] when only guest, signed and admin are used)"
+  explain: "The roles users can have are a business decision, so the manifest must have the key; leaving it out is not a silent default. roles: [] says there is no role to declare: the reserved roles guest, signed and admin exist without being declared. Every app shares this vocabulary; <app>.roles narrows it per app. A key written with no value reads as missing."
+  example:
+    bad: |
+      apiVersion: yongol/v1
+      kind: Project
+    good: |
+      apiVersion: yongol/v1
+      kind: Project
+      roles: []
+  fix: "Add roles: with the roles users can have (id, desc), or roles: [] when only guest, signed and admin are used."
+  invariant: I-AUTH
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "역할은 승인할 사업 결정이라 조용한 기본값을 두지 않는다(옛 features FTV-024, 사용자 결정 2026-12-12로 manifest 루트로 옮김)"
+- code: MFV-072
+  summary: "manifest.yaml roles entry has an id that is empty or not snake_case, or an empty desc"
+  explain: "A role id is snake_case like a feature id: a lower-case letter, then a-z, 0-9 and _. Its desc says who has the role in the project; a role without one is a decision nobody described."
+  example:
+    bad: |
+      roles:
+        - id: ShopOwner
+    good: |
+      roles:
+        - id: shop_owner
+          desc: 가게를 운영하는 사용자
+  fix: "Write the id in snake_case and give every role a desc."
+  invariant: I-AUTH
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "옛 features FTV-025(id 꼴)와 FTV-008(필수 필드)의 역할 몫"
+- code: MFV-073
+  summary: "manifest.yaml roles declares the same role id twice"
+  explain: "A role is one decision with one description; the later entry is reported."
+  example:
+    bad: |
+      roles:
+        - {id: editor, desc: 글을 쓰고 고칠 수 있는 사용자}
+        - {id: editor, desc: 글을 고칠 수 있는 사용자}
+    good: |
+      roles:
+        - {id: editor, desc: 글을 쓰고 고칠 수 있는 사용자}
+  fix: "Declare each role once; keep one description."
+  invariant: I-AUTH
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "옛 features FTV-026"
+- code: MFV-074
+  summary: "manifest.yaml <app>.roles is an empty list, repeats a role, or names a role that is neither declared under roles nor guest, signed or admin"
+  explain: "<app>.roles lists the roles allowed in the app: a signed-in request whose role (any one of several) is not listed gets 403 on the app's auth-required ops; ops open to guests are not affected. Written, it holds at least one entry, each once, each a root roles id or a reserved role. Without the key the app takes any role."
+  example:
+    bad: |
+      roles: []
+      admin:
+        roles: [staff, admin, admin]
+    good: |
+      roles:
+        - {id: staff, desc: 운영 직원}
+      admin:
+        roles: [staff, admin]
+  fix: "List each allowed role once, declaring it under roles first, or remove the key to allow any role."
+  invariant: I-APP
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "app마다 들어올 수 있는 역할 제한(사용자 결정 2026-12-12). 없으면 제한 없음"
+- code: MFV-075
+  summary: "manifest.yaml backend.controller is declared but is neither openapi, opencli nor a list of two or more different ones"
+  explain: "backend.controller names the kind of interface contract the apps have: one name for the whole project, or a list of different names when the project has several kinds (each app then holds one or more of them). A list of one is not taken, because one contract is written as a string. Only omission defaults to openapi."
+  example:
+    bad: "backend: {controller: cli}"
+    good: "backend: {controller: opencli}"
+  fix: "Use backend.controller: openapi, backend.controller: opencli, or a list of both: backend.controller: [openapi, opencli]."
+  invariant: I-DOC
+  why: "단순: 선언한 컨트롤러의 허용값을 검사한다"
+  basis: "컨트롤러 종류에 따라 app의 명세 파일과 생성 프레임워크가 결정된다. 여러 계약은 목록으로 적고, 같은 뜻을 두 꼴로 적지 않으므로 하나짜리 목록은 받지 않는다"
+- code: MFV-076
+  summary: "manifest.yaml frontend.enabled is true with the OpenCLI controller, or without the OpenAPI one"
+  explain: "The OpenCLI controller does not yet support frontend generation, alone or in a list with openapi. The generated frontend calls OpenAPI operations, so a project without that contract has none either."
+  example:
+    bad: |
+      backend: {controller: opencli}
+      frontend: {enabled: true}
+    good: |
+      backend: {controller: opencli}
+      frontend: {enabled: false}
+  fix: "Set frontend.enabled to false for a project with opencli in backend.controller, or without openapi."
+  invariant: I-FRONT
+  why: "단순: OpenCLI에서 프런트엔드 활성화를 임시로 제한한다"
+  basis: "현재 프런트엔드 생성기는 OpenAPI를 입력으로 사용한다"
+- code: MFV-077
+  summary: "an app folder has none of the contracts backend.controller declares, or a declared contract is in no app"
+  explain: "With several contracts in backend.controller each app folder holds one or more of them (<app>/api/openapi.yaml, <app>/api/opencli.yaml), and every declared kind is held by at least one app: an app with none has no way in, and a kind nobody holds is a declaration without effect. Judged only when the specs folder is known. A project with one contract keeps its own rule (OCP-001 for opencli; an openapi app may have no document). The example is checked in a specs folder without app folders."
+  example:
+    bad: "backend: {controller: [openapi, opencli]}"
+    good: "backend: {controller: opencli}"
+  fix: "Add the missing api/openapi.yaml or api/opencli.yaml to an app, move the app's work into an app that has a contract, or drop the kind from backend.controller."
+  invariant: I-APP
+  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  basis: "복합에서는 app마다 계약이 다를 수 있어 파일이 없다는 사실만으로는 빠뜨린 것인지 알 수 없다. app마다 하나 이상, 종류마다 하나 이상을 요구해 빠진 계약을 잡는다"
+- code: MFL-001
+  summary: "manifest.yaml backend.auth.claims declares no ID claim (2FA and audit logs read the user key from ID)"
+  legacy: "MF-A13"
+  example:
+    bad: |
+      backend:
+        auth:
+          claims:
+            Email: email:string
+  fix: "Declare an ID claim (ID: id:int64 or ID: id:uuid); 2FA and audit logs read the user key from it. Or waive MFL-001."
+  invariant: I-AUTH
+  why: "그래프: lint라 프로젝트 면제(Options.Waive)가 데이터 예외로 들어온다"
+  basis: "2FA·감사 로그가 사용자 키를 `ID`에서 찾는다"
+- code: MFL-002
+  summary: "manifest.yaml has a Role/Roles claim without backend.auth.roles, or backend.auth.roles without one (retired: roles moved to features)"
+  legacy: "MF-A14"
+  explain: "Retired: backend.auth.roles was removed and the roles are declared in the features catalog (top-level roles). Pairing the roles with a Role/Roles claim is a cross check between features and manifest (features RULES.md), not a manifest rule. A backend.auth.roles key is now MFP-003."
+  basis: "역할 어휘(`backend.auth.roles`)를 features `roles`로 옮겼다. 역할 클레임과의 짝은 교차 규칙 후보(아래 \"역할 어휘\")"
+  retired: true
+- code: MFL-003
+  summary: "manifest.yaml backend.auth.roles lists the same role more than once (retired: roles moved to features)"
+  legacy: "MF-A15"
+  explain: "Retired: backend.auth.roles was removed. A role declared twice in the features catalog is FTV-026 (check)."
+  basis: "같은 까닭. features의 역할 중복은 FTV-026(check)"
+  retired: true
+- code: MFL-004
+  summary: "manifest.yaml backend.auth.cookie access_name/refresh_name lacks the __Host- or __Secure- prefix"
+  legacy: "MF-A17"
+  example:
+    bad: |
+      backend:
+        auth:
+          mode: cookie
+          cookie:
+            access_name: access_token
+  fix: "Start cookie names with __Host- or __Secure- (for example __Host-access), or omit them to keep the defaults."
+  invariant: I-AUTH
+  why: "그래프: 면제 조건(except)(쿠키 전송 조건을 MFV-022와 공유) + 그래프: lint라 프로젝트 면제(Options.Waive)가 데이터 예외로 들어온다"
+  except: [X-NO-COOKIE]
+  basis: "접두사 보장이 사라진다"
+- code: MFL-005
+  summary: "manifest.yaml backend.auth.access_token_ttl is longer than the recommended 30m"
+  legacy: "MF-T02, SEC-402"
+  example:
+    bad: |
+      backend:
+        auth:
+          access_token_ttl: 24h
+  fix: "Keep the access token TTL at 30m or less and rely on the refresh token, or waive MFL-005."
+  invariant: I-TOKEN
+  why: "그래프: lint라 프로젝트 면제(Options.Waive)가 데이터 예외로 들어온다"
+  basis: "OWASP 권고 상한"
+- code: MFL-006
+  summary: "manifest.yaml backend.auth.refresh_token_ttl is not longer than access_token_ttl"
+  legacy: "MF-T03"
+  example:
+    bad: |
+      backend:
+        auth:
+          access_token_ttl: 30m
+          refresh_token_ttl: 15m
+  fix: "Make refresh_token_ttl longer than access_token_ttl."
+  invariant: I-TOKEN
+  why: "그래프: lint라 프로젝트 면제(Options.Waive)가 데이터 예외로 들어온다"
+  basis: "refresh가 먼저 죽으면 갱신 흐름이 무의미"
+- code: MFL-007
+  summary: "manifest.yaml backend.auth.csrf.enabled is false with only bearer transports (no runtime CSRF gate)"
+  legacy: "MF-S02, SEC-202"
+  example:
+    bad: |
+      backend:
+        auth:
+          mode: bearer
+          csrf:
+            enabled: false
+  fix: "Remove csrf.enabled: false so the defense stays when the runtime switches to cookies, or waive MFL-007."
+  invariant: I-CSRF
+  why: "그래프: 면제 조건(except) + 그래프: lint라 프로젝트 면제(Options.Waive)가 데이터 예외로 들어온다"
+  except: [X-COOKIE]
+  basis: "런타임 `BACKEND_AUTH_MODE`로 쿠키가 켜지면 방어가 없다"
+- code: MFL-008
+  summary: "manifest.yaml backend.rate_limit is keyed by client IP but backend.http.trusted_proxies is not declared"
+  legacy: "MF-R06, C-11"
+  explain: "Rate limits count requests per client IP. Behind a proxy without trusted_proxies, every client has the proxy's IP and shares one bucket."
+  example:
+    bad: |
+      backend:
+        rate_limit:
+          Login: {rate: 5, period: 1m}
+    good: |
+      backend:
+        rate_limit:
+          Login: {rate: 5, period: 1m}
+        http:
+          trusted_proxies: ["10.0.0.0/8"]
+  fix: "Declare backend.http.trusted_proxies (for example [\"10.0.0.0/8\"]) so client IPs are read behind the proxy, or waive MFL-008 when there is no proxy."
+  invariant: I-ABUSE
+  why: "그래프: 면제 조건(except) + 그래프: lint라 프로젝트 면제(Options.Waive)가 데이터 예외로 들어온다"
+  except: [X-PROXY]
+  basis: "프록시 뒤에서는 모든 클라이언트가 한 키로 모인다"
+- code: MFL-009
+  summary: "manifest.yaml backend.auth.mfa pending_ttl or setup_ttl is longer than 15m"
+  legacy: "MF-M06"
+  example:
+    bad: |
+      backend:
+        auth:
+          mfa:
+            pending_ttl: 1h
+  fix: "Keep pending_ttl and setup_ttl at 15m or less, or waive MFL-009."
+  invariant: I-MFA
+  why: "그래프: 면제 조건(except) + 그래프: lint라 프로젝트 면제(Options.Waive)가 데이터 예외로 들어온다"
+  except: [X-MFA-OFF]
+  basis: "제한 토큰은 짧아야 한다"
+- code: MFL-010
+  summary: "manifest.yaml backend.auth.mfa.encrypt_key_previous_env names the same variable as encrypt_key_env"
+  legacy: "MF-M07"
+  example:
+    bad: |
+      backend:
+        auth:
+          mfa:
+            encrypt_key_env: MFA_KEY
+            encrypt_key_previous_env: MFA_KEY
+  fix: "Point encrypt_key_previous_env at the variable holding the old key during rotation, or remove it."
+  invariant: I-MFA
+  why: "그래프: 면제 조건(except) + 그래프: lint라 프로젝트 면제(Options.Waive)가 데이터 예외로 들어온다"
+  except: [X-MFA-OFF]
+  basis: "교체 중 이전 키가 현재 키와 같으면 무의미"
+- code: MFL-011
+  summary: "manifest.yaml backend.cors has settings but no enabled key, so the generator drops the block"
+  legacy: "MF-C02"
+  explain: "The generator emits the CORS middleware only when backend.cors.enabled is true; settings without it are dropped. An explicit enabled: false is not reported."
+  example:
+    bad: |
+      backend:
+        cors:
+          allow_origins: ["https://app.example.com"]
+    good: |
+      backend:
+        cors:
+          enabled: true
+          allow_origins: ["https://app.example.com"]
+  fix: "Add enabled: true to backend.cors, or set enabled: false to keep the block deliberately off."
+  invariant: I-ORIGIN
+  why: "그래프: lint라 프로젝트 면제(Options.Waive)가 데이터 예외로 들어온다"
+  basis: "생성기는 블록 전체를 버린다"
+- code: MFL-012
+  summary: "manifest.yaml backend.security_headers.csp default-src allows * or 'unsafe-eval'"
+  legacy: "MF-SH01, SEC-301"
+  example:
+    bad: |
+      backend:
+        security_headers:
+          csp:
+            directives:
+              default-src: ["*"]
+  fix: "Restrict default-src to 'self' and explicit origins; drop * and 'unsafe-eval'. Or waive MFL-012."
+  invariant: I-HEADER
+  why: "그래프: lint라 프로젝트 면제(Options.Waive)가 데이터 예외로 들어온다"
+  basis: "CSP 무력화"
+- code: MFL-013
+  summary: "manifest.yaml backend.security_headers.hsts.max_age is below 15552000 seconds (180 days)"
+  legacy: "MF-SH02, SEC-302"
+  example:
+    bad: |
+      backend:
+        security_headers:
+          hsts:
+            max_age: 86400
+  fix: "Set hsts.max_age to at least 15552000 seconds (180 days), or waive MFL-013."
+  invariant: I-HEADER
+  why: "그래프: lint라 프로젝트 면제(Options.Waive)가 데이터 예외로 들어온다"
+  basis: "preload 최소 180일"
+- code: MFL-014
+  summary: "manifest.yaml file.backend is s3 but file.s3.bucket is missing or empty"
+  legacy: "MF-B02"
+  example:
+    bad: |
+      file:
+        backend: s3
+  fix: "Set file.s3.bucket, or make sure the bucket is given by the environment at runtime and waive MFL-014."
+  invariant: I-STORE
+  why: "그래프: lint라 프로젝트 면제(Options.Waive)가 데이터 예외로 들어온다"
+  basis: "환경 변수로 주지 않으면 업로드 실패"
+- code: MFL-015
+  summary: "manifest.yaml metadata.logo is a raster below 512 px on its long side while brand images are derived from it"
+  explain: "The images the metadata.images folder does not hold are derived from the logo, up to 512×512 (icon-512.png, icon-maskable-512.png) and 1200×630 (og-image.png). A PNG or WebP logo shorter than 512 px on its long side is scaled up and comes out blurred. Not reported when the folder holds every image."
+  example:
+    bad: |
+      metadata:
+        name: shop
+        logo: brand/small.png
+    good: |
+      metadata:
+        name: shop
+        logo: brand/logo.png
+  fix: "Export the logo at 512 px or more on its long side, put the derived images in the metadata.images folder yourself, or waive MFL-015."
+  invariant: I-DOC
+  why: "그래프: lint라 프로젝트 면제(Options.Waive)가 데이터 예외로 들어온다"
+  basis: "파생 최대 정사각형이 512. 작은 로고는 확대되어 흐려진다(품질 문제라 lint)"

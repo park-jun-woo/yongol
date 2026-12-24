@@ -1,0 +1,1000 @@
+# Diagnostic codes of the TANGDOWN ↔ Models cross check: the single source
+# of the code constants (codes_gen.go), the summaries, the explain text
+# and each rule's basis. V = validate (check), L = lint. The rules read
+# the TANGDOWN documents of one app (yongol/<app>/services/**/*.md) and the
+# model queries of every database, shared by all apps
+# (yongol/dbs/<DB>/models/<featureId>/*.sql); TGMOV-010 also reads the
+# shared DDL tables, the OpenAPI document of the same app and the manifest
+# claims to trace value kinds. rules.go pairs each code with its
+# detector.
+#
+# Each example holds the SSOTs in one string, one file after another:
+# a line "=== <path>" starts the file at that path. services/<table>.md
+# is a resource document, services/<feature>/<Name>.md a flow document,
+# api/openapi.yaml the OpenAPI document (these three under yongol/<app>/),
+# dbs/<DB>/models/<featureId>/*.sql a model query file and another
+# dbs/<DB>/*.sql a DDL file (these two under yongol/).
+
+- code: TGMOV-001
+  summary: "yongol/model do calls a function that is the name of no model query of any database"
+  legacy: S-49
+  explain: |
+    A do (or undo) on the yongol/model alias (`모델`.`<Name>`) runs the
+    model query named <Name>: some database's models folder must hold a
+    query `-- name: <Name> :<cmd>`. Query names are unique over every
+    database, so no database is named. The diagnostic is at the called
+    function.
+  example:
+    bad: |
+      === services/post/GetPost.md
+      # 판매글 조회
+
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `GetPost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+      - `error` 는 `tangstd/errors` 에서 참조한다
+      - `expression` 은 `tangstd/expression` 에서 참조한다
+
+      ## tangdown:규칙
+      - `판매글 행 있음` 은 {value: 맥락["posts"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `판매글 있음` 의 경우에
+        1. `판매글 행 있음` 은 일반 규칙이다
+
+      ## tangdown:업무
+      - `GetPost` 를 한다면
+        1. {id: 맥락["request"]["id"]} 로 `모델`.`PostGetByID` 해서 {result: 맥락["posts"]} 에 쓴다
+        2. `판매글 있음` 이 아니면 {code: 404, message: "Post not found"} 로 `error`.`Response` 한다
+        3. {post: 맥락["posts"]} 로 `response`.`JSON` 한다
+      === dbs/main/models/post/posts.sql
+      -- name: PostFindByID :one
+      SELECT * FROM posts WHERE id = @id;
+    good: |
+      === services/post/GetPost.md
+      # 판매글 조회
+
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `GetPost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+      - `error` 는 `tangstd/errors` 에서 참조한다
+      - `expression` 은 `tangstd/expression` 에서 참조한다
+
+      ## tangdown:규칙
+      - `판매글 행 있음` 은 {value: 맥락["posts"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `판매글 있음` 의 경우에
+        1. `판매글 행 있음` 은 일반 규칙이다
+
+      ## tangdown:업무
+      - `GetPost` 를 한다면
+        1. {id: 맥락["request"]["id"]} 로 `모델`.`PostFindByID` 해서 {result: 맥락["posts"]} 에 쓴다
+        2. `판매글 있음` 이 아니면 {code: 404, message: "Post not found"} 로 `error`.`Response` 한다
+        3. {post: 맥락["posts"]} 로 `response`.`JSON` 한다
+      === dbs/main/models/post/posts.sql
+      -- name: PostFindByID :one
+      SELECT * FROM posts WHERE id = @id;
+  fix: "Call a query name written after -- name: in yongol/dbs/<DB>/models, or add the query."
+  why: "TANGDOWN TGMOV001.md — 호출 이름이 모든 DB 쿼리 이름 집합에 있는지 본다"
+  basis: "생성기는 쿼리 이름마다 model 함수를 하나씩 만든다. 없는 쿼리 이름을 부르면 TANGDOWN 실행 계획이 가리키는 함수가 생성물에 없어 생성 서버가 컴파일되지 않거나 그 do가 실행될 때 함수를 찾지 못해 업무가 500으로 끝난다."
+
+- code: TGMOV-002
+  summary: "yongol/model do passes an argument that matches no parameter of the query"
+  legacy: XQS-16
+  explain: |
+    The generated model do fills the query's <Query>Params struct from its
+    arguments by name, comparing names with case, '-' and '_' ignored
+    (user-id = user_id = userId). An argument that matches no parameter is
+    dropped without an error, so the query runs without the value the
+    document meant to pass. A query with no parameters ignores every
+    argument. Judged for queries with no parameter or two or more named
+    parameters ($N parameters have no name to compare, a one-parameter query
+    is TGMOV-004's); :copyfrom and batch queries are not judged. The
+    diagnostic is at the argument name.
+  example:
+    bad: |
+      === services/post/GetPost.md
+      # 판매글 조회
+
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `GetPost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+      - `error` 는 `tangstd/errors` 에서 참조한다
+      - `expression` 은 `tangstd/expression` 에서 참조한다
+
+      ## tangdown:규칙
+      - `판매글 행 있음` 은 {value: 맥락["posts"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `판매글 있음` 의 경우에
+        1. `판매글 행 있음` 은 일반 규칙이다
+
+      ## tangdown:업무
+      - `GetPost` 를 한다면
+        1. {id: 맥락["request"]["id"], owner-id: 맥락["current-claim"]["id"]} 로 `모델`.`PostFindOwned` 해서 {result: 맥락["posts"]} 에 쓴다
+        2. `판매글 있음` 이 아니면 {code: 404, message: "Post not found"} 로 `error`.`Response` 한다
+        3. {post: 맥락["posts"]} 로 `response`.`JSON` 한다
+      === dbs/main/models/post/posts.sql
+      -- name: PostFindOwned :one
+      SELECT * FROM posts WHERE id = @id AND user_id = @user_id;
+    good: |
+      === services/post/GetPost.md
+      # 판매글 조회
+
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `GetPost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+      - `error` 는 `tangstd/errors` 에서 참조한다
+      - `expression` 은 `tangstd/expression` 에서 참조한다
+
+      ## tangdown:규칙
+      - `판매글 행 있음` 은 {value: 맥락["posts"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `판매글 있음` 의 경우에
+        1. `판매글 행 있음` 은 일반 규칙이다
+
+      ## tangdown:업무
+      - `GetPost` 를 한다면
+        1. {id: 맥락["request"]["id"], user-id: 맥락["current-claim"]["id"]} 로 `모델`.`PostFindOwned` 해서 {result: 맥락["posts"]} 에 쓴다
+        2. `판매글 있음` 이 아니면 {code: 404, message: "Post not found"} 로 `error`.`Response` 한다
+        3. {post: 맥락["posts"]} 로 `response`.`JSON` 한다
+      === dbs/main/models/post/posts.sql
+      -- name: PostFindOwned :one
+      SELECT * FROM posts WHERE id = @id AND user_id = @user_id;
+  fix: "Name the argument after a parameter of the query in kebab-case (@user_id → user-id), or drop it."
+  except:
+    - "the query has exactly one parameter (TGMOV-004)"
+    - "the query has a $N parameter"
+    - "the query is :copyfrom or a batch query"
+    - "the query is unknown (TGMOV-001)"
+  why: "TANGDOWN TGMOV002.md — 인자마다 squash한 이름이 쿼리 매개변수 squash 집합에 있는지 본다. 쿼리를 모르면 TGMOV-001이 알리므로 건너뛴다"
+  basis: "생성된 model do는 매개변수 이름이 맞지 않는 인자를 오류 없이 버린다. 문서가 넘긴다고 적은 값이 쿼리에 닿지 않아 그 매개변수는 영값(0, '', false)으로 실행되고, 소유자·상태 조건이 엉뚱한 값과 비교돼 다른 사람의 행을 읽거나 아무 행도 찾지 못한다."
+
+- code: TGMOV-003
+  summary: "yongol/model do supplies no argument for a parameter of the query"
+  legacy: XQS-17
+  explain: |
+    For a query with two or more named parameters, every parameter that is
+    not sqlc.narg must be supplied by an argument of the do, matched by name
+    with case, '-' and '_' ignored. A missing parameter is filled with its
+    zero value: the query compares against 0, '' or false instead of the
+    value the case meant. sqlc.narg parameters may be left out (they become
+    NULL). The diagnostic is at the called function.
+  example:
+    bad: |
+      === services/post/GetPost.md
+      # 판매글 조회
+
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `GetPost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+      - `error` 는 `tangstd/errors` 에서 참조한다
+      - `expression` 은 `tangstd/expression` 에서 참조한다
+
+      ## tangdown:규칙
+      - `판매글 행 있음` 은 {value: 맥락["posts"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `판매글 있음` 의 경우에
+        1. `판매글 행 있음` 은 일반 규칙이다
+
+      ## tangdown:업무
+      - `GetPost` 를 한다면
+        1. {id: 맥락["request"]["id"]} 로 `모델`.`PostFindOwned` 해서 {result: 맥락["posts"]} 에 쓴다
+        2. `판매글 있음` 이 아니면 {code: 404, message: "Post not found"} 로 `error`.`Response` 한다
+        3. {post: 맥락["posts"]} 로 `response`.`JSON` 한다
+      === dbs/main/models/post/posts.sql
+      -- name: PostFindOwned :one
+      SELECT * FROM posts WHERE id = @id AND user_id = @user_id;
+    good: |
+      === services/post/GetPost.md
+      # 판매글 조회
+
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `GetPost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+      - `error` 는 `tangstd/errors` 에서 참조한다
+      - `expression` 은 `tangstd/expression` 에서 참조한다
+
+      ## tangdown:규칙
+      - `판매글 행 있음` 은 {value: 맥락["posts"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `판매글 있음` 의 경우에
+        1. `판매글 행 있음` 은 일반 규칙이다
+
+      ## tangdown:업무
+      - `GetPost` 를 한다면
+        1. {id: 맥락["request"]["id"], user-id: 맥락["current-claim"]["id"]} 로 `모델`.`PostFindOwned` 해서 {result: 맥락["posts"]} 에 쓴다
+        2. `판매글 있음` 이 아니면 {code: 404, message: "Post not found"} 로 `error`.`Response` 한다
+        3. {post: 맥락["posts"]} 로 `response`.`JSON` 한다
+      === dbs/main/models/post/posts.sql
+      -- name: PostFindOwned :one
+      SELECT * FROM posts WHERE id = @id AND user_id = @user_id;
+  fix: "Add an argument named after the parameter in kebab-case, or make the parameter sqlc.narg(name) when NULL is meant."
+  except:
+    - "the parameter is sqlc.narg"
+    - "the query has fewer than two parameters, or a $N parameter"
+    - "the query is :copyfrom or a batch query"
+    - "the query is unknown (TGMOV-001)"
+  why: "TANGDOWN TGMOV003.md — 매개변수마다 squash한 이름이 인자 squash 집합에 있는지 본다. 쿼리를 모르면 TGMOV-001이 알리므로 건너뛴다"
+  basis: "생성된 model do는 인자가 없는 매개변수를 영값으로 채운다. WHERE user_id = @user_id가 0과 비교돼 행을 찾지 못하거나, INSERT가 빈 값·0을 넣어 NOT NULL·FK 위반으로 500이 나거나 잘못된 행을 남긴다."
+
+- code: TGMOV-004
+  summary: "yongol/model do on a one-parameter query passes other than exactly one argument"
+  explain: |
+    A query with exactly one parameter takes the value itself, not a
+    Params struct: the generated model do passes its only argument whatever
+    its name, and fails with "takes one input" when it has none or more than
+    one. :copyfrom and batch queries are not judged. The diagnostic is at the
+    called function.
+  example:
+    bad: |
+      === services/post/GetPost.md
+      # 판매글 조회
+
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `GetPost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+      - `error` 는 `tangstd/errors` 에서 참조한다
+      - `expression` 은 `tangstd/expression` 에서 참조한다
+
+      ## tangdown:규칙
+      - `판매글 행 있음` 은 {value: 맥락["posts"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `판매글 있음` 의 경우에
+        1. `판매글 행 있음` 은 일반 규칙이다
+
+      ## tangdown:업무
+      - `GetPost` 를 한다면
+        1. {id: 맥락["request"]["id"], user-id: 맥락["current-claim"]["id"]} 로 `모델`.`PostFindByID` 해서 {result: 맥락["posts"]} 에 쓴다
+        2. `판매글 있음` 이 아니면 {code: 404, message: "Post not found"} 로 `error`.`Response` 한다
+        3. {post: 맥락["posts"]} 로 `response`.`JSON` 한다
+      === dbs/main/models/post/posts.sql
+      -- name: PostFindByID :one
+      SELECT * FROM posts WHERE id = @id;
+    good: |
+      === services/post/GetPost.md
+      # 판매글 조회
+
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `GetPost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+      - `error` 는 `tangstd/errors` 에서 참조한다
+      - `expression` 은 `tangstd/expression` 에서 참조한다
+
+      ## tangdown:규칙
+      - `판매글 행 있음` 은 {value: 맥락["posts"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `판매글 있음` 의 경우에
+        1. `판매글 행 있음` 은 일반 규칙이다
+
+      ## tangdown:업무
+      - `GetPost` 를 한다면
+        1. {id: 맥락["request"]["id"]} 로 `모델`.`PostFindByID` 해서 {result: 맥락["posts"]} 에 쓴다
+        2. `판매글 있음` 이 아니면 {code: 404, message: "Post not found"} 로 `error`.`Response` 한다
+        3. {post: 맥락["posts"]} 로 `response`.`JSON` 한다
+      === dbs/main/models/post/posts.sql
+      -- name: PostFindByID :one
+      SELECT * FROM posts WHERE id = @id;
+  fix: "Pass exactly one argument, or add the other parameters to the query."
+  except:
+    - "the query is :copyfrom or a batch query"
+    - "the query is unknown (TGMOV-001)"
+  why: "TANGDOWN TGMOV004.md — 매개변수가 하나인 쿼리에서 인자 수가 1인지 본다. 쿼리를 모르면 TGMOV-001이 알리므로 건너뛴다"
+  basis: "생성된 model do는 매개변수가 하나인 쿼리에 입력을 꼭 하나만 받는다. 인자가 없거나 둘 이상이면 do가 \"takes one input\" 오류를 내 그 업무가 늘 500으로 끝난다."
+
+- code: TGMOV-005
+  summary: "yongol/model do writes an output of a :exec query, which returns nothing"
+  legacy: XQS-76
+  explain: |
+    A :exec query returns only an error: the generated model do sets no
+    output, so the context key the do writes to stays empty. Use :one,
+    :many, :execrows or :execresult (with RETURNING where rows are wanted)
+    when the output is read. The diagnostic is at the written context key.
+  example:
+    bad: |
+      === services/post/GetPost.md
+      # 판매글 조회
+
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `GetPost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+      - `error` 는 `tangstd/errors` 에서 참조한다
+      - `expression` 은 `tangstd/expression` 에서 참조한다
+
+      ## tangdown:규칙
+      - `판매글 행 있음` 은 {value: 맥락["posts"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `판매글 있음` 의 경우에
+        1. `판매글 행 있음` 은 일반 규칙이다
+
+      ## tangdown:업무
+      - `GetPost` 를 한다면
+        1. {id: 맥락["request"]["id"]} 로 `모델`.`PostDelete` 해서 {result: 맥락["posts"]} 에 쓴다
+        2. `판매글 있음` 이 아니면 {code: 404, message: "Post not found"} 로 `error`.`Response` 한다
+        3. {post: 맥락["posts"]} 로 `response`.`JSON` 한다
+      === dbs/main/models/post/posts.sql
+      -- name: PostDelete :exec
+      DELETE FROM posts WHERE id = @id;
+    good: |
+      === services/post/GetPost.md
+      # 판매글 조회
+
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `GetPost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+      - `error` 는 `tangstd/errors` 에서 참조한다
+      - `expression` 은 `tangstd/expression` 에서 참조한다
+
+      ## tangdown:규칙
+      - `판매글 행 있음` 은 {value: 맥락["posts"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `판매글 있음` 의 경우에
+        1. `판매글 행 있음` 은 일반 규칙이다
+
+      ## tangdown:업무
+      - `GetPost` 를 한다면
+        1. {id: 맥락["request"]["id"]} 로 `모델`.`PostDelete` 해서 {result: 맥락["posts"]} 에 쓴다
+        2. `판매글 있음` 이 아니면 {code: 404, message: "Post not found"} 로 `error`.`Response` 한다
+        3. {post: 맥락["posts"]} 로 `response`.`JSON` 한다
+      === dbs/main/models/post/posts.sql
+      -- name: PostDelete :one
+      DELETE FROM posts WHERE id = @id RETURNING *;
+  fix: "Drop the output (해서 … 에 쓴다), or make the query return rows (:one or :many with RETURNING) or a count (:execrows)."
+  except:
+    - "the query is unknown (TGMOV-001)"
+  why: "TANGDOWN TGMOV005.md — :exec 쿼리를 부르는 do에 출력이 있는지 본다. 쿼리를 모르면 TGMOV-001이 알리므로 건너뛴다"
+  basis: "생성된 model do는 :exec 쿼리에서 result를 쓰지 않는다. 출력을 적은 맥락 키는 늘 비어 있어, 그 키를 읽는 판정·응답이 실제 행과 상관없이 빈 값을 보고 존재 판정은 늘 거절된다."
+
+- code: TGMOV-006
+  summary: "flow document reads 맥락[key][field] where key holds a model query result that has no column field"
+  legacy: XQS-73
+  explain: |
+    A context key written only by yongol/model dos (해서 {result:
+    맥락["<key>"]} 에 쓴다) holds the query result: for :one with two or more
+    result columns a map whose keys are the kebab-case column names (or AS
+    aliases), for :one with a single column the value itself, for :many a
+    list. In the same document a path 맥락["<key>"]["<field>"] must name a
+    result column of some query written there. Results with *, t.*,
+    sqlc.embed or an unnamed expression, and other query kinds, are not
+    judged. The diagnostic is at the line of the path.
+  example:
+    bad: |
+      === services/post/GetPost.md
+      # 판매글 조회
+
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `GetPost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+      - `error` 는 `tangstd/errors` 에서 참조한다
+      - `expression` 은 `tangstd/expression` 에서 참조한다
+
+      ## tangdown:규칙
+      - `판매글 행 있음` 은 {value: 맥락["posts"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `판매글 있음` 의 경우에
+        1. `판매글 행 있음` 은 일반 규칙이다
+
+      ## tangdown:업무
+      - `GetPost` 를 한다면
+        1. {id: 맥락["request"]["id"]} 로 `모델`.`PostTitleByID` 해서 {result: 맥락["posts"]} 에 쓴다
+        2. `판매글 있음` 이 아니면 {code: 404, message: "Post not found"} 로 `error`.`Response` 한다
+        3. {title: 맥락["posts"]["titel"]} 로 `response`.`JSON` 한다
+      === dbs/main/models/post/posts.sql
+      -- name: PostTitleByID :one
+      SELECT id, title FROM posts WHERE id = @id;
+    good: |
+      === services/post/GetPost.md
+      # 판매글 조회
+
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `GetPost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+      - `error` 는 `tangstd/errors` 에서 참조한다
+      - `expression` 은 `tangstd/expression` 에서 참조한다
+
+      ## tangdown:규칙
+      - `판매글 행 있음` 은 {value: 맥락["posts"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `판매글 있음` 의 경우에
+        1. `판매글 행 있음` 은 일반 규칙이다
+
+      ## tangdown:업무
+      - `GetPost` 를 한다면
+        1. {id: 맥락["request"]["id"]} 로 `모델`.`PostTitleByID` 해서 {result: 맥락["posts"]} 에 쓴다
+        2. `판매글 있음` 이 아니면 {code: 404, message: "Post not found"} 로 `error`.`Response` 한다
+        3. {title: 맥락["posts"]["title"]} 로 `response`.`JSON` 한다
+      === dbs/main/models/post/posts.sql
+      -- name: PostTitleByID :one
+      SELECT id, title FROM posts WHERE id = @id;
+  fix: "Read a column the query returns, in kebab-case, or add the column (or an AS alias) to the query's result."
+  except:
+    - "the key is also written by a do that is not a yongol/model result, or to a second-level key"
+    - "the result has *, t.*, sqlc.embed or an unnamed expression, or the query is not :one or :many"
+    - "the query is unknown (TGMOV-001)"
+    - "paths in other documents (resource documents read the same key)"
+  why: "TANGDOWN TGMOV006.md — 키마다 결과 열 kebab 집합을 모으고 경로 둘째 단계가 그 안에 있는지 본다. 키를 다른 do도 쓰거나 결과 꼴을 모르면 건너뛴다(면제), 쿼리를 모르면 TGMOV-001이 알리므로 건너뛴다"
+  basis: "생성된 model do는 :one 결과를 열 이름의 kebab 키 맵으로, 열 하나면 값 그대로, :many는 목록으로 맥락에 쓴다. 결과에 없는 열을 읽는 경로는 늘 빈 값이라 그 경로로 만든 응답 필드가 늘 비고, 그 값으로 하는 판정은 행과 상관없이 같은 답을 낸다."
+
+- code: TGMOV-007
+  summary: "yongol/model do has no output, so the result of its query is dropped"
+  legacy: "S-2, S-4, S-7, S-10 (SSaC @get/@post/@put/@delete Result field required, ERROR)"
+  explain: |
+    The generated model do writes the query result to its output result:
+    the row of :one (nil when no row is found), the rows of :many, the
+    changed row count of :execrows. A model do without an output block
+    (해서 {result: 맥락["<key>"]} 에 쓴다) drops that result, so the flow
+    cannot tell a missing row or an UPDATE or DELETE that changed nothing
+    from a success. Every model do writes its result, whatever the query
+    kind but :exec and batch (a :exec query returns nothing), and the result of a
+    :one or :execrows query is judged by a later rejection (TGMOV-009). The
+    diagnostic is at the called function.
+  example:
+    bad: |
+      === services/post/DeletePost.md
+      # 판매글 지우기
+
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `DeletePost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+
+      ## tangdown:업무
+      - `DeletePost` 를 한다면
+        1. {id: 맥락["request"]["id"]} 로 `모델`.`PostDelete` 한다
+        2. `response`.`NoContent` 한다
+      === dbs/main/models/post/posts.sql
+      -- name: PostDelete :one
+      DELETE FROM posts WHERE id = @id RETURNING id;
+    good: |
+      === services/post/DeletePost.md
+      # 판매글 지우기
+
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `DeletePost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+      - `error` 는 `tangstd/errors` 에서 참조한다
+      - `expression` 은 `tangstd/expression` 에서 참조한다
+
+      ## tangdown:규칙
+      - `판매글 행 있음` 은 {value: 맥락["posts"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `판매글 있음` 의 경우에
+        1. `판매글 행 있음` 은 일반 규칙이다
+
+      ## tangdown:업무
+      - `DeletePost` 를 한다면
+        1. {id: 맥락["request"]["id"]} 로 `모델`.`PostDelete` 해서 {result: 맥락["posts"]} 에 쓴다
+        2. `판매글 있음` 이 아니면 {code: 404, message: "Post not found"} 로 `error`.`Response` 한다
+        3. `response`.`NoContent` 한다
+      === dbs/main/models/post/posts.sql
+      -- name: PostDelete :one
+      DELETE FROM posts WHERE id = @id RETURNING id;
+  fix: "Write the result to a context key (해서 {result: 맥락[\"<key>\"]} 에 쓴다); for :one and :execrows reject after the do when it is empty (TGMOV-009)."
+  except:
+    - "the query is a batch query (:batchexec, :batchmany, :batchone), whose do writes no result"
+    - "the query is unknown (TGMOV-001)"
+  why: "TANGDOWN TGMOV007.md — 알려진 쿼리를 부르는 모델 do에 출력이 하나도 없는지 본다. batch 쿼리는 do가 결과를 쓰지 않아 면제, 쿼리를 모르면 TGMOV-001이 알리므로 건너뛴다"
+  basis: "생성된 model do는 쿼리 결과를 출력 result로만 넘긴다. 출력이 없으면 :one이 행을 못 찾아도(result nil) UPDATE·DELETE가 0행을 바꿔도 흐름이 알 길이 없어, 없는 자원에 대한 조회·수정·삭제가 성공으로 답한다(사용자 결정 2026-12-11: \"get해놓고 result를 안 받는건 말이 안됨\")."
+
+- code: TGMOV-008
+  summary: "yongol/model do calls a :exec query (retired: a :exec query is allowed, it still returns a DB error)"
+  explain: |
+    Retired (2026-12-11, user decision): a model do may call a :exec
+    query. A DB error still makes the do return an error, which the
+    generated server answers with 500; only an UPDATE or DELETE that
+    matches no row goes on as a success. A flow that must tell that apart
+    calls a :one query with RETURNING or a :execrows query, receives its
+    result, and TGMOV-009 makes a later rejection judge it. No code
+    replaces this one.
+  retired: true
+
+- code: TGMOV-009
+  summary: "result of a :one or :execrows yongol/model do is judged by no later rejection"
+  legacy: "S-37 (SSaC FK reference @get without a following @empty/@exists guard, WARNING; was YGL-003)"
+  explain: |
+    The result a :one model do writes is nil when no row is found (or, with
+    RETURNING, when the UPDATE, DELETE or INSERT changed none); the result
+    of :execrows is the changed row count. Some later rejection of the same
+    body (`사안` 이 아니면 {code: …, message: …} 로 `error`.`Response`
+    한다, or 이면) must be conditioned on a case that reads the output key
+    — in a 필수다 line, a node's arguments or grounds, the rule a node
+    uses, or a case a node judges (`n` 은 `X` 판정 쓰는). Usually a rule
+    `expression`.`IsNotEmpty` {value: 맥락["<key>"]} (for a count
+    `expression`.`IsGreaterThan` {value: 맥락["<key>"], target: 0}). The
+    case is looked up where tangdown looks: an unqualified case in the
+    documents of the same folder (one TANGDOWN package), `별칭`.`사안` with
+    alias `..` in the resource documents. A case of another package or a
+    case no document there declares is taken as judging. A case already
+    used as a condition at or before the do does not count: tangdown judges a
+    condition case once per execution, at its first use. :many is not
+    judged (an empty list is a normal answer), nor a SELECT that always
+    returns one row (no FROM and no WHERE at the top level, or only
+    aggregates with no GROUP BY or HAVING). The diagnostic is at the
+    output key.
+  example:
+    bad: |
+      === services/post/GetPost.md
+      # 판매글 조회
+
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `GetPost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+      - `error` 는 `tangstd/errors` 에서 참조한다
+      - `expression` 은 `tangstd/expression` 에서 참조한다
+
+      ## tangdown:규칙
+      - `판매글 행 있음` 은 {value: 맥락["posts"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `판매글 있음` 의 경우에
+        1. `판매글 행 있음` 은 일반 규칙이다
+
+      ## tangdown:업무
+      - `GetPost` 를 한다면
+        1. {id: 맥락["request"]["id"]} 로 `모델`.`PostFindByID` 해서 {result: 맥락["posts"]} 에 쓴다
+        2. {post: 맥락["posts"]} 로 `response`.`JSON` 한다
+      === dbs/main/models/post/posts.sql
+      -- name: PostFindByID :one
+      SELECT * FROM posts WHERE id = @id;
+    good: |
+      === services/post/GetPost.md
+      # 판매글 조회
+
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `GetPost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+      - `error` 는 `tangstd/errors` 에서 참조한다
+      - `expression` 은 `tangstd/expression` 에서 참조한다
+
+      ## tangdown:규칙
+      - `판매글 행 있음` 은 {value: 맥락["posts"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `판매글 있음` 의 경우에
+        1. `판매글 행 있음` 은 일반 규칙이다
+
+      ## tangdown:업무
+      - `GetPost` 를 한다면
+        1. {id: 맥락["request"]["id"]} 로 `모델`.`PostFindByID` 해서 {result: 맥락["posts"]} 에 쓴다
+        2. `판매글 있음` 이 아니면 {code: 404, message: "Post not found"} 로 `error`.`Response` 한다
+        3. {post: 맥락["posts"]} 로 `response`.`JSON` 한다
+      === dbs/main/models/post/posts.sql
+      -- name: PostFindByID :one
+      SELECT * FROM posts WHERE id = @id;
+  fix: "Add a case whose rule reads the output key (expression.IsNotEmpty; expression.IsGreaterThan with target 0 for :execrows) and reject after the do when it does not hold."
+  except:
+    - "the query is :many (an empty list is a normal answer), :exec (it returns no result: a DB error still fails the do) or another kind"
+    - "the query is a SELECT that always returns one row: no FROM and no WHERE at the top level (SELECT COALESCE((SELECT …), '')), or only aggregates with no GROUP BY or HAVING (SELECT count(*) FROM t WHERE …); its result is never nil"
+    - "the condition case is of a package other than the resource documents (..), or no document of its package declares it: taken as judging"
+    - "the query is unknown (TGMOV-001)"
+  why: "TANGDOWN TGMOV009.md — 출력 키를 참조하는 후속 거절이 있는지 확인하며, 항상 한 행을 반환하는 쿼리는 제외한다."
+  basis: "생성된 model do는 :one이 행을 못 찾으면 result에 nil을 쓰고 성공한다. 뒤에서 그 키를 판정하는 거절이 없으면 없는 행에 대한 조회·수정·삭제가 빈 값으로 이어 가 성공(200)으로 답한다(사용자 결정 2026-12-11: 실패시 error return이 없는 경우도 있어서는 안 된다)."
+
+- code: TGMOV-010
+  summary: "yongol/model do passes an argument whose value kind does not fit the kind of the query parameter"
+  legacy: "S-70 (SSaC @post/@put input must not be a whole reserved source such as request)"
+  explain: |
+    The generated model do fills the query's parameters with convert.Fit:
+    it marshals each argument value to JSON and unmarshals it into the
+    Go type sqlc gives the parameter (pgx/v5), so a value of the wrong
+    kind fails the request at run time ("cannot unmarshal string into
+    int64"). The argument's value kind is traced to its source:
+    맥락["request"|"query"]["x"] to the schema of field x in the OpenAPI
+    operation named after the endpoint, 맥락["current-claim"]["x"] to the
+    manifest claim type, 맥락["client"]["ip"|"user-agent"] is a string,
+    맥락[key] and 맥락[key]["col"] to the model query whose result the
+    same document writes to key (its DDL column), and a literal to
+    itself. A whole reserved root (맥락["request"], 맥락["query"],
+    맥락["current-claim"], 맥락["client"], 맥락["message"]) fits no
+    parameter, jsonb included. The parameter's kind comes from the DDL:
+    the column it is compared with, assigned to or inserted into, or its
+    cast (@x::int8); LIMIT and OFFSET are integers and sqlc.slice an
+    array. The kinds fit as convert.Fit decides: integer takes integers,
+    float and numeric numbers, boolean booleans, text (text, varchar,
+    uuid, date, timestamp) strings, bytea no number, boolean or object,
+    array arrays; null fits every parameter. A value or parameter whose kind is not traced
+    to the end is not judged. The diagnostic is at the argument's value.
+  example:
+    bad: |
+      === services/post/GetPost.md
+      # 판매글 조회
+
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `GetPost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+      - `error` 는 `tangstd/errors` 에서 참조한다
+      - `expression` 은 `tangstd/expression` 에서 참조한다
+
+      ## tangdown:규칙
+      - `판매글 행 있음` 은 {value: 맥락["posts"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `판매글 있음` 의 경우에
+        1. `판매글 행 있음` 은 일반 규칙이다
+
+      ## tangdown:업무
+      - `GetPost` 를 한다면
+        1. {id: 맥락["request"]["id"]} 로 `모델`.`PostFindByID` 해서 {result: 맥락["posts"]} 에 쓴다
+        2. `판매글 있음` 이 아니면 {code: 404, message: "Post not found"} 로 `error`.`Response` 한다
+        3. {post: 맥락["posts"]} 로 `response`.`JSON` 한다
+      === api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts/{id}:
+          get:
+            operationId: GetPost
+            parameters:
+              - {name: id, in: path, required: true, schema: {type: string}}
+            responses:
+              "200": {description: ok}
+      === dbs/main/posts.sql
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY,
+          title TEXT NOT NULL
+      );
+      === dbs/main/models/post/posts.sql
+      -- name: PostFindByID :one
+      SELECT * FROM posts WHERE id = @id;
+    good: |
+      === services/post/GetPost.md
+      # 판매글 조회
+
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `GetPost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+      - `error` 는 `tangstd/errors` 에서 참조한다
+      - `expression` 은 `tangstd/expression` 에서 참조한다
+
+      ## tangdown:규칙
+      - `판매글 행 있음` 은 {value: 맥락["posts"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `판매글 있음` 의 경우에
+        1. `판매글 행 있음` 은 일반 규칙이다
+
+      ## tangdown:업무
+      - `GetPost` 를 한다면
+        1. {id: 맥락["request"]["id"]} 로 `모델`.`PostFindByID` 해서 {result: 맥락["posts"]} 에 쓴다
+        2. `판매글 있음` 이 아니면 {code: 404, message: "Post not found"} 로 `error`.`Response` 한다
+        3. {post: 맥락["posts"]} 로 `response`.`JSON` 한다
+      === api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts/{id}:
+          get:
+            operationId: GetPost
+            parameters:
+              - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+            responses:
+              "200": {description: ok}
+      === dbs/main/posts.sql
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY,
+          title TEXT NOT NULL
+      );
+      === dbs/main/models/post/posts.sql
+      -- name: PostFindByID :one
+      SELECT * FROM posts WHERE id = @id;
+  fix: "Pass a value of the parameter's kind: declare the OpenAPI field or the manifest claim with the column's type, change the column type, or cast in the query (@id::text); pass one field (맥락[\"request\"][\"id\"]), never a whole reserved root."
+  except:
+    - "the value's source is not traced to the end: a message field, a key some other function (tangstd, user code) writes, a numeric/bytea/json/time/enum result column, an OpenAPI field without one type, a claim without a type"
+    - "the parameter's kind is not derived: no DDL column, cast or LIMIT/OFFSET context types every occurrence the same way, an unqualified column in a query with WITH or a subquery or function in FROM, an enum/time/interval/other column; a whole reserved root is still judged"
+    - "number into an integer parameter (an integral number fits), string into numeric (overrides such as shopspring decimal take strings), string into bytea (only base64 text fits []byte), array into bytea, anything but a whole root into json/jsonb"
+    - "the query is unknown (TGMOV-001), has a $N parameter, is :copyfrom or batch; the argument matches no parameter (TGMOV-002); a one-parameter query is called with other than one argument (TGMOV-004)"
+    - "an OpenAPI, DDL or manifest SSOT with check-level problems is not read: the values it would type are not judged"
+  why: "TANGDOWN TGMOV010.md — 값 꼴과 매개변수 꼴의 조합이 명시된 변환 실패 목록에 있는지 본다. 단일 매개변수의 인자 수 오류는 TGMOV-004에 맡긴다."
+  basis: "생성된 model do의 queryArg는 convert.Fit(JSON으로 바꾼 뒤 sqlc 형으로 json.Unmarshal)으로 매개변수를 채운다. 꼴이 안 맞으면 요청마다 실행 중 오류(500)다. 예약 출처 통째(request 등)는 어느 매개변수에도 넣지 않는다(옛 S-70, mass assignment; 2026-12-11 사용자 승인: jsonb에도 금지, 모델 do 출력·사용자 코드 객체는 jsonb 허용, 따라갈 수 없으면 판정 안 함)."
+
+- code: TGMOV-011
+  summary: "flow document judges transition \"A → B\" of a resource table, but a yongol/model do sets that table's state column to a string literal other than B"
+  legacy: "XSM-71 (X6; the old XSM-71 checked that an @state input is string-compatible)"
+  explain: |
+    A flow document that judges a transition case "A → B" of a resource
+    document (a checking node or a do condition 별칭.`A → B`) is the
+    operation that moves the row from A to B. A yongol/model do of the
+    same document whose UPDATE query assigns the table's state column
+    from a parameter (SET status = @status, ON CONFLICT DO UPDATE SET
+    included) must then pass B: a string literal argument to that
+    parameter that is none of the judged targets is reported. The state
+    column is the one the table's transitions test (the from-state rule's
+    맥락["<row key>"]["<column>"]). When the document judges several
+    transitions of the table, any of their targets is accepted. Arguments
+    that are not string literals (context paths), tables whose
+    transitions name no column, queries that are not UPDATE, with a $N
+    parameter or that do not parse are not judged. The diagnostic is at
+    the argument's value.
+  example:
+    bad: |
+      === services/posts.md
+      # 판매글
+
+      ## tangdown:주제
+      - 이 문서는 `services` 의 `posts` 이다
+
+      ## tangdown:참조
+      - `state` 는 `tangstd/state` 에서 참조한다
+
+      ## tangdown:규칙
+      - `작성 중` 은 {from: "draft", current-state: 맥락["posts"]["status"]} 을 기준으로 하는 `state`.`IsCurrentState` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `draft → published` 의 경우에
+        1. `posts` 는 필수다
+        2. `작성 중` 은 일반 규칙이다
+      === services/post/PublishPost.md
+      # 판매글 게시
+
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `PublishPost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+      - `판매글` 은 `..` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+      - `error` 는 `tangstd/errors` 에서 참조한다
+
+      ## tangdown:업무
+      - `PublishPost` 를 한다면
+        1. {id: 맥락["request"]["id"]} 로 `모델`.`PostFindByID` 해서 {result: 맥락["posts"]} 에 쓴다
+        2. `판매글`.`draft → published` 이 아니면 {code: 409, message: "Cannot publish"} 로 `error`.`Response` 한다
+        3. {id: 맥락["posts"]["id"], status: "hidden"} 로 `모델`.`PostUpdateStatus` 한다
+        4. {post: 맥락["posts"]} 로 `response`.`JSON` 한다
+      === dbs/main/posts.sql
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY,
+          status VARCHAR(20) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published', 'hidden'))
+      );
+      === dbs/main/models/post/posts.sql
+      -- name: PostFindByID :one
+      SELECT * FROM posts WHERE id = @id;
+
+      -- name: PostUpdateStatus :exec
+      UPDATE posts SET status = @status WHERE id = @id;
+    good: |
+      === services/posts.md
+      # 판매글
+
+      ## tangdown:주제
+      - 이 문서는 `services` 의 `posts` 이다
+
+      ## tangdown:참조
+      - `state` 는 `tangstd/state` 에서 참조한다
+
+      ## tangdown:규칙
+      - `작성 중` 은 {from: "draft", current-state: 맥락["posts"]["status"]} 을 기준으로 하는 `state`.`IsCurrentState` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `draft → published` 의 경우에
+        1. `posts` 는 필수다
+        2. `작성 중` 은 일반 규칙이다
+      === services/post/PublishPost.md
+      # 판매글 게시
+
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `PublishPost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+      - `판매글` 은 `..` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+      - `error` 는 `tangstd/errors` 에서 참조한다
+
+      ## tangdown:업무
+      - `PublishPost` 를 한다면
+        1. {id: 맥락["request"]["id"]} 로 `모델`.`PostFindByID` 해서 {result: 맥락["posts"]} 에 쓴다
+        2. `판매글`.`draft → published` 이 아니면 {code: 409, message: "Cannot publish"} 로 `error`.`Response` 한다
+        3. {id: 맥락["posts"]["id"], status: "published"} 로 `모델`.`PostUpdateStatus` 한다
+        4. {post: 맥락["posts"]} 로 `response`.`JSON` 한다
+      === dbs/main/posts.sql
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY,
+          status VARCHAR(20) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published', 'hidden'))
+      );
+      === dbs/main/models/post/posts.sql
+      -- name: PostFindByID :one
+      SELECT * FROM posts WHERE id = @id;
+
+      -- name: PostUpdateStatus :exec
+      UPDATE posts SET status = @status WHERE id = @id;
+  fix: "Pass the target state of the judged transition (the B of the \"A → B\" case) to the state column, or judge the transition to the state written."
+  except:
+    - "the argument is not a string literal: a context path is not traced"
+    - "the table's transitions name no state column (YGV-015), or the case is not a resource document's (alias not \"..\")"
+    - "the query is not an UPDATE (an INSERT starts a row, it does not move one), has a $N parameter, or does not parse"
+  why: "TANGDOWN TGMOV011.md — 판정한 전이의 테이블마다 UPDATE가 상태 열에 넣는 매개변수를 찾아 그 매개변수로 가는 문자열 리터럴이 to 집합에 있는지 본다"
+  basis: "구 yongol XSM-71을 X6(전이 판정 ↔ 상태 변경 일치)로 옮겼다. 옛 XSM-71(@state 입력이 문자열과 맞는가)은 새 구조에서 TGMOV-010(인자 값 꼴 ↔ 매개변수 꼴)이 이미 막으므로, 더 큰 사고인 '전이 A → B를 판정해 놓고 다른 상태를 쓰는 것'을 막는 쪽을 택했다. 그러면 사람이 승인한 전이 그래프에 없는 A → C가 판정 없이 일어나거나, B로 가야 할 행이 엉뚱한 상태에 머물러 다음 전이가 영영 판정되지 않는다. 상태 열은 이름으로 짐작하지 않고 자원 문서 전이 규칙이 읽는 열로 정한다."
+- code: TGMOL-001
+  summary: "a yongol/model do's UPDATE sets a resource table's state column, but the flow document judges no transition case of that table"
+  legacy: "XSM-27 (the old rule warned when an operation updated a table with a state machine but checked no transition; // @state-neutral exempted it)"
+  explain: |
+    A literal UPDATE target with a mandatory WHERE state = literal or
+    state IN (literals) is guarded when every source to target pair is
+    declared. OR, NOT IN, parameters and UPDATE FROM do not qualify.
+    The transitions of a resource table are the human-approved moves of
+    its state column, and each one is judged by a "A → B" case of its
+    resource document. A yongol/model do of a flow document whose UPDATE
+    query assigns that state column (SET status = @status or SET status =
+    'ended'; an UPDATE in a WITH member of an INSERT or a SELECT, and
+    ON CONFLICT DO UPDATE, included) moves the row, so the
+    document must judge at least one transition case of the table: a do
+    condition `별칭`.`A → B`, or a checking node on it, in the document
+    itself, in a case of another document of its folder, or in a case of
+    the resource documents (followed as tangdown's reached cases are).
+    Otherwise the row moves to any state from any state with nothing
+    deciding the move. The state column is the one the table's
+    transitions test (the from-state rule's 맥락["<row key>"]["<column>"]),
+    not a name guess; an UPDATE that leaves that column out (profile,
+    password, timestamps) is not judged, so no exemption is needed. The
+    diagnostic is at the do's function.
+  example:
+    bad: |
+      === services/posts.md
+      # 판매글
+
+      ## tangdown:주제
+      - 이 문서는 `services` 의 `posts` 이다
+
+      ## tangdown:참조
+      - `state` 는 `tangstd/state` 에서 참조한다
+
+      ## tangdown:규칙
+      - `작성 중` 은 {from: "draft", current-state: 맥락["posts"]["status"]} 을 기준으로 하는 `state`.`IsCurrentState` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `draft → published` 의 경우에
+        1. `posts` 는 필수다
+        2. `작성 중` 은 일반 규칙이다
+      === services/post/PublishPost.md
+      # 판매글 게시
+
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `PublishPost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+
+      ## tangdown:업무
+      - `PublishPost` 를 한다면
+        1. {id: 맥락["request"]["id"]} 로 `모델`.`PostPublish` 한다
+        2. `response`.`NoContent` 한다
+      === dbs/main/posts.sql
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY,
+          status VARCHAR(20) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published'))
+      );
+      === dbs/main/models/post/posts.sql
+      -- name: PostPublish :exec
+      UPDATE posts SET status = 'published' WHERE id = @id;
+    good: |
+      === services/posts.md
+      # 판매글
+
+      ## tangdown:주제
+      - 이 문서는 `services` 의 `posts` 이다
+
+      ## tangdown:참조
+      - `state` 는 `tangstd/state` 에서 참조한다
+
+      ## tangdown:규칙
+      - `작성 중` 은 {from: "draft", current-state: 맥락["posts"]["status"]} 을 기준으로 하는 `state`.`IsCurrentState` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `draft → published` 의 경우에
+        1. `posts` 는 필수다
+        2. `작성 중` 은 일반 규칙이다
+      === services/post/PostChecks.md
+      # 판매글 판정
+
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `PostChecks` 이다
+
+      ## tangdown:참조
+      - `판매글` 은 `..` 에서 참조한다
+
+      ## tangdown:사안
+      - `게시 가능` 의 경우에
+        1. `게시` 는 `판매글`.`draft → published` 판정 쓰는 일반 규칙이다
+      === services/post/PublishPost.md
+      # 판매글 게시
+
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `PublishPost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+      - `error` 는 `tangstd/errors` 에서 참조한다
+
+      ## tangdown:업무
+      - `PublishPost` 를 한다면
+        1. {id: 맥락["request"]["id"]} 로 `모델`.`PostFindByID` 해서 {result: 맥락["posts"]} 에 쓴다
+        2. `게시 가능` 이 아니면 {code: 409, message: "Cannot publish"} 로 `error`.`Response` 한다
+        3. {id: 맥락["posts"]["id"]} 로 `모델`.`PostPublish` 한다
+        4. `response`.`NoContent` 한다
+      === dbs/main/posts.sql
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY,
+          status VARCHAR(20) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published'))
+      );
+      === dbs/main/models/post/posts.sql
+      -- name: PostFindByID :one
+      SELECT * FROM posts WHERE id = @id;
+
+      -- name: PostPublish :exec
+      UPDATE posts SET status = 'published' WHERE id = @id;
+  fix: "Judge the transition the write makes (`별칭`.`A → B` 이 아니면 … before the do, or a checking node on the case in the document or a shared case of its folder), or leave the state column out of the UPDATE when the operation is not meant to move the row."
+  except:
+    - "undo statements: a compensation puts the row back, it does not make a new move"
+    - "Each literal source in a mandatory SQL guard has a declared edge to the literal target"
+    - "the table's transitions name no state column (YGV-015), or the table has no transition case"
+    - "the query only INSERTs (a new row's initial state is FTPGV-003's), has a $N parameter, or does not parse"
+    - "a case of another package (an alias that is not \"..\") is not followed"
+  why: "TANGDOWN TGMOL001.md — 전이 판정이 없는 UPDATE는 tangine 그래프로 SQL 조건을 확인한다. 도착 상태가 동적이거나 UPDATE FROM이면 면제하지 않는다."
+  basis: "구 yongol XSM-27(상태 기계가 있는 테이블을 갱신하는 op가 전이를 판정하지 않음)을 옮겼다. 구 규칙은 features data의 U로 갱신을 짐작해 상태와 무관한 갱신(프로필·비밀번호)에도 걸렸고 // @state-neutral 면제로 막았다. 새 규칙은 UPDATE가 실제로 상태 열(자원 문서 전이 규칙이 읽는 열)을 SET할 때만 보므로 면제가 필요 없고, 수준은 구 WARNING대로 lint로 둔다: UPDATE의 WHERE가 출발 상태를 묶어(SET status = 'withdrawn' WHERE status = 'active') SQL이 승인된 전이만 하게 지키는 쓰기도 있어(nisabit DeleteMe), 판정을 빠뜨린 것과 SQL로 지킨 것을 가르지 않고는 빌드를 막을 근거가 없다. 막는 사고: 사람이 승인한 전이 그래프 밖의 이동(A → C, 끝난 행 되살리기)이 아무 판정 없이 일어나는 것."

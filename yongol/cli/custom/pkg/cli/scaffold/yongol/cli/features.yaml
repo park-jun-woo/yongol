@@ -1,0 +1,9 @@
+features:
+  - id: app
+    name: 기본 업무
+    desc: CLI 진입점
+    ops:
+      - op: Run
+        path: "{{name}}"
+        desc: CLI를 실행한다.
+        public: true

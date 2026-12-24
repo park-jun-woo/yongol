@@ -1,0 +1,169 @@
+{{- /* The parts of a generated server that cmd/main.go (one HTTP server
+process), internal/serve (the server a command runs) and the command entry
+point share. Every part takes mainData. renderTemplate adds this file to
+each template; it writes nothing by itself. */ -}}
+
+{{- /* the settings the SQL of the sessions reads; needs poolCfg, fmt, duration */ -}}
+{{define "session-params"}} poolCfg.ConnConfig.RuntimeParams["yongol.session_ttl"] = fmt.Sprintf("%d microseconds",duration("{{.Auth.SessionTTL}}").Microseconds())
+ poolCfg.ConnConfig.RuntimeParams["yongol.refresh_ttl"] = fmt.Sprintf("%d microseconds",duration("{{.Auth.RefreshTTL}}").Microseconds())
+ poolCfg.ConnConfig.RuntimeParams["yongol.revoke_all"] = "{{.Auth.RevokeAll}}"{{end}}
+
+{{- /* needs auth, net/http, duration */ -}}
+{{define "auth-config"}}	auth.Configure(auth.Config{
+		SecretEnv:  "{{.Auth.SecretEnv}}",
+		Issuer: {{printf "%q" .Module}}, Audience: {{printf "%q" .Module}},
+ SessionTTL: duration("{{.Auth.SessionTTL}}"),
+ AccessTTL:  duration("{{.Auth.AccessTTL}}"),
+		RefreshTTL: duration("{{.Auth.RefreshTTL}}"),
+		Mode:       "{{.Auth.Mode}}",
+        CookieAttrs:auth.CookieAttrs{AccessName:{{printf "%q" .Policy.Access}}, RefreshName:{{printf "%q" .Policy.Refresh}}, SameSite:http.SameSite({{.Policy.SameSite}})},
+	}){{end}}
+
+{{- /* needs os, errors, fail and auth-config */ -}}
+{{define "auth"}}	if len(os.Getenv("{{.Auth.SecretEnv}}")) < 32 {
+		fail("auth", errors.New("{{.Auth.SecretEnv}} must be set to at least 32 characters"))
+	}
+{{template "auth-config" .}}{{end}}
+
+{{- /* makes r, the gin engine with the policies of every request */ -}}
+{{define "engine"}}	r := gin.New()
+	r.Use(gin.Logger(), gin.Recovery())
+    r.Use(browserPolicy)
+	if err := r.SetTrustedProxies(envList("BACKEND_HTTP_TRUSTED_PROXIES", {{.TrustedProxies}})); err != nil {
+		fail("trusted_proxies", err)
+	}
+{{- if .CORS}}
+	r.Use(cors.New(cors.Config{
+		AllowOrigins:     {{.CORS.AllowOrigins}},
+		AllowMethods:     {{.CORS.AllowMethods}},
+		AllowHeaders:     {{.CORS.AllowHeaders}},
+		ExposeHeaders:    {{.CORS.ExposeHeaders}},
+		AllowCredentials: {{.CORS.AllowCredentials}},
+		MaxAge:           duration("{{.CORS.MaxAge}}"),
+	}))
+{{- end}}
+	r.GET("/health", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"status": "ok"}) }){{end}}
+
+{{- /* one route group per app on r; needs server (the operations of every app) */ -}}
+{{define "routes"}}{{range .Apps}}
+	{
+		g := r.Group({{printf "%q" .Prefix}})
+{{- if .Hosts}}
+		g.Use(middleware.Hosts({{.Hosts}}))
+{{- end}}
+        g.Use(validateRequest(api{{.Pkg}}.GetSwagger, {{printf "%q" .Prefix}}))
+		api{{.Pkg}}.RegisterHandlers(g, api{{.Pkg}}.NewStrictHandler(server, []api{{.Pkg}}.StrictMiddlewareFunc{
+{{- if .Roles}}
+			middleware.AppRoles({{.Roles}}),
+{{- end}}
+{{- if $.Auth}}
+			middleware.BearerAuth(),
+{{- end}}
+{{- if $.RateLimits}}
+			middleware.RateLimit(),
+{{- end}}
+		}))
+	}
+{{- end}}{{end}}
+
+{{- /* needs ctx, server, fail */ -}}
+{{define "queue"}}	// In-memory queue: a publish without a transaction runs the topic's
+	// handlers at once, in the publisher's request; a publish inside one
+	// (a writing op, model.Tx) fails with queue.ErrTxUnsupported.
+	if err := queue.Init(ctx, "memory"); err != nil {
+		fail("queue", err)
+	}
+	defer queue.Close()
+{{- range .Subscribes}}
+	queue.Subscribe({{printf "%q" .Topic}}, server.{{.Method}})
+{{- end}}
+	go func() {
+		if err := queue.Start(ctx); err != nil {
+			slog.Error("queue start", "err", err)
+		}
+	}(){{end}}
+
+{{- /* makes addr and srv from r */ -}}
+{{define "http-server"}}	addr := fmt.Sprintf(":%d", envInt("BACKEND_HTTP_PORT", {{.Port}}))
+	srv := &http.Server{Addr: addr, Handler: r, MaxHeaderBytes:{{.Policy.Header}},ReadHeaderTimeout:10*time.Second,ReadTimeout:2*time.Minute,IdleTimeout:90*time.Second}{{end}}
+
+{{- /* needs time, fail */ -}}
+{{define "duration"}}// duration parses a manifest Go duration; empty is 0.
+func duration(s string) time.Duration {
+	if s == "" {
+		return 0
+	}
+	d, err := time.ParseDuration(s)
+	if err != nil {
+		fail("duration "+s, err)
+	}
+	return d
+}{{end}}
+
+{{- /* the request limits and the browser policy of the engine */ -}}
+{{define "http-policy"}}func envInt(name string, def int) int {
+	if v, err := strconv.Atoi(os.Getenv(name)); err == nil {
+		return v
+	}
+	return def
+}
+
+func envList(name string, def []string) []string {
+	if v := os.Getenv(name); v != "" {
+		return strings.Split(v, ",")
+	}
+	return def
+}
+
+func browserPolicy(c *gin.Context){
+ {{range $k,$v:=.Policy.Headers}}c.Header({{printf "%q" $k}},{{printf "%q" $v}})
+ {{end}}
+ size:=int64(len(c.Request.Host))
+ for name,values:=range c.Request.Header{for _,v:=range values{size+=int64(len(name)+len(v)+4)}}
+ if size>{{.Policy.Header}}{c.AbortWithStatus(http.StatusRequestHeaderFieldsTooLarge);return}
+ {{if .Policy.CSRF}}
+ const cookieName={{printf "%q" .Policy.Cookie}}
+ const header={{printf "%q" .Policy.TokenHeader}}
+ token,err:=c.Request.Cookie(cookieName)
+ switch c.Request.Method{
+ case http.MethodGet,http.MethodHead:
+ if err!=nil||token.Value==""{
+ http.SetCookie(c.Writer,&http.Cookie{Name:cookieName,Value:rand.Text(),Path:"/",Secure:true,SameSite:http.SameSite({{.Policy.SameSite}}),MaxAge:{{.Policy.Age}}})
+ c.Header("Cache-Control","no-store")
+ }
+ case http.MethodOptions:
+ default:
+ exempt:={{printf "%#v" .Policy.Exempt}}
+ if !exempt[c.Request.URL.Path] && (err!=nil||token.Value==""||token.Value!=c.GetHeader(header)){
+ c.AbortWithStatus(http.StatusForbidden);return
+ }
+ }
+ {{end}}
+ c.Next()
+}
+
+// Reject oversized requests before decoding or dispatching to a service.
+// For unknown lengths verify EOF even when a decoder would stop early.
+func limitBody(c *gin.Context, operation string)bool{
+ limits:=[2]int64{ {{.Policy.Body}}, {{.Policy.Multipart}} }
+ {{if .Policy.Overrides}}
+ overrides:={{printf "%#v" .Policy.Overrides}}
+ if o,ok:=overrides[operation];ok{limits=o}
+ {{end}}
+ n:=limits[0]
+ typ,_,_:=mime.ParseMediaType(c.Request.Header.Get("Content-Type"))
+ if strings.HasPrefix(typ,"multipart/"){n=limits[1]}
+ if c.Request.ContentLength>n{c.AbortWithStatus(http.StatusRequestEntityTooLarge);return false}
+ c.Request.Body=http.MaxBytesReader(c.Writer,c.Request.Body,n)
+ if c.Request.ContentLength<0{
+ b,err:=io.ReadAll(c.Request.Body)
+ c.Request.Body.Close()
+ if err!=nil{
+ var maxErr *http.MaxBytesError
+ if errors.As(err,&maxErr){c.AbortWithStatus(http.StatusRequestEntityTooLarge)}else{c.AbortWithStatus(http.StatusBadRequest)}
+ return false
+ }
+ c.Request.Body=io.NopCloser(bytes.NewReader(b))
+ }
+ return true
+}{{end}}

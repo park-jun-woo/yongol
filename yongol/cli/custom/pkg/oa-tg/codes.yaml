@@ -1,0 +1,576 @@
+# Diagnostic codes of the OpenAPI ↔ TANGDOWN cross check: the single source
+# of the code constants (codes_gen.go), the summaries, the explain text
+# and each rule's basis. V = validate (check), L = lint. The rules read
+# only the OpenAPI document of one app (yongol/<app>/api/openapi.yaml) and
+# the parsed TANGDOWN profile documents of the same app
+# (yongol/<app>/services); rules.go pairs each code with its detector.
+#
+# An operation document is the flow document whose tangdown:업무 endpoint is
+# named after an operationId (YGV-013, YGV-033 pair them); its operation
+# is the one with that operationId in the OpenAPI document of the app.
+# Documents and endpoints that name no operation are not checked here.
+#
+# Names match the way the generated server fits values (convert.Fit):
+# ASCII case, "-" and "_" are ignored, so the kebab name reauth-token
+# matches reauth_token and reauthToken.
+#
+# Each example holds both SSOTs of one app in one string: the OpenAPI
+# document after the comment "# api/openapi.yaml", then the operation
+# document after the comment "# services/<feature>/<Op>.md" (both paths
+# under yongol/<app>/).
+
+- code: OATGV-001
+  summary: operation document reads request or query at a name that is no parameter or request body property of its operation
+  legacy: X8
+  explain: |
+    The generated bridge fills two roots from the decoded request:
+    request holds every path, query, header and cookie parameter (of the
+    path item and the operation) and every property of an object request
+    body (a body that is not an object is the single name body); query
+    holds the query, header and cookie parameters. A context path
+    맥락["request"]["x"] or 맥락["query"]["x"] in the operation document
+    (rules, grounds, do arguments, nested object fields included) must
+    name one of them. The diagnostic is at the path in the TANGDOWN document.
+  why: |
+    본문 스키마가 속성을 닫지 않으면(additionalProperties, oneOf·anyOf,
+    속성 없음, JSON·폼이 아닌 본문) 본문에 무슨 키가 올지 모르므로
+    매개변수에 없는 request 이름을 오류로 보지 않는다. 자원 문서는 여러
+    op가 함께 쓰므로 op 하나에 대지 않는다.
+  example:
+    bad: |
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts:
+          post:
+            operationId: CreatePost
+            requestBody:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      title: {type: string}
+            responses:
+              "204": {description: created}
+      # services/post/CreatePost.md
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `CreatePost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+
+      ## tangdown:업무
+      - `CreatePost` 를 한다면
+        1. {title: 맥락["request"]["titel"]} 로 `모델`.`PostCreate` 한다
+    good: |
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts:
+          post:
+            operationId: CreatePost
+            requestBody:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      title: {type: string}
+            responses:
+              "204": {description: created}
+      # services/post/CreatePost.md
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `CreatePost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+
+      ## tangdown:업무
+      - `CreatePost` 를 한다면
+        1. {title: 맥락["request"]["title"]} 로 `모델`.`PostCreate` 한다
+  fix: Read the kebab form of a parameter or body property the operation declares, or declare the input in OpenAPI.
+  basis: |
+    생성 다리(requestMaps)는 OpenAPI가 선언한 매개변수와 본문 속성만 맥락
+    request·query에 채운다. 선언에 없는 이름을 읽으면 값이 늘 비어(nil)
+    규칙 판정과 Model 인자가 조용히 빈 값으로 돈다.
+
+- code: OATGV-002
+  summary: response do of an operation document writes a body key that is no property of the response schema it answers with
+  legacy: X13 (XOS-69)
+  explain: |
+    The answering response do is response.JSON (its argument names are
+    the body keys; it answers with the operation's success status, the
+    smallest 2xx it declares) or response.JSONStatus (the keys of its body
+    object literal; it answers with its status literal). Every key must be
+    a property of the application/json schema of the response the
+    operation declares for that status (exact status, NXX range, then
+    default). The diagnostic is at the key in the TANGDOWN document.
+  why: |
+    OATGV-003이 그 응답을 잡으면(선언하지 않은 상태, JSON 본문이 없는
+    응답) 맞춰 볼 스키마가 없으므로 건너뛴다. 스키마가 속성을 닫지 않으면
+    (additionalProperties, oneOf·anyOf, 속성 없음) 무슨 키든 받으므로
+    보지 않는다.
+  example:
+    bad: |
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts/latest:
+          get:
+            operationId: LatestPost
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      properties:
+                        title: {type: string}
+      # services/post/LatestPost.md
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `LatestPost` 이다
+
+      ## tangdown:참조
+      - `response` 는 `tangstd/response` 에서 참조한다
+
+      ## tangdown:업무
+      - `LatestPost` 를 한다면
+        1. {title: "a", tilte: "b"} 로 `response`.`JSON` 한다
+    good: |
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts/latest:
+          get:
+            operationId: LatestPost
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      properties:
+                        title: {type: string}
+      # services/post/LatestPost.md
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `LatestPost` 이다
+
+      ## tangdown:참조
+      - `response` 는 `tangstd/response` 에서 참조한다
+
+      ## tangdown:업무
+      - `LatestPost` 를 한다면
+        1. {title: "a"} 로 `response`.`JSON` 한다
+  fix: Write only keys the response schema has, or add the property to the response schema.
+  basis: |
+    성공 응답은 convert.Fit으로 OpenAPI 응답 타입에 맞춰 넣으므로 스키마에
+    없는 키는 조용히 버려진다. 성공 상태가 아닌 상태는 본문을 그대로 쓰므로
+    스키마에 없는 키가 응답에 나가 계약을 어긴다.
+
+- code: OATGV-003
+  summary: response do of an operation document answers with a status its operation does not declare, or sends a JSON body where the declared response has none
+  legacy: XOS-22
+  explain: |
+    response.JSON answers with the success status, the smallest 2xx the
+    operation declares; response.JSONStatus with its status literal (a
+    status read from the context is not checked); response.NoContent with
+    204. The operation must declare a response for that status (exact
+    status, NXX range or default), and for response.JSON and
+    response.JSONStatus that response must have application/json content.
+    The diagnostic is at the response function in the TANGDOWN document.
+  example:
+    bad: |
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts/{id}:
+          delete:
+            operationId: DeletePost
+            parameters:
+              - {name: id, in: path, required: true, schema: {type: integer}}
+            responses:
+              "200": {description: deleted}
+      # services/post/DeletePost.md
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `DeletePost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+
+      ## tangdown:업무
+      - `DeletePost` 를 한다면
+        1. {id: 맥락["request"]["id"]} 로 `모델`.`PostDelete` 한다
+        2. `response`.`NoContent` 한다
+    good: |
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts/{id}:
+          delete:
+            operationId: DeletePost
+            parameters:
+              - {name: id, in: path, required: true, schema: {type: integer}}
+            responses:
+              "204": {description: deleted}
+      # services/post/DeletePost.md
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `DeletePost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+
+      ## tangdown:업무
+      - `DeletePost` 를 한다면
+        1. {id: 맥락["request"]["id"]} 로 `모델`.`PostDelete` 한다
+        2. `response`.`NoContent` 한다
+  fix: Declare the status (with application/json content for a JSON answer) in the operation's responses, or answer with a declared one.
+  basis: |
+    선언하지 않은 상태나 JSON 본문이 없는 응답은 생성 서버가 응답 형 없이
+    gin으로 바로 쓴다(writeDirect, "status not declared" 경고). 생성
+    클라이언트와 Hurl 시험이 모르는 응답이 나간다.
+
+- code: OATGV-004
+  summary: rejection do (errors Response) of an operation document uses a code its operation does not declare, or declares without an application/json body schema
+  legacy: X14
+  explain: |
+    A do of the tangstd errors function Response stops the flow with the
+    status in its code argument, and the generated server answers it with
+    the JSON error body {code, error, details?}. When the code is a number
+    literal, the operation must declare a response for it (exact status,
+    NXX range or default), and that response must have application/json
+    content with a schema, as OATGV-003 asks of a JSON answer. A code read
+    from the context is not checked. The diagnostic is at the code in the
+    TANGDOWN document. yongl check runs this cross check only when the
+    OpenAPI document has no check diagnostic, and OAV-006 already reports
+    every 4xx, 5xx, 4XX, 5XX and default response without a JSON body
+    schema there: a response missing its body gets OAV-006 alone, never
+    both codes.
+  example:
+    bad: |
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts:
+          post:
+            operationId: CreatePost
+            responses:
+              "204": {description: created}
+      # services/post/CreatePost.md
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `CreatePost` 이다
+
+      ## tangdown:참조
+      - `error` 는 `tangstd/errors` 에서 참조한다
+
+      ## tangdown:업무
+      - `CreatePost` 를 한다면
+        1. {code: 409, message: "Taken"} 로 `error`.`Response` 한다
+    good: |
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts:
+          post:
+            operationId: CreatePost
+            responses:
+              "204": {description: created}
+              "409":
+                description: taken
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      required: [code, error]
+                      properties:
+                        code: {type: string}
+                        error: {type: string}
+      # services/post/CreatePost.md
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `CreatePost` 이다
+
+      ## tangdown:참조
+      - `error` 는 `tangstd/errors` 에서 참조한다
+
+      ## tangdown:업무
+      - `CreatePost` 를 한다면
+        1. {code: 409, message: "Taken"} 로 `error`.`Response` 한다
+  fix: Declare the status with application/json content (the error body schema) in the operation's responses, or reject with a declared status.
+  basis: |
+    선언하지 않은 거절 상태나 JSON 본문 없이 선언된 거절 상태는 생성
+    서버가 응답 형으로 받지 않고 바로 쓴다(bridgeFor는 JSON 본문 있는
+    4xx·5xx만 응답 형으로 받고, 나머지는 writeDirect가 "status not
+    declared" 경고와 함께 JSON을 그대로 보낸다). 생성 클라이언트는 그
+    상태와 본문 형을 모르고, 계약(본문 없음)과 실제(JSON 본문)가
+    어긋난다. Hurl 시험은 선언하지 않은 상태를 기대하면 HUOAV-002로
+    막힌다.
+
+- code: OATGV-005
+  summary: response do of an operation document leaves out a property the response schema it answers with requires
+  legacy: XSO-18, XSO-20
+  explain: |
+    The body keys of a response.JSON or response.JSONStatus do (see
+    OATGV-002) must cover every required property of the application/json
+    schema of the response it answers with, its allOf parts included. A
+    JSONStatus body that is not an object literal is not checked. The
+    diagnostic is at the response function in the TANGDOWN document.
+  why: |
+    OATGV-003이 그 응답을 잡으면 맞춰 볼 스키마가 없으므로 건너뛴다.
+    본문이 맥락 값 하나(객체 리터럴이 아님)면 키를 알 수 없어 보지 않는다.
+  example:
+    bad: |
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts/latest:
+          get:
+            operationId: LatestPost
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      required: [id, title]
+                      properties:
+                        id: {type: integer}
+                        title: {type: string}
+      # services/post/LatestPost.md
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `LatestPost` 이다
+
+      ## tangdown:참조
+      - `response` 는 `tangstd/response` 에서 참조한다
+
+      ## tangdown:업무
+      - `LatestPost` 를 한다면
+        1. {title: "a"} 로 `response`.`JSON` 한다
+    good: |
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts/latest:
+          get:
+            operationId: LatestPost
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      required: [id, title]
+                      properties:
+                        id: {type: integer}
+                        title: {type: string}
+      # services/post/LatestPost.md
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `LatestPost` 이다
+
+      ## tangdown:참조
+      - `response` 는 `tangstd/response` 에서 참조한다
+
+      ## tangdown:업무
+      - `LatestPost` 를 한다면
+        1. {id: 1, title: "a"} 로 `response`.`JSON` 한다
+  fix: Add the required property to the response do, or drop it from the schema's required list.
+  basis: |
+    convert.Fit은 빠진 필수 속성을 영값으로 채워, 응답이 스키마의 필수
+    필드를 빈 값(0, "", null)으로 낸다. 클라이언트 검증과 그 필드를 읽는
+    Hurl jsonpath 시험이 깨진다.
+
+- code: OATGV-006
+  summary: response do of an operation document writes a value whose type (or string format) does not fit the response schema property it fills
+  legacy: XOS-67
+  explain: |
+    Each body value of a response.JSON or response.JSONStatus do (see
+    OATGV-002) is matched with the property of the same name in the
+    application/json schema of the response it answers with. The value's
+    JSON type is traced from its source: a literal is itself (a number
+    without ".", "e" or "E" is an integer), 맥락["request"]["x"] and
+    맥락["query"]["x"] have the type and string format of input x of the
+    operation (parameter or request body property), and
+    맥락["client"]["ip"|"user-agent"] is a string. The property's type
+    must be the value's type (a number property also takes an integer);
+    a string property of format date-time, date or uuid takes a string
+    literal that parses in that format (RFC 3339, YYYY-MM-DD, the
+    8-4-4-4-12 hex form) or an input of the same format. An object or
+    array literal is matched field by field and element by element
+    against the property's properties and items. null fits every
+    property. The diagnostic is at the value in the TANGDOWN document.
+  why: |
+    다른 맥락 값(do 출력·행 키, current-claim, 루트 통째)의 꼴은 Models·DDL·
+    manifest를 봐야 알 수 있어 이 교차(OpenAPI·TANGDOWN만 읽는다)에서는 보지
+    않는다. 형이 없거나 여럿(null 빼고)인 속성, 응답 스키마에 없는 키
+    (OATGV-002), 스키마가 없는 응답(OATGV-003)도 보지 않는다.
+  example:
+    bad: |
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts/latest:
+          get:
+            operationId: LatestPost
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      properties:
+                        count: {type: integer}
+                        published-at: {type: string, format: date-time}
+      # services/post/LatestPost.md
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `LatestPost` 이다
+
+      ## tangdown:참조
+      - `response` 는 `tangstd/response` 에서 참조한다
+
+      ## tangdown:업무
+      - `LatestPost` 를 한다면
+        1. {count: "3", published-at: "yesterday"} 로 `response`.`JSON` 한다
+    good: |
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts/latest:
+          get:
+            operationId: LatestPost
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      properties:
+                        count: {type: integer}
+                        published-at: {type: string, format: date-time}
+      # services/post/LatestPost.md
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `LatestPost` 이다
+
+      ## tangdown:참조
+      - `response` 는 `tangstd/response` 에서 참조한다
+
+      ## tangdown:업무
+      - `LatestPost` 를 한다면
+        1. {count: 3, published-at: "2026-01-02T03:04:05Z"} 로 `response`.`JSON` 한다
+  fix: Write a value of the property's type (and format), or fix the property's type in the response schema.
+  basis: |
+    구 yongol XOS-67(@response 값 타입 ↔ OpenAPI 응답 스키마 타입)을 옮김.
+    새 생성 서버는 성공 응답을 convert.Fit(JSON으로 바꾼 뒤 oapi-codegen
+    응답 형으로 다시 읽기)으로 채우므로 형이 다른 값은 컴파일이 아니라
+    실행 중에 실패한다("cannot unmarshal string into int", 500).
+    date-time·date·uuid는 oapi-codegen이 time.Time·openapi_types.Date·
+    openapi_types.UUID로 만들어 읽을 수 없는 글자도 실패한다. 성공이 아닌
+    상태(JSONStatus)는 본문을 그대로 써서 실패하지 않고 계약과 다른 형이
+    나가 프런트 파싱이 깨진다. 구 규칙은 DDL 열·Func 결과 형까지 Ground로
+    봤지만, 이 교차는 OpenAPI·TANGDOWN만 읽으므로 리터럴·요청 입력·client
+    값만 본다(행·do 출력 값은 tg-mo 몫).
+
+- code: OATGL-001
+  summary: request input (parameter or request body property) an operation declares is read by no TANGDOWN document of its operation
+  legacy: S-51
+  explain: |
+    Optional deprecated properties of a direct request body are exempt for client compatibility. Parameters and required properties still count.
+    The reverse of OATGV-001. Every request input the operation declares
+    (each path, query, header and cookie parameter of the path item and
+    the operation, and each property of an application/json or form
+    object request body, allOf parts included; a body that is not an
+    object is the single name body) should be read as
+    맥락["request"]["x"] or 맥락["query"]["x"] (names matched as the
+    generated server fits them) by the TANGDOWN documents the operation runs:
+    its operation document (do arguments, nested literals included, rules
+    and cases), the rules and cases of the other documents of its folder
+    (the TANGDOWN package whose cases it shares), and the resource
+    documents. Do arguments of another operation's document do not
+    count. A read of the whole 맥락["request"] or 맥락["query"] reads every
+    input. Operations without an operation document are not checked
+    (they answer 501). The diagnostic is at the endpoint name in the
+    operation document, one per unread input.
+  example:
+    bad: |
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts:
+          post:
+            operationId: CreatePost
+            requestBody:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      title: {type: string}
+                      memo: {type: string}
+            responses:
+              "204": {description: created}
+      # services/post/CreatePost.md
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `CreatePost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+
+      ## tangdown:업무
+      - `CreatePost` 를 한다면
+        1. {title: 맥락["request"]["title"]} 로 `모델`.`PostCreate` 한다
+    good: |
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      paths:
+        /posts:
+          post:
+            operationId: CreatePost
+            requestBody:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      title: {type: string}
+                      memo: {type: string}
+            responses:
+              "204": {description: created}
+      # services/post/CreatePost.md
+      ## tangdown:주제
+      - 이 문서는 `post` 의 `CreatePost` 이다
+
+      ## tangdown:참조
+      - `모델` 은 `yongol/model` 에서 참조한다
+
+      ## tangdown:업무
+      - `CreatePost` 를 한다면
+        1. {title: 맥락["request"]["title"], memo: 맥락["request"]["memo"]} 로 `모델`.`PostCreate` 한다
+  fix: Read the input where the flow needs it, or drop it from the OpenAPI operation.
+  basis: |
+    구 yongol S-51(OpenAPI 요청 필드를 SSaC가 쓰지 않음, 경고)을 옮김.
+    생성 다리(requestMaps)는 선언된 입력을 모두 맥락 request·query에
+    채우지만 어느 문서도 읽지 않으면 클라이언트가 보낸 값이 조용히
+    버려진다. 구 규칙은 요청 본문 필드만 봤고, 새 구조에서는 매개변수도
+    같은 다리로 들어오므로 함께 본다. 사안은 같은 폴더(TANGDOWN 패키지)에서
+    이름으로 같이 쓰고 자원 문서의 관문도 판정하므로 그 문서들의 규칙·사안
+    읽기도 센다.

@@ -1,0 +1,121 @@
+- code: HUP-001
+  name: CodeRead
+  summary: a .hurl file or the tests directory cannot be read, or the .hurl file is not valid UTF-8
+  legacy: HU-READ
+  explain: |
+    The parser reads every .hurl file under the tests directory (sub-directories
+    included). A directory or file that cannot be read, or a file whose bytes are
+    not valid UTF-8, gives this code; a file that is not UTF-8 is not parsed at
+    all. A leading UTF-8 BOM is allowed.
+  example:
+    bad: |
+      tests/smoke.hurl saved in EUC-KR or UTF-16 instead of UTF-8, or a path that does not exist: yongl hurl check tests/missing.hurl
+    good: |
+      tests/smoke.hurl saved as UTF-8: yongl hurl check tests/smoke.hurl
+  fix: Save the file as UTF-8 (a BOM is allowed) and check that the path exists and is readable.
+- code: HUP-002
+  name: CodeSyntax
+  summary: .hurl file has a syntax error the Hurl 6.0.0 grammar rejects (parsing stops at the first one)
+  legacy: HU-SYNTAX
+  explain: |
+    The parser is a port of the hurl_core 6.0.0 parser. Like hurl, it stops at
+    the first syntax error: the file then has no entries and exactly one HUP-002
+    diagnostic, whose message is Hurl's own (what it was parsing and what it
+    expected). Fix that error and check again to see the next one.
+  example:
+    bad: |
+      GET {{host}}/users
+      HTTP 200
+      [Assert]
+      jsonpath "$.users" count >= 1
+    good: |
+      GET {{host}}/users
+      HTTP 200
+      [Asserts]
+      jsonpath "$.users" count >= 1
+  fix: Correct the text at the reported line and column; the message says what Hurl expected there. Common causes are a misspelled section ([Assert] for [Asserts]), a lower-case method, an unquoted jsonpath, and a JSON body with a trailing comma.
+- code: HUP-003
+  name: CodeIgnoredInput
+  summary: .hurl file has text Hurl 6.0.0 silently ignores (extra words in {{...}}, a repeated section, ...)
+  legacy: HU-IGNORED-INPUT
+  explain: |
+    hurl accepts the file but drops part of it: extra words in a "{{...}}"
+    ("{{user id}}" is read as "{{user}}"), a second section of the same kind in
+    one request or response, text after a cookie path, a bad escape in an escape
+    multiline string, or the attributes of a GraphQL multiline string that has
+    variables. The parser keeps the entries and reports the text, because the
+    test would not do what it says.
+  example:
+    bad: |
+      GET {{host}}/users/{{user id}}
+      HTTP 200
+    good: |
+      GET {{host}}/users/{{user_id}}
+      HTTP 200
+  fix: Remove the ignored text or write what you meant. Use one variable name per {{...}} (letters, digits, _ and -), one section of each kind per request or response, and only valid escapes in an escape multiline string.
+- code: HUP-004
+  name: CodeFeatureFile
+  summary: a Gherkin .feature file sits under the tests directory, where only .hurl files are read
+  legacy: H-1
+  explain: |
+    yongol runs the tests of the .hurl files under the tests directory
+    (sub-directories included) and nothing else. A Gherkin .feature file
+    left there, from the older scenario format, would never run, so it is
+    reported instead of being skipped silently. The diagnostic names the
+    file.
+  example:
+    bad: |
+      tests/login.feature (Feature: Login / Scenario: ...) beside tests/smoke.hurl
+    good: |
+      tests/login.hurl with the same requests and asserts, and no .feature file
+  fix: Rewrite the scenarios as .hurl requests and asserts (one .hurl file per flow), then delete the .feature file.
+- code: HUL-001
+  name: CodeNoTests
+  summary: the tests directory exists but holds no .hurl file
+  legacy: H-2
+  explain: |
+    The tests directory of an app (yongol/<app>/tests) is read for .hurl
+    files, sub-directories included. When it exists and is readable but
+    holds none, the app has a tests folder and no test: every check that
+    compares the tests with the other SSOTs (smoke.hurl coverage, expected
+    statuses) has nothing to compare and stays silent. The diagnostic
+    names the directory. An app without a tests directory is not reported.
+  example:
+    bad: |
+      yongol/shop/tests/ exists and is empty (or holds only notes.txt)
+    good: |
+      yongol/shop/tests/smoke.hurl, or no yongol/shop/tests/ directory at all
+  fix: Add the .hurl tests (at least tests/smoke.hurl), or remove the empty tests directory.
+  basis: "구 yongol H-2를 옮김(구 수준 WARNING → lint). 구는 yongol/tests/ 하나를 보았고, 새 구조는 app 폴더마다 yongol/<app>/tests를 읽으므로(pkg/yongol parseHurl) 폴더 하나마다 본다. 폴더가 없으면 시험을 쓰지 않기로 한 것이라 알리지 않는다."
+- code: HUL-002
+  name: CodeUnusedCapture
+  summary: a [Captures] variable is never used later in the same .hurl file
+  legacy: XOH-09
+  explain: |
+    A capture stores a value of the response in a variable that the rest
+    of the same file reads as {{name}} (or with the query variable "name").
+    Captures do not cross files, so a variable that no later request of
+    the file and no assert of the same response reads is dead: the value
+    is pulled out of the response and thrown away. Uses are looked for in
+    the entries after the capture and in the response that captures it
+    (its asserts run after its captures). A capture name that holds a
+    placeholder is not judged. The diagnostic is at the capture.
+  example:
+    bad: |
+      POST {{host}}/posts
+      { "title": "a" }
+      HTTP 201
+      [Captures]
+      post_id: jsonpath "$.id"
+      GET {{host}}/posts
+      HTTP 200
+    good: |
+      POST {{host}}/posts
+      { "title": "a" }
+      HTTP 201
+      [Captures]
+      post_id: jsonpath "$.id"
+      GET {{host}}/posts/{{post_id}}
+      HTTP 200
+  fix: Use the variable in a later request or assert of the same file, or remove the capture.
+  basis: "구 yongol XOH-09를 옮김(구 수준 WARNING → lint). 구는 Hurl ↔ OpenAPI 단계에 있었지만 OpenAPI를 읽지 않으므로 Hurl 단독 규칙으로 옮겼다. 구는 파일 글 전체에서 {{이름}} 글자를 셌고(주석·앞 요청도 셈), 새 규칙은 파싱한 항목의 자리표시자와 variable 질의만 보고 잡은 뒤의 쓰임만 센다."

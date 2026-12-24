@@ -1,0 +1,171 @@
+# Diagnostic codes of the Models ↔ DDL cross check: the single source of
+# the code constants (codes_gen.go), the summaries, the explain text and
+# each rule's basis. V = validate (check), L = lint. The rules read only
+# the sqlc model queries (yongol/dbs/<DB>/models/<featureId>/*.sql) and the
+# DDL tables (yongol/dbs/<DB>/*.sql) of the same database; rules.go pairs
+# each code with its detector.
+#
+# Each example holds both SSOTs in one string, one file after another:
+# a line "=== <path>" starts the file at that path. dbs/<DB>/models/...
+# is a model query file, any other dbs/<DB>/*.sql a DDL file.
+
+- code: MOPGV-001
+  summary: model query names a table that no CREATE TABLE of its database defines
+  explain: |
+    sqlc compiles every query of a database against that database's DDL,
+    so every table a query reads or writes (FROM, JOIN, INSERT INTO,
+    UPDATE, DELETE FROM, USING, subqueries included) must be a table of
+    the same dbs/<DB>/ folder. An unqualified name means the table in
+    the public schema; a qualified one must match schema and name. WITH
+    member names and PostgreSQL catalog tables (pg_catalog,
+    information_schema, unqualified pg_*) are not DDL tables and are not
+    looked up. The diagnostic is at the table name in the query.
+  example:
+    bad: |
+      === dbs/main/posts.sql
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY,
+          title TEXT NOT NULL
+      );
+      === dbs/main/models/post/posts.sql
+      -- name: PostFindByID :one
+      SELECT id, title FROM post WHERE id = @id;
+    good: |
+      === dbs/main/posts.sql
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY,
+          title TEXT NOT NULL
+      );
+      === dbs/main/models/post/posts.sql
+      -- name: PostFindByID :one
+      SELECT id, title FROM posts WHERE id = @id;
+  fix: Name a table the database's DDL creates (check the spelling and the schema), or add the CREATE TABLE to dbs/<DB>/.
+  except:
+    - a WITH member name of the same query
+    - a PostgreSQL catalog table (schema pg_catalog or information_schema, or an unqualified name starting with pg_)
+  why: "단순: 테이블 참조마다 같은 DB의 (schema, 이름) 집합에 있는지 본다(if 2단계 이내). 면제 두 가지는 우선순위 없이 건너뛰기만 한다"
+  basis: "yongl gen은 DB 폴더마다 sqlc generate로 internal/db를 만든다. sqlc는 쿼리를 그 DB의 DDL에 대고 컴파일하므로 DDL에 없는 테이블을 부르는 쿼리가 하나라도 있으면 sqlc generate가 실패해 그 DB의 쿼리 메서드와 yongol/model 함수가 하나도 생기지 않는다."
+
+- code: MOPGV-002
+  summary: model query result column t.col (or an INSERT's RETURNING col) is not a column of that DDL table
+  explain: |
+    A plain column reference in a SELECT list or RETURNING list names a
+    column of the table it comes from. The rule judges the references
+    whose table is known from the query alone: a qualified t.col whose
+    qualifier is the alias or name of a table of the same statement's
+    FROM, JOIN or target, and an unqualified col in the RETURNING list of
+    an INSERT, which can only come from the inserted table. Unqualified
+    columns of a SELECT, UPDATE or DELETE are not judged: a subquery or a
+    function in FROM may supply them and the model does not list those.
+    Every WITH member is judged the same way as the main statement. The
+    diagnostic is at the result column.
+  example:
+    bad: |
+      === dbs/main/posts.sql
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY,
+          title TEXT NOT NULL
+      );
+      === dbs/main/models/post/posts.sql
+      -- name: PostFindByID :one
+      SELECT p.id, p.subject FROM posts AS p WHERE p.id = @id;
+    good: |
+      === dbs/main/posts.sql
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY,
+          title TEXT NOT NULL
+      );
+      === dbs/main/models/post/posts.sql
+      -- name: PostFindByID :one
+      SELECT p.id, p.title FROM posts AS p WHERE p.id = @id;
+  fix: Name a column the table has, or add the column to the table's DDL.
+  except:
+    - the qualifier names a WITH member, a subquery or nothing in the statement
+    - the table is not in the DDL (MOPGV-001 reports it)
+  why: "단순: 출처 테이블이 하나로 정해지는 결과 열만 그 테이블 열 집합에 있는지 본다(if 2단계 이내). 테이블이 DDL에 없으면 MOPGV-001이 알리므로 건너뛴다"
+  basis: "sqlc는 결과 열의 Go 필드 타입을 DDL 열에서 정한다. 테이블에 없는 열을 부르면 sqlc generate가 실패해 그 DB의 쿼리 메서드와 yongol/model 함수가 생기지 않는다."
+
+- code: MOPGL-001
+  summary: model query's result * (or t.*, sqlc.embed(t)) takes in @sensitive columns of a DDL table without -- +allow-sensitive
+  legacy: Q-07
+  explain: |
+    A star in the result list of a query's main statement returns every
+    column of the tables it covers: * covers every table of the
+    statement's FROM, JOIN or target, t.* and sqlc.embed(t) the table t.
+    When such a table has a column marked -- @sensitive in the DDL, the
+    row the query returns carries that column. Write the columns out, or
+    mark the query with a comment -- +allow-sensitive (under its name
+    comment) when the row stays inside the server. The diagnostic is at
+    the star.
+  example:
+    bad: |
+      === dbs/main/users.sql
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY,
+          email TEXT NOT NULL,
+          password_hash TEXT NOT NULL -- @sensitive
+      );
+      === dbs/main/models/auth/users.sql
+      -- name: UserFindByID :one
+      SELECT * FROM users WHERE id = @id;
+    good: |
+      === dbs/main/users.sql
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY,
+          email TEXT NOT NULL,
+          password_hash TEXT NOT NULL -- @sensitive
+      );
+      === dbs/main/models/auth/users.sql
+      -- name: UserFindByID :one
+      SELECT id, email FROM users WHERE id = @id;
+  fix: List the columns the caller needs instead of the star, or add a comment line -- +allow-sensitive under the name comment when the row never leaves the server.
+  except:
+    - the query has a comment -- +allow-sensitive
+  why: "단순: 주 문장의 * 마다 덮는 테이블의 @sensitive 열을 모은다(if 2단계 이내). 면제는 쿼리 주석 하나뿐이고 우선순위가 없다"
+  basis: "yongol/model do는 쿼리 행 전체를 kebab 키 맵으로 결과에 쓰고, 흐름 문서는 그 맵을 그대로 응답이나 다른 함수에 넘길 수 있다. *가 @sensitive 열(비밀번호 해시, 토큰 등)을 행에 실으면 생성 서버가 그 값을 응답으로 내보낼 길이 열린다."
+
+- code: MOPGL-002
+  summary: DDL table is not named by any model query of its database
+  legacy: XSD-55
+  explain: |
+    The generated server reaches a table only through the model queries
+    of its database (yongol/model). A table that no query of the same
+    database names (as a table reference anywhere in the query) is
+    created by the migration but never read or written. Tables marked
+    -- @archived (kept, no longer used) or -- @func-managed (managed by a
+    database function) are exempt. A database without a models folder
+    is not judged. The diagnostic is at the CREATE TABLE.
+  example:
+    bad: |
+      === dbs/main/posts.sql
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY,
+          title TEXT NOT NULL
+      );
+      === dbs/main/drafts.sql
+      CREATE TABLE drafts (
+          id BIGINT PRIMARY KEY
+      );
+      === dbs/main/models/post/posts.sql
+      -- name: PostFindByID :one
+      SELECT id, title FROM posts WHERE id = @id;
+    good: |
+      === dbs/main/posts.sql
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY,
+          title TEXT NOT NULL
+      );
+      === dbs/main/drafts.sql
+      -- @archived
+      CREATE TABLE drafts (
+          id BIGINT PRIMARY KEY
+      );
+      === dbs/main/models/post/posts.sql
+      -- name: PostFindByID :one
+      SELECT id, title FROM posts WHERE id = @id;
+  fix: Add the queries that use the table, drop the table from the DDL, or mark it -- @archived or -- @func-managed.
+  except:
+    - the table is marked -- @archived
+    - the table is marked -- @func-managed
+  why: "단순: 같은 DB 쿼리의 테이블 참조 집합에 있는지 본다(if 2단계 이내). 면제 두 표시는 우선순위 없이 건너뛰기만 한다"
+  basis: "생성 서버는 yongol/model 쿼리로만 테이블에 닿는다. 어느 쿼리도 부르지 않는 테이블은 마이그레이션이 만들기만 하고 생성 코드가 읽지도 쓰지도 않는 죽은 스키마로 남아, 승인한 데이터 모델과 실제 동작이 어긋난다."

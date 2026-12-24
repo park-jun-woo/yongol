@@ -1,0 +1,215 @@
+# Diagnostic codes of the Features ↔ OpenAPI cross check: the single
+# source of the code constants (codes_gen.go), the summaries, the explain
+# text and each rule's basis. V = validate (check), L = lint. The rules
+# read only the features catalog of one app (yongol/<app>/features.yaml)
+# and the OpenAPI document of the same app (yongol/<app>/api/openapi.yaml);
+# rules.go pairs each code with its detector.
+#
+# Each example holds both SSOTs of one app in one string: the features
+# catalog after the comment "# features.yaml", the OpenAPI document after
+# the comment "# api/openapi.yaml" (both paths under yongol/<app>/).
+
+- code: FTOAV-001
+  summary: features op names an operationId that no OpenAPI operation of its app has
+  legacy: XFO-01
+  explain: |
+    Every op of the features catalog of an app is one operation of the
+    OpenAPI document of the same app, matched by name: the op value is
+    the operationId. The diagnostic is at the op key of the catalog.
+    With several contracts in backend.controller only ops that have an
+    HTTP path take part.
+  example:
+    bad: |
+      # features.yaml
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글을 올린다
+          ops:
+            - op: CreatePost
+              path: POST /posts
+              desc: 판매글을 올린다
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      security:
+        - bearerAuth: []
+      paths:
+        /posts:
+          post:
+            operationId: AddPost
+            responses:
+              "201": {description: created}
+      components:
+        securitySchemes:
+          bearerAuth: {type: http, scheme: bearer}
+    good: |
+      # features.yaml
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글을 올린다
+          ops:
+            - op: CreatePost
+              path: POST /posts
+              desc: 판매글을 올린다
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      security:
+        - bearerAuth: []
+      paths:
+        /posts:
+          post:
+            operationId: CreatePost
+            responses:
+              "201": {description: created}
+      components:
+        securitySchemes:
+          bearerAuth: {type: http, scheme: bearer}
+  fix: Give the OpenAPI operation of the op's app operationId equal to the op name, or rename or remove the op in the features catalog.
+  why: "단순: operationId 집합에 있는지만 본다(if 2단계 이내, 면제·우선순위 없음)"
+  basis: "features op는 사람이 승인한 기능의 기계 대조 단위이고 생성기는 OpenAPI operation마다 핸들러를 만든다. 이름이 맞는 operation이 없으면 승인한 기능에 엔드포인트가 생기지 않고, TANGDOWN 흐름·STML 화면이 그 이름으로 부르는 op가 생성물에 없다."
+
+- code: FTOAV-002
+  summary: OpenAPI operation has no operationId, or one that is not an op of the features catalog
+  legacy: XOF-01
+  explain: |
+    Every OpenAPI operation is an op of the features catalog, matched by
+    name: its operationId is the op value. An operation without an
+    operationId cannot be matched and is reported too (the legacy rule
+    only looked at written operationIds). The diagnostic is at the
+    operationId, or at the method key when there is none. With several
+    contracts in backend.controller the op also needs an HTTP path.
+  example:
+    bad: |
+      # features.yaml
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글을 올린다
+          ops:
+            - op: CreatePost
+              path: POST /posts
+              desc: 판매글을 올린다
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      security:
+        - bearerAuth: []
+      paths:
+        /posts:
+          post:
+            operationId: CreatePost
+            responses:
+              "201": {description: created}
+          get:
+            operationId: ListPosts
+            responses:
+              "200": {description: ok}
+      components:
+        securitySchemes:
+          bearerAuth: {type: http, scheme: bearer}
+    good: |
+      # features.yaml
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글을 올린다
+          ops:
+            - op: CreatePost
+              path: POST /posts
+              desc: 판매글을 올린다
+            - op: ListPosts
+              path: GET /posts
+              desc: 판매글 목록을 본다
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      security:
+        - bearerAuth: []
+      paths:
+        /posts:
+          post:
+            operationId: CreatePost
+            responses:
+              "201": {description: created}
+          get:
+            operationId: ListPosts
+            responses:
+              "200": {description: ok}
+      components:
+        securitySchemes:
+          bearerAuth: {type: http, scheme: bearer}
+  fix: Add an op with the same operationId to a feature in the features catalog (and get it approved), or remove the operation; give every operation an operationId.
+  why: "단순: op 이름 집합에 있는지만 본다(if 2단계 이내, 면제·우선순위 없음)"
+  basis: "features는 사람이 GUI로 승인하는 유일한 층이고 OpenAPI는 그 아래 구체화다. features에 없는 operation은 승인받지 않은 엔드포인트가 생성물에 생긴다는 뜻이다. operationId가 없으면 생성기가 핸들러 이름을 정할 수 없고 TANGDOWN 흐름·features op와 이을 이름도 없다."
+
+- code: FTOAV-003
+  summary: features op public flag disagrees with the effective security of its OpenAPI operation
+  explain: |
+    An op with public: true is served without a token; its OpenAPI
+    operation must then have empty effective security: security: [] on
+    the operation, or no security on the operation and none at the
+    document level. An op without public: true needs a token; its
+    operation must have non-empty effective security. A requirement list
+    holding an empty requirement ({}) is not empty: the generated server
+    still asks for a token. A document without any security makes every
+    operation anonymous, so every op of the catalog must then be public.
+    Only an op and an operation with the same operationId are compared. The diagnostic is at the operation's
+    security, or at its method key when security is inherited.
+  example:
+    bad: |
+      # features.yaml
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글을 본다
+          ops:
+            - op: ListPosts
+              path: GET /posts
+              desc: 판매글 목록을 본다
+              public: true
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      security:
+        - bearerAuth: []
+      paths:
+        /posts:
+          get:
+            operationId: ListPosts
+            responses:
+              "200": {description: ok}
+      components:
+        securitySchemes:
+          bearerAuth: {type: http, scheme: bearer}
+    good: |
+      # features.yaml
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글을 본다
+          ops:
+            - op: ListPosts
+              path: GET /posts
+              desc: 판매글 목록을 본다
+              public: true
+      # api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: shop, version: "1"}
+      security:
+        - bearerAuth: []
+      paths:
+        /posts:
+          get:
+            operationId: ListPosts
+            security: []
+            responses:
+              "200": {description: ok}
+      components:
+        securitySchemes:
+          bearerAuth: {type: http, scheme: bearer}
+  fix: "For a public op write security: [] on its operation; for any other op drop security: [] (inherit the document's) or write a requirement. Or change public on the op."
+  why: "단순: 이름이 맞는 짝마다 두 불리언이 같은지 본다(if 2단계 이내, 면제·우선순위 없음). 짝이 없는 쪽은 FTOAV-001·FTOAV-002가 알리므로 여기서는 건너뛴다"
+  basis: "public은 사람이 승인한 '로그인 없이 쓰는 기능'이라는 사업 결정이고, 생성기는 OpenAPI 실효 보안이 빈 operation만 토큰 없이 받는다(generate publicOps). 어긋나면 승인한 공개 기능이 401을 내거나, 승인하지 않은 기능이 토큰 없이 열린다."

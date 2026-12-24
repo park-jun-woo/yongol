@@ -1,0 +1,62 @@
+//ff:func feature=orchestrator type=parser control=sequence
+//ff:what parseApp — app 폴더 하나의 features·선언된 계약(OpenAPI/Hurl, OpenCLI)·TANGDOWN과(프런트엔드가 켜졌으면) STML·style.css를 고정 위치에서 읽는다
+package yongol
+
+import (
+	"path/filepath"
+
+	"github.com/park-jun-woo/stml"
+
+	"github.com/park-jun-woo/yongol/pkg/features"
+	"github.com/park-jun-woo/yongol/pkg/manifest"
+)
+
+// parseApp reads the SSOTs of the app folder <specs>/<name>: the features
+// catalog (m.Features relative to the app folder), the declared contracts (readContracts),
+// services/ (in the language backend.tangdown; nil when unknown), tests/ and,
+// when the frontend is on, frontend/ and style.css. The diagnostics go to
+// fs.ParseDiagnostics.
+func parseApp(fs *Fullstack, name string, m *manifest.Manifest, eff *manifest.Effective) *App {
+	dir := filepath.Join(fs.SpecsDir, name)
+	at := func(rel string) SSOTPresence { return presenceOf(filepath.Join(dir, filepath.FromSlash(rel))) }
+	app := &App{Presences: map[SSOTKind]SSOTPresence{
+		KindFeatures: at(eff.Features),
+		KindOpenAPI:  SSOTAbsent,
+		KindOpenCLI:  SSOTAbsent,
+		KindTANGDOWN:    at(manifest.AppServicesDir),
+		KindHurl:     SSOTAbsent,
+		KindSTML:     SSOTAbsent,
+		KindStyle:    SSOTAbsent,
+	}}
+	feats, diags := features.ParseDir(dir, m.Features)
+	app.Features = feats
+	fs.ParseDiagnostics = append(fs.ParseDiagnostics, diags...)
+
+	if feats != nil {
+		feats.Mode = PathMode(eff)
+	}
+	fs.ParseDiagnostics = append(fs.ParseDiagnostics, app.readContracts(fs.SpecsDir, name, eff)...)
+	// Hurl tests call the OpenAPI operations of the app.
+	if eff.Has(manifest.ControllerOpenAPI) && (!eff.Mixed() || app.Opens(features.DoorHTTP)) {
+		app.Presences[KindHurl] = at(manifest.AppTestsDir)
+	}
+
+	app.Services, diags = parseServices(dir, m)
+	fs.ParseDiagnostics = append(fs.ParseDiagnostics, diags...)
+
+	app.HurlFiles, diags = parseHurl(dir, app.Presences[KindHurl])
+	fs.ParseDiagnostics = append(fs.ParseDiagnostics, diags...)
+
+	if !eff.Frontend {
+		return app
+	}
+	site, sds := stml.ParseDir(filepath.Join(dir, manifest.AppFrontendDir))
+	app.Frontend = site
+	app.Presences[KindSTML] = at(manifest.AppFrontendDir)
+	fs.ParseDiagnostics = append(fs.ParseDiagnostics, sds...)
+
+	app.Style, diags = parseStyle(dir)
+	app.Presences[KindStyle] = at(manifest.AppStyle)
+	fs.ParseDiagnostics = append(fs.ParseDiagnostics, diags...)
+	return app
+}

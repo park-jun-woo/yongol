@@ -1,0 +1,792 @@
+# Diagnostic codes of the DDL (PG) and Models (MO) SSOTs: the single source
+# of the code constants (codes_gen.go), `yongl ddl codes`,
+# `yongl models codes` and `yongl explain <CODE>`. P and V codes are
+# errors (check), L codes warnings (lint).
+# DDL examples are one *.sql file of a database folder (dbs/<name>/),
+# Models examples one *.sql query file (dbs/<name>/models/<featureId>/).
+
+- code: PGP-001
+  name: CodeRead
+  summary: DDL database folder (dbs/<name>/) or one of its *.sql files is missing, not a directory, or not readable
+  legacy: PG-READ
+  explain: |
+    The database folder given to the DDL parser, or a *.sql file in it,
+    could not be read (missing, not a directory, no permission). In a
+    specs folder every entry of dbs/ is a database folder: a file there
+    (other than a hidden file or a .md note) is reported, not skipped.
+  fix: Point the check at the database folder dbs/<name>/ that holds the *.sql DDL files directly inside (or at the specs folder holding manifest.yaml), keep only database folders in dbs/, and make sure the folders and files are readable.
+
+- code: PGP-002
+  name: CodeSyntax
+  summary: DDL *.sql file is rejected by PostgreSQL's parser (pg_query scan/parse error); the whole file is skipped
+  legacy: PG-SYNTAX
+  explain: |
+    PostgreSQL's own parser (pg_query) rejected the file. The position is
+    where pg_query stopped. The whole file is skipped, so its tables are
+    missing until it parses.
+  example:
+    bad: |
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY,
+          email TEXT NOT NULL,
+      );
+    good: |
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY,
+          email TEXT NOT NULL
+      );
+  fix: Fix the SQL at the reported position so PostgreSQL accepts it.
+
+- code: PGP-003
+  name: CodeUnsupportedStatement
+  summary: DDL *.sql file holds a statement other than CREATE TABLE, ALTER TABLE ... ADD, CREATE INDEX or INSERT
+  legacy: PG-UNSUPPORTED-STMT
+  explain: |
+    The DDL model holds tables only. CREATE TYPE, CREATE EXTENSION,
+    CREATE FUNCTION, CREATE VIEW, COMMENT ON, DROP, SET and every other
+    statement kind is reported instead of being dropped silently.
+  example:
+    bad: |
+      CREATE TYPE mood AS ENUM ('happy', 'sad');
+    good: |
+      CREATE TABLE moods (
+          id BIGINT PRIMARY KEY,
+          mood TEXT NOT NULL CHECK (mood IN ('happy', 'sad'))
+      );
+  fix: Keep only CREATE TABLE, ALTER TABLE ... ADD, CREATE INDEX and INSERT. Write an enum as a TEXT column with CHECK (col IN ('a', 'b')), and leave DROP, views, functions and extensions out of the SSOT.
+
+- code: PGP-004
+  name: CodeUnsupportedClause
+  summary: DDL statement uses a clause the model cannot hold (INHERITS, PARTITION BY, WITH (...), COLLATE, ...)
+  legacy: PG-UNSUPPORTED-CLAUSE
+  explain: |
+    The statement is supported but uses a clause the neutral model cannot
+    hold: INHERITS, PARTITION BY/OF, OF type, WITH (...), ON COMMIT,
+    TABLESPACE, USING (access method), TEMPORARY/UNLOGGED, LIKE, COLLATE,
+    COMPRESSION, STORAGE, SETOF, %TYPE, non-integer type modifiers,
+    identity sequence options, DEFERRABLE, INITIALLY DEFERRED, NOT VALID,
+    NO INHERIT, NULLS NOT DISTINCT, INCLUDE, USING INDEX, ON DELETE SET
+    NULL (columns), MATCH FULL, EXCLUDE, GENERATED ... STORED, ALTER TABLE
+    subcommands other than ADD, and database-qualified names.
+  example:
+    bad: |
+      CREATE TABLE logs (id BIGINT PRIMARY KEY) WITH (fillfactor = 70);
+    good: |
+      CREATE TABLE logs (id BIGINT PRIMARY KEY);
+  fix: Remove the clause. Change a table by editing its CREATE TABLE or with ALTER TABLE ... ADD; rename with the @rename annotation.
+
+- code: PGP-005
+  name: CodeUnknownAnnotation
+  summary: DDL annotation comment uses an @tag outside the yongol vocabulary (@nullable, @rename, @cast, ...)
+  legacy: PG-UNKNOWN-ANNOTATION
+  explain: |
+    A comment whose text starts with "@" is an annotation. Its tag must be
+    one of @nullable, @sensitive, @nosensitive, @archived, @func-managed,
+    @rename, @cast, @backfill, @data_migration, @allow_destructive,
+    @sentinel.
+  example:
+    bad: |
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY,
+          phone TEXT -- @optional
+      );
+    good: |
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY,
+          phone TEXT -- @nullable
+      );
+  fix: Use a tag from the vocabulary. A prose comment must not start with "@".
+
+- code: PGP-006
+  name: CodeAnnotationArgs
+  summary: DDL annotation argument is not key=value, given twice, missing, not taken by the tag, or @rename to= is not the name
+  legacy: PG-ANNOTATION-ARGS
+  explain: |
+    Arguments are key=value words without spaces. @rename needs from=
+    (to= is optional and must equal the annotated name), @cast needs
+    using=, @backfill needs default=, @data_migration needs file=; the
+    other tags take no argument.
+  example:
+    bad: |
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY,
+          age INTEGER NOT NULL -- @cast
+      );
+    good: |
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY,
+          age INTEGER NOT NULL -- @cast using=age::integer
+      );
+  fix: Give the required arguments as key=value without spaces and drop arguments the tag does not take.
+
+- code: PGP-007
+  name: CodeMisplacedAnnotation
+  summary: DDL annotation is on an element its tag cannot annotate (e.g. @sentinel on a column, any tag on an index)
+  legacy: PG-MISPLACED-ANNOTATION
+  explain: |
+    Columns take @nullable, @sensitive, @nosensitive, @archived, @rename,
+    @cast and @backfill; tables take @archived, @func-managed, @rename,
+    @data_migration and @allow_destructive; an INSERT takes @sentinel.
+    Table constraints and indexes take none.
+  example:
+    bad: |
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY,
+          email TEXT NOT NULL -- @sentinel
+      );
+    good: |
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY,
+          email TEXT NOT NULL
+      );
+      -- @sentinel
+      INSERT INTO users (id, email) VALUES (1, 'system@example.com') ON CONFLICT DO NOTHING;
+  fix: Move the annotation to an element its tag annotates, or remove it.
+
+- code: PGP-008
+  name: CodeOrphanAnnotation
+  summary: DDL annotation comment has no element to attach to (it stands directly above ")" or at the end of the file)
+  legacy: PG-ORPHAN-ANNOTATION
+  explain: |
+    A trailing comment annotates the element the code before it on the
+    same line belongs to; a comment on its own line annotates the element
+    that starts at the next token. Directly above ")" or at the end of the
+    file there is none.
+  example:
+    bad: |
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY,
+          phone TEXT
+          -- @nullable
+      );
+    good: |
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY,
+          phone TEXT -- @nullable
+      );
+  fix: Put the annotation at the end of the line it annotates, or on its own line directly above the column, CREATE TABLE or INSERT.
+
+- code: PGV-001
+  name: CodeUnknownTable
+  summary: DDL ALTER TABLE, CREATE INDEX or INSERT targets a table no CREATE TABLE in the database folder defines
+  legacy: PG-UNKNOWN-TABLE
+  explain: |
+    Every file of one database folder is merged; the target table must be
+    created by a CREATE TABLE in one of them (schema defaults to public).
+  example:
+    bad: |
+      ALTER TABLE accounts ADD COLUMN note TEXT;
+    good: |
+      CREATE TABLE accounts (id BIGINT PRIMARY KEY);
+      ALTER TABLE accounts ADD COLUMN note TEXT NOT NULL;
+  fix: Create the table in the same database folder, or fix the table name and schema.
+
+- code: PGV-002
+  name: CodeUnknownColumn
+  summary: DDL PRIMARY KEY, FOREIGN KEY, index or enum CHECK names a column its own table does not have
+  legacy: PG-UNKNOWN-COLUMN
+  explain: |
+    PRIMARY KEY and FOREIGN KEY columns, index key columns and the column
+    of a `col IN (...)` CHECK must be columns of the table (from CREATE
+    TABLE or ALTER TABLE ... ADD COLUMN). Referenced columns of other
+    tables are not checked here.
+  example:
+    bad: |
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY,
+          email TEXT NOT NULL
+      );
+      CREATE INDEX users_name_idx ON users (name);
+    good: |
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY,
+          email TEXT NOT NULL
+      );
+      CREATE INDEX users_email_idx ON users (email);
+  fix: Name a column the table defines, or add the missing column.
+
+- code: PGV-003
+  name: CodeDuplicateTable
+  summary: DDL table is created by two CREATE TABLE statements in one database folder
+  legacy: PG-DUP-TABLE
+  example:
+    bad: |
+      CREATE TABLE users (id BIGINT PRIMARY KEY);
+      CREATE TABLE users (id BIGINT PRIMARY KEY, email TEXT);
+    good: |
+      CREATE TABLE users (id BIGINT PRIMARY KEY);
+      ALTER TABLE users ADD COLUMN email TEXT NOT NULL;
+  fix: Create each table once per database folder (IF NOT EXISTS does not help); add later columns with ALTER TABLE ... ADD or edit the one CREATE TABLE.
+
+- code: PGV-004
+  name: CodeDuplicateColumn
+  summary: DDL column name is defined twice in one table (CREATE TABLE or ALTER TABLE ... ADD COLUMN)
+  legacy: PG-DUP-COLUMN
+  example:
+    bad: |
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY,
+          email TEXT,
+          email VARCHAR(255)
+      );
+    good: |
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY,
+          email VARCHAR(255) NOT NULL
+      );
+  fix: Keep one definition per column name, also across ALTER TABLE ... ADD COLUMN statements.
+
+- code: PGV-005
+  name: CodeDuplicatePrimaryKey
+  summary: DDL table declares more than one PRIMARY KEY
+  legacy: PG-DUP-PK
+  example:
+    bad: |
+      CREATE TABLE memberships (
+          user_id BIGINT PRIMARY KEY,
+          org_id BIGINT PRIMARY KEY
+      );
+    good: |
+      CREATE TABLE memberships (
+          user_id BIGINT NOT NULL,
+          org_id BIGINT NOT NULL,
+          PRIMARY KEY (user_id, org_id)
+      );
+  fix: Declare one primary key per table; for a composite key use one table constraint.
+
+- code: PGV-006
+  name: CodeSeveralDatabases
+  summary: yongol/dbs/ holds more than one database folder; yongl gen generates one database for now
+  explain: |
+    yongl check reads and checks every database folder dbs/<name>/, but
+    the generator does not support several databases yet: yongl gen
+    reports this (and refuses to generate) when dbs/ holds two or more
+    database folders (for example dbs/main/ and dbs/logs/). yongl check
+    does not report it.
+  fix: Keep one database folder under dbs/ to generate; move the tables and their models/ queries of the other databases into it.
+
+- code: PGV-007
+  name: CodeInsertNoSentinel
+  summary: DDL top-level INSERT has no `-- @sentinel` annotation
+  legacy: D-9
+  explain: |
+    A DDL folder describes tables, not data. The only rows it may hold are
+    sentinel rows the application relies on (for example id 0 that a
+    DEFAULT 0 foreign key points at), each marked `-- @sentinel` on its
+    own line directly above the INSERT. Any other INSERT is seed or test
+    data and is dropped by the migration emitter.
+  example:
+    bad: |
+      CREATE TABLE plans (
+          id BIGINT PRIMARY KEY,
+          name TEXT NOT NULL
+      );
+      INSERT INTO plans (id, name) VALUES (0, 'none') ON CONFLICT DO NOTHING;
+    good: |
+      CREATE TABLE plans (
+          id BIGINT PRIMARY KEY,
+          name TEXT NOT NULL
+      );
+      -- @sentinel
+      INSERT INTO plans (id, name) VALUES (0, 'none') ON CONFLICT DO NOTHING;
+  fix: Mark a row the application relies on with `-- @sentinel` directly above the INSERT; move seed or test data out of the DDL folder.
+
+- code: PGV-008
+  name: CodeSentinelNoConflict
+  summary: DDL @sentinel INSERT has no ON CONFLICT DO NOTHING, so applying the DDL twice fails
+  legacy: D-10
+  explain: |
+    A sentinel row is inserted every time the DDL is applied to a database
+    that may already hold it. Without ON CONFLICT ... DO NOTHING the second
+    run fails on the primary key.
+  example:
+    bad: |
+      CREATE TABLE plans (
+          id BIGINT PRIMARY KEY,
+          name TEXT NOT NULL
+      );
+      -- @sentinel
+      INSERT INTO plans (id, name) VALUES (0, 'none');
+    good: |
+      CREATE TABLE plans (
+          id BIGINT PRIMARY KEY,
+          name TEXT NOT NULL
+      );
+      -- @sentinel
+      INSERT INTO plans (id, name) VALUES (0, 'none') ON CONFLICT DO NOTHING;
+  fix: End the sentinel INSERT with ON CONFLICT DO NOTHING (or ON CONFLICT (id) DO NOTHING).
+
+- code: PGV-009
+  name: CodeColumnNullability
+  summary: DDL column is neither NOT NULL nor marked `-- @nullable` (foreign key columns included)
+  legacy: D-2, D-15
+  explain: |
+    Every column says whether it holds NULL. A column is NOT NULL when it
+    has a NOT NULL constraint, is part of the primary key, is an identity
+    column or has a serial type; a column that may hold NULL says so with
+    `-- @nullable`. A nullable column is a Go pointer or pgtype value in
+    the generated code and an optional field in the API, so it must be a
+    decision, not a missing word. A foreign key column that may be empty
+    (an optional relation) needs `-- @nullable` the same way.
+  example:
+    bad: |
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY,
+          nickname TEXT
+      );
+    good: |
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY,
+          nickname TEXT NOT NULL,
+          phone TEXT -- @nullable
+      );
+  fix: Add NOT NULL, or `-- @nullable` at the end of the column line when NULL is a valid value.
+
+- code: PGV-010
+  name: CodeZeroDefaultNoRow
+  summary: DDL foreign key column has DEFAULT 0 but the referenced table has no INSERT of the row 0 it points at
+  legacy: D-3
+  explain: |
+    A foreign key column with DEFAULT 0 points at row 0 of the referenced
+    table whenever the value is left out. That row must exist before the
+    first insert, so the referenced table needs an INSERT whose value for
+    the referenced column is 0 (usually a `-- @sentinel` row). Only
+    single-column foreign keys are checked; the referenced column is the
+    one named in REFERENCES, or the referenced table's one-column primary
+    key. An INSERT without a column list gives its values in the
+    referenced table's column order.
+  example:
+    bad: |
+      CREATE TABLE categories (
+          id BIGINT PRIMARY KEY,
+          name TEXT NOT NULL
+      );
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY,
+          category_id BIGINT NOT NULL DEFAULT 0 REFERENCES categories (id)
+      );
+    good: |
+      CREATE TABLE categories (
+          id BIGINT PRIMARY KEY,
+          name TEXT NOT NULL
+      );
+      -- @sentinel
+      INSERT INTO categories (id, name) VALUES (0, 'none') ON CONFLICT DO NOTHING;
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY,
+          category_id BIGINT NOT NULL DEFAULT 0 REFERENCES categories (id)
+      );
+  fix: "Add the row 0 to the referenced table: -- @sentinel above INSERT INTO <table> (id, ...) VALUES (0, ...) ON CONFLICT DO NOTHING; or drop DEFAULT 0."
+
+- code: PGV-011
+  name: CodeDataMigrationMissing
+  summary: DDL `@data_migration file=` names a file that does not exist (relative to the database folder)
+  legacy: MIG-003
+  explain: |
+    `-- @data_migration file=<path>` names the SQL file that moves the
+    table's data when its shape changes. A relative path is resolved
+    against the database folder (dbs/<name>/) that holds the DDL; an
+    absolute path is used as it is. The file must exist and be a regular
+    file. Checked when a database folder is read (yongl check, yongl ddl
+    check <folder>), not for a single .sql file.
+  fix: Create the data migration file at the path, or fix the path (relative to dbs/<name>/).
+
+- code: PGV-012
+  name: CodeSQLCPackage
+  summary: "dbs/<name>/sqlc.yaml sql[].gen.go.sql_package is not pgx/v5; yongl gen requires it"
+  legacy: Q-11
+  explain: |
+    The generated backend (transactions, pgtype conversions, the server
+    bootstrap) is written for pgx/v5. Any other sql_package (database/sql,
+    which sqlc uses when the key is absent, pgx/v4, lib/pq) makes the
+    generated backend fail to compile. yongl gen reports this before it
+    runs sqlc; yongl check does not.
+  fix: "Set sql_package: pgx/v5 under gen.go of every sql entry of sqlc.yaml."
+
+- code: PGV-013
+  name: CodeSQLCMissing
+  summary: "dbs/<name>/ has model queries (models/<featureId>/*.sql) but no sqlc.yaml, so yongl gen generates no query code for them"
+  legacy: D-4
+  explain: |
+    yongl gen runs sqlc only for a database folder that holds a
+    sqlc.yaml; without it the folder's model queries get no internal/db
+    code and no yongol/model do, and every TANGDOWN do that calls them
+    breaks the generated backend's build. A database folder whose models/
+    holds at least one query must have sqlc.yaml next to its DDL. A
+    database without queries needs none. yongl gen reports this; yongl
+    check does not.
+  fix: "Create dbs/<name>/sqlc.yaml (version \"2\", one sql entry with engine: postgresql, schema: ., queries: the models/<featureId> folders or models, gen.go.sql_package: pgx/v5 and gen.go.out: the generated backend's internal/db)."
+  basis: "구 yongol D-4(db/sqlc.yaml 없으면 오류)를 옮겼다. 구 규칙은 DDL만 있어도 냈지만 새 생성기는 쿼리가 없는 DB에서 sqlc를 부를 일이 없으므로 쿼리가 있는 DB 폴더에만 낸다. 그동안 checkSQLCConfig는 sqlc.yaml이 없으면 아무것도 내지 않고 generateDB는 internal/db를 조용히 건너뛰어, 쿼리를 부르는 생성 서버가 빌드에서야 깨졌다."
+
+- code: PGL-001
+  name: CodeSensitiveName
+  summary: DDL column name looks sensitive (password, token, ssn, ...) but is marked neither `-- @sensitive` nor `-- @nosensitive`
+  legacy: XDD-61
+  explain: |
+    A column whose name holds a sensitive word (password, passwd,
+    passphrase, secret, token, hash, salt, credential, otp, pin,
+    private_key, cipher, encrypted, credit_card, card_number, cvv,
+    bank_account, routing_number, ssn, passport, license_number,
+    biometric) may leak in API responses unless it says what it is. The
+    words are matched against the "_"-separated words of the name, case
+    ignored (pin matches pin_code, not shipping). `-- @sensitive` keeps the
+    column out of responses; `-- @nosensitive` says the name only looks
+    sensitive.
+  example:
+    bad: |
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY,
+          password_hash TEXT NOT NULL
+      );
+    good: |
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY,
+          password_hash TEXT NOT NULL, -- @sensitive
+          token_count INTEGER NOT NULL -- @nosensitive
+      );
+  fix: Add `-- @sensitive` at the end of the column line, or `-- @nosensitive` when the value is not secret.
+
+- code: PGL-002
+  name: CodeSQLCSchema
+  summary: "dbs/<name>/sqlc.yaml schema does not include \".\", so sqlc does not read the DDL of the database folder"
+  legacy: D-5
+  explain: |
+    sqlc.yaml sits in the database folder next to the DDL files; `schema: .`
+    makes sqlc read them. A schema list without "." (or "./") points sqlc
+    at other DDL than the one yongl checks. yongl gen reports this; yongl
+    check does not.
+  fix: "Set schema: . in every sql entry of sqlc.yaml."
+
+- code: PGL-003
+  name: CodeSQLCQueries
+  summary: "dbs/<name>/sqlc.yaml queries does not cover a models/<featureId> folder, so sqlc generates no code for its queries"
+  legacy: D-6
+  explain: |
+    The model queries of a database are its models/<featureId>/*.sql
+    files. sqlc reads only the folders sqlc.yaml lists under queries:
+    every feature folder under models/ must be listed (models/<featureId>)
+    or covered by listing models itself. yongl gen reports each folder
+    left out; yongl check does not.
+  fix: Add models/<featureId> to queries in sqlc.yaml (queries is a list of folders).
+
+- code: MOP-001
+  name: CodeQueryRead
+  summary: models folder, a models/<featureId>/ folder or one of its *.sql files is missing, not a directory, or not readable
+  legacy: PG-READ (query file)
+  explain: |
+    The models folder given to the Models parser (dbs/<name>/models/), a
+    feature folder in it (models/<featureId>/), or a *.sql file there
+    could not be read (missing, not a directory, no permission). Given a
+    specs folder, no database folder dbs/<name>/ has a models/ folder.
+  fix: Point the check at a models folder dbs/<name>/models/ (it holds models/<featureId>/*.sql) or at the specs folder holding manifest.yaml, and make sure the folders and files are readable.
+
+- code: MOP-002
+  name: CodeQuerySyntax
+  summary: sqlc model query file is rejected by PostgreSQL's parser (pg_query scan/parse error); the whole file is skipped
+  legacy: PG-SYNTAX (query file)
+  explain: |
+    After the sqlc parameters (@x, sqlc.arg(x), ...) are replaced by $1,
+    PostgreSQL's parser rejected the file. The whole file is skipped.
+  example:
+    bad: |
+      -- name: UserFindByID :one
+      SELECT * FROM users WHERE id = @id AND;
+    good: |
+      -- name: UserFindByID :one
+      SELECT * FROM users WHERE id = @id;
+  fix: Fix the SQL at the reported position so PostgreSQL accepts it.
+
+- code: MOP-003
+  name: CodeQueryNoName
+  summary: "sqlc model query statement has no `-- name: <Name> :<kind>` comment above it, so sqlc skips it"
+  legacy: MO-NO-NAME, PG-QUERY-NO-NAME
+  explain: |
+    sqlc generates code only for statements with a name comment and skips
+    the rest silently. A statement right after a named one usually means
+    two statements were written under one name.
+  example:
+    bad: |
+      -- name: UserFindByID :one
+      SELECT * FROM users WHERE id = @id;
+      SELECT * FROM users WHERE email = @email;
+    good: |
+      -- name: UserFindByID :one
+      SELECT * FROM users WHERE id = @id;
+
+      -- name: UserFindByEmail :one
+      SELECT * FROM users WHERE email = @email;
+  fix: Give every statement its own name comment directly above it; one name covers exactly one statement.
+
+- code: MOP-004
+  name: CodeQueryName
+  summary: sqlc model query name comment is malformed, not read by sqlc, a second one, or followed by no statement
+  legacy: MO-NAME, PG-QUERY-NAME
+  explain: |
+    sqlc reads a comment as a name comment when its text starts with
+    "name" and holds ":"; it must then be exactly `-- name: <Name> :<kind>`
+    (or `/* name: <Name> :<kind> */`) with single spaces, start a line, and
+    name a Go identifier. Only the first one per statement is read.
+  example:
+    bad: |
+      --name: UserFindByID :one
+      SELECT * FROM users WHERE id = @id;
+    good: |
+      -- name: UserFindByID :one
+      SELECT * FROM users WHERE id = @id;
+  fix: "Write the name line exactly as `-- name: <Name> :<kind>` at the start of a line, one per statement, followed by that statement."
+
+- code: MOP-005
+  name: CodeQueryUnknownCmd
+  summary: sqlc model query kind after the name (e.g. :first) is not one of the ten kinds sqlc knows
+  legacy: MO-UNKNOWN-CMD, PG-QUERY-UNKNOWN-CMD
+  explain: |
+    The word after the query name says what the generated method returns.
+    sqlc knows ten kinds and rejects any other.
+  example:
+    bad: |
+      -- name: UserFindByID :first
+      SELECT * FROM users WHERE id = @id;
+    good: |
+      -- name: UserFindByID :one
+      SELECT * FROM users WHERE id = @id;
+  fix: Use :one, :many, :exec, :execrows, :execresult, :execlastid, :copyfrom, :batchexec, :batchmany or :batchone.
+
+- code: MOP-006
+  name: CodeQueryUnsupported
+  summary: sqlc model query file holds a statement or WITH member other than SELECT, INSERT, UPDATE or DELETE
+  legacy: MO-UNSUPPORTED-STMT, PG-QUERY-UNSUPPORTED-STMT
+  explain: |
+    A query file holds model queries only. DDL, SET, MERGE, CALL and the
+    like, also as WITH members, are reported.
+  example:
+    bad: |
+      -- name: UserCreateTable :exec
+      CREATE TABLE users (id BIGINT PRIMARY KEY);
+    good: |
+      -- name: UserCreate :one
+      INSERT INTO users (id) VALUES (@id) RETURNING *;
+  fix: Keep only SELECT, INSERT, UPDATE and DELETE in query files; DDL belongs in the database folder.
+
+- code: MOP-007
+  name: CodeQueryParam
+  summary: sqlc model query calls an unknown sqlc.* function, with a bad argument, or sqlc.embed outside a SELECT/RETURNING list
+  legacy: MO-PARAM, PG-QUERY-PARAM
+  explain: |
+    sqlc knows sqlc.arg, sqlc.narg, sqlc.slice and sqlc.embed, each with
+    exactly one argument: a name, a dotted name, a 'string' or a
+    "quoted identifier". sqlc.embed(t) is read only as an item of a SELECT
+    or RETURNING list.
+  example:
+    bad: |
+      -- name: UserFindByID :one
+      SELECT * FROM users WHERE id = sqlc.param(id);
+    good: |
+      -- name: UserFindByID :one
+      SELECT * FROM users WHERE id = sqlc.arg(id);
+  fix: Use a known sqlc function with one valid argument, and sqlc.embed only as a result item.
+
+- code: MOP-008
+  name: CodeQueryNoSemicolon
+  summary: sqlc model query file's last statement is not terminated by ";" (sqlc rejects it)
+  legacy: MO-NO-SEMICOLON, PG-QUERY-NO-SEMICOLON
+  explain: |
+    sqlc fails with "missing semicolon at end of file" when the last
+    statement has no ";". Earlier statements are always terminated, or the
+    parser would have joined them.
+  example:
+    bad: |
+      -- name: UserFindByID :one
+      SELECT * FROM users WHERE id = @id
+    good: |
+      -- name: UserFindByID :one
+      SELECT * FROM users WHERE id = @id;
+  fix: End every statement, the last one included, with ";".
+
+- code: MOP-009
+  name: CodeQueryUnsupportedClause
+  summary: sqlc model query names a table with a database qualifier (db.schema.table)
+  legacy: PG-UNSUPPORTED-CLAUSE (query file)
+  explain: |
+    A table name in a query may carry a schema (schema.table) but not a
+    database (db.schema.table): a query never names its database.
+  example:
+    bad: |
+      -- name: UserFindByID :one
+      SELECT * FROM appdb.public.users WHERE id = @id;
+    good: |
+      -- name: UserFindByID :one
+      SELECT * FROM public.users WHERE id = @id;
+  fix: Write table or schema.table, without the database name.
+
+- code: MOP-010
+  name: CodeQueryRootFile
+  summary: sqlc model query file (.sql) sits directly in models/, not in a models/<featureId>/ folder
+  explain: |
+    The Models layout is fixed: every query file is
+    models/<featureId>/<file>.sql, one folder level named after the
+    feature it serves. A .sql file directly in models/ belongs to no
+    feature and is not read.
+  fix: Move the file into the folder of the feature it serves, models/<featureId>/<file>.sql (e.g. models/post/posts.sql).
+
+- code: MOP-011
+  name: CodeQueryNestedDir
+  summary: folder inside models/<featureId>/; sqlc model query files go exactly one level down, models/<featureId>/*.sql
+  explain: |
+    The Models layout is fixed at one folder level, the feature id. A
+    folder inside a feature folder (models/<featureId>/<folder>/) is not
+    read, so none of the query files in it or below it are parsed.
+  fix: Move the .sql files of the inner folder up into models/<featureId>/ (or into the folder of the feature they serve) and keep no folders inside a feature folder.
+
+- code: MOP-012
+  name: CodeQueryStrayFile
+  summary: models folder or a models/<featureId>/ folder contains a file that is neither a .sql query file nor an ignored .md note
+  explain: |
+    The models folder holds feature folders, and a feature folder holds
+    *.sql query files. .md files (notes, a README) and hidden files
+    (.gitkeep) are ignored. Any other file (.SQL, .txt, an editor backup)
+    is not read and is reported, so nothing is dropped silently.
+  fix: Rename the file to .sql if it holds model queries, or move it out of the models folder.
+
+- code: MOV-001
+  name: CodeQueryDuplicate
+  summary: sqlc model query name is used by two queries (across all feature folders and all databases)
+  legacy: MO-DUP-NAME, PG-QUERY-DUP-NAME
+  explain: |
+    Query names are unique across every models folder of every database
+    (dbs/*/models/), every feature folder included: they become method
+    names and the TANGDOWN model name yongol/model.<query name> carries no
+    database. The first query in path order (database folder name,
+    feature folder name, then file name) is kept.
+  example:
+    bad: |
+      -- name: UserFindByID :one
+      SELECT * FROM users WHERE id = @id;
+
+      -- name: UserFindByID :one
+      SELECT * FROM users WHERE id = @id AND deleted_at IS NULL;
+    good: |
+      -- name: UserFindByID :one
+      SELECT * FROM users WHERE id = @id;
+
+      -- name: UserFindActiveByID :one
+      SELECT * FROM users WHERE id = @id AND deleted_at IS NULL;
+  fix: Give each query a unique name.
+
+- code: MOV-002
+  name: CodeQueryNoWhere
+  summary: sqlc model query is an UPDATE or DELETE without WHERE, so it changes every row of the table
+  legacy: Q-05, Q-06
+  explain: |
+    A model query's main statement that updates or deletes must say which
+    rows with a WHERE clause. Without one it rewrites or wipes the whole
+    table, which is almost always a missing condition.
+  example:
+    bad: |
+      -- name: UserDeleteAll :exec
+      DELETE FROM users;
+    good: |
+      -- name: UserDeleteByID :exec
+      DELETE FROM users WHERE id = @id;
+  fix: Add a WHERE clause that selects the rows to change.
+
+- code: MOV-003
+  name: CodeQueryNameCase
+  summary: sqlc model query name is not PascalCase (starts with a lower-case letter or "_", or holds "_")
+  legacy: Q-03
+  explain: |
+    The query name becomes the Go method name and the TANGDOWN model name
+    yongol/model.<Name>; it must be an exported PascalCase identifier: an
+    upper-case letter A-Z first, then letters and digits, no "_".
+  example:
+    bad: |
+      -- name: user_find_by_id :one
+      SELECT * FROM users WHERE id = @id;
+    good: |
+      -- name: UserFindByID :one
+      SELECT * FROM users WHERE id = @id;
+  fix: Rename the query in PascalCase (user_find_by_id → UserFindByID) and its uses in TANGDOWN.
+
+- code: MOV-004
+  name: CodeQueryExecRows
+  summary: sqlc model query of kind :exec returns rows (a top-level SELECT, or RETURNING) that :exec throws away
+  legacy: Q-09
+  explain: |
+    :exec returns only an error. A main statement that is a SELECT, or an
+    INSERT, UPDATE or DELETE with RETURNING, produces rows nobody receives.
+    INSERT ... SELECT is fine: the SELECT feeds the INSERT.
+  example:
+    bad: |
+      -- name: UserCreate :exec
+      INSERT INTO users (email) VALUES (@email) RETURNING id;
+    good: |
+      -- name: UserCreate :one
+      INSERT INTO users (email) VALUES (@email) RETURNING id;
+  fix: Use :one or :many to receive the rows, or drop RETURNING (or the SELECT) when they are not needed.
+
+- code: MOV-005
+  name: CodeQueryTimeText
+  summary: "sqlc model query writes a time value cast to text (NOW()::TEXT, CAST(CURRENT_TIMESTAMP AS TEXT), ...) into a column"
+  explain: |
+    A point in time is stored in a time column (TIMESTAMPTZ, TIMESTAMP,
+    DATE, TIME), not as text: a text column sorts and compares as
+    characters, takes any string, and the API sees a plain string with no
+    date format. The rule looks at the values an INSERT (VALUES, INSERT ...
+    SELECT list, ON CONFLICT DO UPDATE SET) or an UPDATE SET writes, WITH
+    members included. A value is reported when it casts a time value to a
+    character type (text, varchar, char): the time functions NOW(),
+    CLOCK_TIMESTAMP(), STATEMENT_TIMESTAMP(), TRANSACTION_TIMESTAMP() and
+    the SQL value functions CURRENT_TIMESTAMP, CURRENT_DATE, CURRENT_TIME,
+    LOCALTIMESTAMP, LOCALTIME, also through a cast to a time type first
+    (NOW()::TIMESTAMP::TEXT). A cast in a WHERE clause, a SELECT result or
+    RETURNING writes nothing and is not checked. The diagnostic is at the
+    cast.
+  example:
+    bad: |
+      -- name: UserEnableTOTP :exec
+      UPDATE users SET totp_verified_at = NOW()::TEXT WHERE id = @id;
+    good: |
+      -- name: UserEnableTOTP :exec
+      UPDATE users SET totp_verified_at = NOW() WHERE id = @id;
+  fix: Make the column a time type (TIMESTAMPTZ, or DATE for a day; `-- @nullable` when it may be unset) and write the time value without the text cast; write NULL, not '', for no value.
+  basis: "시각을 글자로 담으면 열이 TEXT가 되고 OpenAPI도 형식 없는 string이 되어 두 SSOT가 서로 맞은 채 틀린다(gozhip users.totp_verified_at, 2026-12-12). DDL ↔ OpenAPI 타입 대조(OAPGV-001)는 TEXT ↔ string을 맞다고 보므로, 시각을 글자로 바꿔 넣는 쿼리 쪽에서 잡는다."
+
+- code: MOV-006
+  name: CodeQueryPositional
+  summary: "sqlc model query uses a positional parameter ($1, $2, ...) instead of a named one"
+  legacy: D-7
+  explain: |
+    A model query names its parameters: @name where a value stands (WHERE,
+    SET, VALUES), sqlc.arg(name) where @name cannot stand (LIMIT, OFFSET),
+    sqlc.narg(name) and sqlc.slice(name) for a nullable value and a list.
+    The names become the fields of the generated method's parameters, and
+    the TANGDOWN call's arguments are matched to them by name. A positional
+    $N has no name: sqlc makes up one, and the cross checks cannot match
+    the call to the query. Every $N is reported at its place.
+  example:
+    bad: |
+      -- name: UserFindByEmail :one
+      SELECT * FROM users WHERE email = $1;
+    good: |
+      -- name: UserFindByEmail :one
+      SELECT * FROM users WHERE email = @email;
+  fix: Write @name (or sqlc.arg(name) in LIMIT and OFFSET) instead of $N, and pass the argument under that name in TANGDOWN.
+  basis: "구 yongol D-7(sqlc 쿼리에서 $N 금지, 오류)을 옮겼다. 사용자 결정(history 20967·20976·20982–20983, 2026-04-16): 입출력 이름 대조를 위해 이름 매개변수를 강제하고, 필드 자리는 @name, LIMIT·OFFSET은 sqlc.arg(name)으로 쓴다(커밋 fullend 7a86b5a \"$N 전면 금지\"). 새 구조의 TANGDOWN ↔ 모델 교차 검사(tg-mo)는 $N이 있는 쿼리의 이름 대조를 건너뛰므로 막지 않으면 호출 인자 대응이 검사 없이 지나간다."
+
+- code: MOL-001
+  name: CodeQueryNoLimit
+  summary: "sqlc model SELECT query of kind :many has no LIMIT and no `-- +no-pagination` marker, so it may return every row"
+  legacy: S-63, Q-04
+  explain: |
+    A :many SELECT without LIMIT (or FETCH FIRST) returns as many rows as
+    the table holds. A list that is bounded on purpose (a fixed small set,
+    a parent's children) says so with the exemption marker
+    `-- +no-pagination` under the name comment. INSERT, UPDATE and DELETE
+    ... RETURNING are not checked (they cannot have LIMIT).
+  example:
+    bad: |
+      -- name: UserList :many
+      SELECT * FROM users ORDER BY id;
+    good: |
+      -- name: UserList :many
+      SELECT * FROM users ORDER BY id LIMIT @lim;
+  fix: Add LIMIT (with OFFSET or a cursor for paging), or `-- +no-pagination` under the name comment when all rows are wanted.

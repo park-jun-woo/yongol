@@ -1,0 +1,653 @@
+# manifest.yaml 문법
+
+`manifest.yaml`은 프로젝트 전체에 걸친 결정(생성 대상, 인증, 보안, 인프라, app별 덮어쓰기)을 담는 SSOT다. 이 문서는 처음부터 바르게 쓰기 위한 문법서다. 규칙 목록은 `yongl manifest codes`, 코드 하나의 설명은 `yongl explain MFV-012`로 본다. 검사는 `yongl manifest check <manifest.yaml 또는 명세 폴더>`다.
+
+## 파일 위치와 specs 배치
+
+- `<specs>/manifest.yaml` 한 파일이다. 이름은 바꿀 수 없다(폴더를 주면 그 안의 `manifest.yaml`을 읽는다). 없으면 MFP-001.
+- **폴더가 app이다.** app이 하나뿐이어도 `yongol/<app>/` 폴더다. app 폴더에는 그 app만의 것을 고정 위치에 둔다. manifest는 이 경로들을 적지 않는다.
+
+```
+yongol/
+├── manifest.yaml        # 공용: 프로젝트 하나에 하나
+├── dbs/                 # 공용: DB 폴더(아래 "데이터베이스")
+├── internal/            # 공용: 사용자 Go 패키지
+└── <app>/               # app 하나(예 admin, public)
+    ├── features.yaml    #   그 app의 features 카탈로그(아래 "features")
+    ├── api/openapi.yaml #   OpenAPI 선택 시. OpenCLI는 api/opencli.yaml. 여러 계약이면 app마다 하나 이상
+    ├── services/        #   그 app의 TANGDOWN 문서
+    ├── frontend/        #   그 app의 STML(components/ 포함)
+    ├── style.css        #   그 app의 시트(공용 시트는 없다)
+    └── tests/           #   그 app의 Hurl 시험
+```
+
+- app 폴더는 specs 바로 아래 폴더 중 `api`, `services`, `frontend`, `style.css`, `tests`, `features.yaml` 가운데 하나라도 가진 폴더다(숨은 폴더, `dbs`, `internal`은 app이 아니다). OpenAPI 모드에서 `api/openapi.yaml`이 없는 app도 읽지만 API가 없다.
+- 교차 검사(features↔OpenAPI, TANGDOWN↔OpenAPI, STML↔OpenAPI, Hurl↔OpenAPI 등)는 같은 app 안의 문서끼리 대조한다.
+- app 이름은 폴더 이름이다. 소문자 kebab(`[a-z][a-z0-9]*`를 `-` 하나로 잇는다)이고, manifest 루트 키(`metadata`, `backend`, `frontend` …)나 공용 폴더 이름(`dbs`, `internal`)과 겹치면 안 된다(MFV-067).
+- specs 루트에 `api/`, `services/`, `frontend/`, `style.css`, `tests/`, `features.yaml`을 바로 두는 예전 단일 사이트 배치는 없어졌다. 남아 있으면 MFV-068(app 폴더로 옮긴다).
+- 이 배치 검사(MFV-066·067·072와 MFV-045의 폴더 비교)는 명세 폴더를 알 때(`yongl check`, `yongl manifest check <specs>`)만 돈다.
+- 데이터베이스는 manifest에 적지 않는다. `dbs/<DB 이름>/` 폴더 하나가 DB 하나다(아래 "데이터베이스").
+
+## 읽기 규칙 (파싱)
+
+파서는 엄격하다. 못 읽거나 무시되는 입력은 모두 위치(파일:줄:열)와 함께 진단하고, 파싱 진단이 하나라도 있으면 검증 규칙은 돌지 않는다.
+
+- YAML 문서 하나만. `---`로 둘 이상 쓰면 MFP-006.
+- 키는 아래 스키마에 있는 것만. 모르는 키는 MFP-003(메시지에 그 자리에서 쓸 수 있는 키 목록이 나온다).
+- 키 이름은 대부분 snake_case다. 예외는 `apiVersion`, `frontend.defaultLayout` 둘뿐이다.
+- 값의 YAML 타입이 맞아야 한다(MFP-004). 문자열 자리에 숫자·불을 쓰면 조용히 바꾸지 않고 오류다.
+  - 문자열: `name: demo`, `period: 1m`처럼 따옴표 없이 써도 YAML이 문자열로 읽는 값은 그대로 된다. 숫자처럼 보이는 문자열(`"3600"`, `"8080"`)이나 `true`/`false`는 따옴표로 감싼다.
+  - 정수: `port: 8080` (따옴표 없이). 실수: `sample_rate: 0.5` (정수도 받는다).
+  - 불: `true` / `false`.
+  - 목록: `[a, b]` 또는 `- a` 줄. 맵: 들여쓴 키 또는 `{k: v}`.
+- 같은 맵에 같은 키 두 번은 MFP-005. 병합 키 `<<`는 MFP-007(키를 펼쳐 쓴다). 앵커·별칭(`&a`, `*a`)은 받는다.
+- 값이 비면(`auth:` 뒤에 아무것도 없음, 또는 `~`) 그 키를 안 쓴 것과 같다. `auth:`만 적으면 인증 블록이 없는 것이다.
+- 기본값은 파서가 채우지 않는다. 안 쓴 값은 비어 있고, 기본값은 `Resolve`가 정한다(아래 "기본값").
+
+## 전체 구조
+
+```
+apiVersion: yongol/v1        # 필수, 이 값만
+kind: Project                # 필수, 이 값만
+metadata:                    # 필수
+features:                    # 선택. features 카탈로그(파일 또는 폴더). 기본 features.yaml
+roles:                       # 필수(빈 목록 가능). 모든 app이 함께 쓰는 역할 어휘
+backend:                     # 필수
+frontend:                    # 필수. enabled(true/false)를 꼭 쓴다. 순수 백엔드도 frontend: {enabled: false}
+session: / cache: / queue:   # 선택. 내장 백엔드
+file:                        # 선택. 파일 저장소
+authz:                       # 선택
+deploy:                      # 선택
+<app>:                       # 선택. app 폴더 이름의 루트 키. 그 app만 덮어쓸 값(아래 "app 블록")
+```
+
+- 위 키가 아닌 루트 키 중 소문자 kebab 이름이고 값이 맵(또는 빈 값)인 것은 app 블록으로 읽는다. 그 밖의 모르는 루트 키는 MFP-003이다.
+
+## metadata
+
+| 키 | 값 | 뜻 |
+|---|---|---|
+| `name` | 문자열, 필수 | 프로젝트 이름(기계용). 생성물 이름, 2FA 기본 issuer, 트레이싱 service.name |
+| `version` | 문자열, 필수 | 프로젝트 버전. 생략·빈 값·공백만 있는 값은 허용하지 않는다. 상속한 OpenCLI 실행 파일에 이 값을 표시한다. |
+| `description` | 문자열 | 설명 |
+| `title` | 문자열 한 줄 | 사람이 보는 서비스 이름(`<title>`, og:title). 비우면 `name`. 공백뿐이거나 줄바꿈·제어 문자가 있으면 MFV-053 |
+| `logo` | 경로 | 로고 이미지. `.png`/`.webp`/`.svg`. 프런트엔드가 켜졌으면(`frontend.enabled: false`가 아니면) 필수(MFV-061) |
+| `images` | 폴더 경로 | 브랜드 이미지 폴더. 정해진 이름의 파일만 둔다(아래 표). 없는 크기는 `logo`에서 파생한다 |
+
+- 서비스 이름·로고·브랜드 이미지는 여기에 둔다. 색·글꼴·간격 같은 시각 설정은 `style.css`가 정한다.
+- 경로는 다른 manifest 경로처럼 명세 폴더(`manifest.yaml`이 있는 폴더) 기준 상대 경로다(예 `brand/logo.png`, `brand/images`). `/`로 나누고 깨끗한 꼴로 쓴다. URL·절대 경로·역슬래시·`..`로 specs 밖에 나가는 경로·`./a`, `a//b` 같은 꼴은 MFV-054이다.
+- `logo`의 확장자(대소문자 무시)가 `.svg`/`.png`/`.webp`가 아니면 MFV-055.
+- 브랜드 자산은 프로젝트에 하나다. app별로 다르게 쓰는 키는 없다. 예전 키 `favicon`·`og_image`는 없어졌다(MFP-003, `images` 폴더의 `favicon.ico`·`og-image.png`로 옮긴다).
+
+### 브랜드 이미지 세트
+
+생성기는 아래 여섯 파일을 프런트엔드 `public/`에 낸다. `images` 폴더에 그 이름의 파일이 있으면 복사하고, 없으면 `logo`에서 파생한다.
+
+| 파일 | 크기 | 파생 방법 |
+|---|---|---|
+| `favicon.ico` | 16·32·48을 한 ico에 | 투명 정사각 여백 |
+| `apple-touch-icon.png` | 180×180 | 불투명 흰 배경(`#FFFFFF`) 위 로고 |
+| `icon-192.png` | 192×192 | 투명 정사각 |
+| `icon-512.png` | 512×512 | 투명 정사각 |
+| `icon-maskable-512.png` | 512×512 | 불투명 흰 배경, 로고는 지름 80% 안전 원 안 |
+| `og-image.png` | 1200×630 | 불투명 흰 배경 가운데 로고 |
+
+- 파생 원본은 래스터 로고(`.png`/`.webp`)다. 긴 변이 512px보다 짧은데 파생할 이미지가 있으면 MFL-015(확대되어 흐려진다).
+- SVG 로고는 래스터화하지 않는다. `/logo.svg`·`/favicon.svg`로 복사만 하므로 `images`에 여섯 파일이 모두 있어야 한다. 빠진 것이 있으면 MFV-065.
+- 검사는 명세 폴더의 파일을 읽는다(`yongl check`, `yongl manifest check`). 로고·폴더가 없거나 읽히지 않거나 형식이 이름과 다르면(`favicon.ico`는 ICO, 나머지는 PNG, 로고는 PNG·WebP) MFV-062, 세트 밖 이름·하위 폴더는 MFV-063, 이름이 정한 크기가 아니면 MFV-064이다. png는 정확히 그 크기 하나, `favicon.ico`는 16·32·48을 모두 담는다(다른 크기가 더 있어도 된다).
+- 생성물: `public/`에 여섯 이미지, `logo.<확장자>`(소문자), SVG면 `favicon.svg`, `site.webmanifest`(name은 `title`, 없으면 `name`. icons는 192·512·maskable 512). `index.html` head에 아이콘·apple-touch-icon·manifest 링크, title, description, og:title·og:description·og:image(상대 경로 `/og-image.png`, width·height), `twitter:card=summary_large_image`를 넣는다. app이 여럿이면 프런트엔드 app마다 같은 파일을 낸다.
+
+## features
+
+최상위 `features: <경로>`는 features 카탈로그의 위치다. features 카탈로그는 app마다 하나이고, 경로는 각 app 폴더 기준 상대 경로다(`yongol/<app>/<경로>`). 모든 app에 같은 경로가 적용된다. `tables`는 지금 app마다 그 app의 features 안에 적는다(app이 여럿이면 app마다 따로 선언한다). 역할은 features가 아니라 manifest 루트 `roles`에 적는다(아래).
+
+- 파일 하나(`.yaml`, 예 `features.yaml`) 또는 폴더(예 `features` 또는 `features/`)를 적는다. 폴더면 그 안(하위 폴더 포함)의 `.yaml` 파일을 features 판독기가 모두 합친다. 폴더 규칙(`.yaml` 하나 이상, `.md`만 무시, `manifest.yaml` 금지)은 features 문법서에 있다.
+- 확장자가 없으면 폴더로, 끝의 `/` 하나도 폴더 표시로 읽는다. 확장자가 있으면 `.yaml`(소문자 그대로)이어야 한다. `.yml`·`.YAML`도 MFV-057이다.
+- `manifest.yaml`은 예약 이름이라 카탈로그 파일로 적을 수 없다. app 폴더 자신(`.`)은 그 app의 다른 문서를 담으므로 features 폴더가 될 수 없다.
+- 안 쓰면 `features.yaml`(각 app 폴더의 파일 하나, `yongol/<app>/features.yaml`)이다. 폴더를 저절로 찾지 않는다. 카탈로그를 폴더로 나누려면 `features: features/`처럼 적어야 한다.
+- URL·절대 경로·역슬래시·`..`로 app 폴더 밖에 나가는 경로·`./a`, `a//b` 같은 꼴·app 폴더 자신(`.`)·`manifest.yaml`·`.yaml` 아닌 확장자는 MFV-057이다. 파일·폴더가 있는지는 features 판독기가 읽을 때 본다.
+
+## roles
+
+```
+roles:                           # 필수(빈 목록 가능), 사용자가 가질 수 있는 역할
+  - id: editor                   # snake_case
+    desc: 글을 쓰고 고칠 수 있는 사용자
+```
+
+- 역할 어휘는 모든 app이 함께 쓴다. 역할은 사용자가 승인하는 사업 결정이라 키를 빼는 기본값이 없다: 없으면(값 없는 `roles:` 포함) MFV-071, 선언할 역할이 없으면 `roles: []`.
+- 항목은 `id`·`desc` 둘뿐이다. `id`가 비었거나 snake_case(소문자로 시작, `a-z`·`0-9`·`_`)가 아니거나 `desc`가 비면 MFV-072, 같은 `id` 두 번은 MFV-073. 다른 키는 MFP-003.
+- 예약 역할 `guest`(로그인하지 않은 사용자), `signed`(로그인한 모든 사용자, admin 포함), `admin`(시스템 최고 관리자, 명시된 곳에서만 허용)은 선언하지 않아도 늘 있다. 선언하면 설명을 붙일 뿐 뜻은 그대로다.
+- 역할을 가리키는 곳: `backend.auth.mfa.required_roles`(MFV-031), `<app>.roles`(MFV-074).
+- 옛 features 카탈로그의 `roles` 키는 없어졌다(features 쪽에서 모르는 키).
+
+## backend
+
+`backend.controller`로 프로젝트 전체의 진입점을 고른다. 생략한 기존 프로젝트는 OpenAPI를 쓴다. 이 키는 빈 문자열이나 null로 두면 MFV-075다. OpenCLI에서는 각 app의 `api/opencli.yaml`을 읽는다. [opencli.dev](https://opencli.dev/specification)의 `1.0.0-alpha.16`을 사용한다.
+
+OpenCLI를 선택하면 현재는 `frontend.enabled: false`가 필요하다. `true`이면 MFV-076, `enabled`를 생략하면 MFV-058이다. HTTP 인증과 Login 요청 제한은 생략할 수 있다.
+
+### 여러 계약(복합)
+
+HTTP API와 명령을 한 프로젝트에 함께 두려면 `controller`를 목록으로 적는다. 하나면 문자열, 둘 이상이면 목록이다.
+
+```yaml
+backend:
+  module: example.org/demo
+  controller: [openapi, opencli]
+  tangdown: ko
+```
+
+- app 폴더마다 선언한 계약 가운데 하나 이상을 둔다(한 app이 둘 다 가져도 된다). 선언한 계약마다 그것을 가진 app이 하나 이상 있어야 한다. 어기면 MFV-077이다(명세 폴더를 함께 검사할 때).
+- `framework`는 적지 않는다(계약마다 다르다). 적으면 MFV-005다.
+- `frontend.enabled: false`가 필요하다(MFV-076). `auth`와 `rate_limit.Login`은 `openapi`가 있으므로 필수다. `rate_limit`의 키는 HTTP path를 가진 op여야 한다(FTMFV-001).
+- `extends`와 함께 쓰지 않는다. 상속은 `opencli` 하나일 때만 된다.
+- 어느 op가 어느 계약으로 나가는지는 features의 `path`가 정한다(features GRAMMAR.md "복합에서의 path").
+- `yongl gen`은 백엔드 하나에 다음을 만든다. `cmd/main.go`는 만들지 않는다.
+
+  | 생성물 | 내용 |
+  |---|---|
+  | `cmd/<info.binary>/main.go` | OpenCLI 계약이 있는 app마다 명령 진입점 하나. SIGINT와 SIGTERM에 업무의 Go context를 취소한다 |
+  | `internal/serve/` | 명령이 띄우는 서버. TANGDOWN에서 `yongol/serve`로 참조한다 |
+  | `internal/api/<app>/`, `internal/service/`, `internal/middleware/`, `tests/<app>/` | OpenAPI 계약이 있는 app의 HTTP 산출물과 Hurl 사본. 계약이 `openapi` 하나일 때와 같다 |
+
+- 서버는 저절로 뜨지 않는다. 명령 하나의 업무가 `yongol/serve`.`Run`을 불러야 한다. 없으면 OCTGV-002다(opencli GRAMMAR.md "서버를 띄우는 명령").
+- `backend.http`, `auth`, `rate_limit`과 앱의 `route_prefix`·`domains`·`roles`는 `Run`이 띄우는 HTTP 서버에 그대로 적용된다. `auth`의 토큰 설정은 모든 명령에도 적용되므로 명령이 낸 토큰을 서버가 받는다. `Run`은 비밀 값(`auth.secret_env`)이 32자보다 짧으면 시작하지 않고 실패한다.
+
+```yaml
+apiVersion: yongol/v1
+kind: Project
+metadata: {name: demo, version: '0.1.0'}
+roles: []
+backend:
+  module: example.org/demo
+  controller: opencli
+  tangdown: en
+frontend:
+  enabled: false
+```
+
+| 키 | 값 | 기본값·뜻 |
+|---|---|---|
+| `module` | 문자열, 필수 | 생성 백엔드의 Go import 경로(`github.com/acme/shop` 또는 `local/generated`). 공백·제어 문자·상위 경로는 허용하지 않는다 |
+| `tangdown` | `ko` / `en`, 필수 | TANGDOWN 문서(`services/**/*.md`)를 쓴 표면 언어. 문서마다 판별하지 않고 이 값 하나로 모두 읽는다. 없거나 다른 값(대소문자 그대로)이면 MFV-060. 기본값은 없다: 이 키가 없거나 manifest.yaml이 없으면(MFP-001) yongl은 TANGDOWN 문서를 읽지 않는다 |
+| `lang` | `go` | 기본 `go`. 다른 값은 지원하지 않는다 |
+| `controller` | `openapi` / `opencli` / 둘의 목록 | 기본 `openapi`. 목록은 서로 다른 둘 이상(MFV-075) |
+| `framework` | `gin` / `cobra` | OpenAPI는 `gin`, OpenCLI는 `cobra`. 생략하면 자동 선택한다. 계약이 여럿이면 적지 않는다(MFV-005) |
+| `middleware` | 문자열 목록 | 미들웨어 이름(예: OpenAPI securitySchemes 키 `bearerAuth`) |
+| `auth` | 맵, OpenAPI에서 필수 | 아래 "인증" |
+| `rate_limit` | 맵: operationId → 항목, OpenAPI에서 필수 | 아래 "rate_limit" |
+| `cors` | 맵 | 아래 "CORS" |
+| `http` | 맵 | 아래 "HTTP" |
+| `observability` | 맵 | 아래 "관측" |
+| `security_headers` | 맵 | 아래 "보안 헤더" |
+| `error` | 맵 | 아래 "오류 응답" |
+
+생성기는 앱의 `custom/go.mod`에서 의존성, 대체 경로와 제외 버전을 읽고 `custom/go.sum`의 체크섬을 합쳐 `go mod tidy` 전에 적용한다. 생성기 의존성의 대체 경로는 같은 로컬 경로만 허용한다. 명시적 `toolchain`이나 백엔드보다 높은 Go 버전, 서로 다른 체크섬은 생성 오류다. 로컬 대체 경로는 백엔드 기준 상대 경로로 저장한다. 별도 드라이브처럼 상대 경로를 만들 수 없는 배치는 피한다. 외부 디렉터리를 가리킬 수 있으므로 신뢰하는 프로젝트에서만 생성하고 배포 전에 의존성을 검토한다.
+
+### 인증 (`backend.auth`)
+
+OpenAPI 백엔드는 `auth` 블록이 필수다.
+
+| 키 | 값 | 기본값·뜻 |
+|---|---|---|
+| `type` | `jwt` | 필수, 이 값만 |
+| `secret_env` | 환경 변수 이름 `[A-Za-z_][A-Za-z0-9_]*` | 기본 `JWT_SECRET`. 서명 키를 담은 환경 변수 |
+| `secret` | — | 쓰지 않는다. 서명 키를 직접 적으면 MFV-008 |
+| `user_table` | 문자열, 필수 | 클레임 원천 DDL 테이블(`users`, `accounts` …). 이 테이블을 정의한 `dbs/<DB 이름>/` 폴더의 DB가 인증 DB다 |
+| `claims` | 맵: 필드 이름 → `"열:타입"`, 하나 이상 | 아래 "클레임" |
+| `access_token_ttl` | Go duration | 기본 `15m`. 30분 이하 권장 |
+| `refresh_token_ttl` | Go duration | 기본 `168h`. access보다 길게 |
+| `detect_reuse_logout_all` | 불 | refresh 토큰 재사용이 보이면 모든 세션을 끊는다 |
+| `mode` | `cookie` / `bearer` / `hybrid` | 기본 `bearer`(jwt). 토큰 전송 방식 |
+| `cookie` | 맵 | `access_name`, `refresh_name`(문자열, `__Host-`/`__Secure-`로 시작 권장), `same_site`(`Lax`/`Strict`/`None`, 대소문자 그대로, 기본 `Lax`) |
+| `csrf` | 맵 | `enabled`(불, 기본 켜짐), `cookie_name`, `header_name`(문자열), `exempt_paths`(문자열 목록), `max_age`(정수, 초) |
+| `mfa` | 맵 | 아래 "2단계 인증" |
+
+Go duration은 `ns`, `us`, `ms`, `s`, `m`, `h` 단위만 있다. `7d`는 안 된다(`168h`로 쓴다).
+
+#### 클레임
+
+```
+claims:
+  ID: id:int64          # 필드 이름(Go 공개 식별자): 열 이름(JSON 키):타입
+  Email: email:string
+  Role: role:string
+```
+
+- 왼쪽은 생성되는 `UserClaim` 구조체 필드 이름이다. 대문자로 시작하는 Go 식별자.
+- 오른쪽은 `열:타입` 한 문자열이다. 열 이름은 `user_table`의 열이자 JWT JSON 키다. `:`는 정확히 하나(`id:int64:pk`, `:int64`는 MFP-008).
+- 타입: `string`, `int64`, `int32`, `bool`, `uuid`, `[]string`. 타입 생략(`ID: id`)은 MFV-013.
+- 이름이 뜻을 가진 필드: `ID`(사용자 키, 2FA·감사 로그가 읽는다. 선언 권장), `Role`(단일 역할, `string`), `Roles`(다중 역할, `[]string`), `Email`(2FA 계정 표시).
+- 역할 어휘(`Role`·`Roles`에 들어갈 값)는 `backend.auth` 아래가 아니라 manifest 루트 `roles:`가 SSOT다(위 "roles"). 옛 `backend.auth.roles`는 없앤 키라 MFP-003이다.
+- 열 이름으로 `typ`, `jti`, `iat`, `exp`, `nbf`는 쓸 수 없다(런타임 예약).
+
+#### 2단계 인증 (`backend.auth.mfa`)
+
+**생성 제한** Go OpenAPI 생성기는 MFA 등록·검증·복구 절차를 아직 만들지 못한다. 설정 검사를 통과해도 MFA가 활성화돼 있으면 `gen`은 실패한다. 미완성 생성물을 배포하지 않는다.
+
+블록이 있으면 켜진다(`enabled: false`로 끌 수 있다). 꺼져 있으면 아래 값은 검사하지 않는다.
+
+| 키 | 값 | 기본값·뜻 |
+|---|---|---|
+| `enabled` | 불 | 블록이 있으면 켜짐 |
+| `issuer` | 문자열 | TOTP 발급자 이름 |
+| `required_roles` | 문자열 목록 | 2FA를 강제할 역할. 루트 `roles`에 선언한 역할 id, 또는 예약 역할 `signed`(로그인한 모든 사용자)·`admin`. 옛 `"*"`는 받지 않고(`signed`로), `guest`는 로그인하지 않으므로 안 된다(MFV-031) |
+| `encrypt_key_env` | 환경 변수 이름, 필수 | TOTP 비밀 암호화 키 |
+| `encrypt_key_previous_env` | 환경 변수 이름 | 키 교체 중 이전 키 |
+| `pending_ttl` | Go duration | 기본 `5m`(15분 이하 권장) |
+| `setup_ttl` | Go duration | 기본 `10m`(15분 이하 권장) |
+| `max_attempts` | 정수 ≥ 0 | 잠금 전 실패 횟수 |
+| `lockout` | Go duration | 잠금 시간 |
+| `backup_codes` | 정수 0 또는 1..20 | 백업 코드 개수 |
+| `issue_refresh` | 불 | 2FA 통과 뒤 refresh 토큰 발급 |
+| `user_id_claim` / `role_claim` / `account_claim` | 클레임 키(열 이름) | 기본은 `ID` / `Role`·`Roles` / `Email` 클레임의 키 |
+
+### rate_limit
+
+OpenAPI에서 키는 operationId다(어느 app의 features op여야 한다, 대소문자 구분: FTMFV-001). 인증이 있으므로 `Login` 항목은 필수다.
+
+| 키 | 값 | 뜻 |
+|---|---|---|
+| `rate` | 정수 ≥ 1 | 기간당 요청 수 |
+| `period` | Go duration | 기간 |
+| `key` | `ip` | 기본 `ip`. 다른 값은 없다 |
+
+클라이언트 IP로 세므로 프록시 뒤라면 `http.trusted_proxies`를 함께 쓴다.
+
+### CORS (`backend.cors`, `<app>.cors`)
+
+생성기는 `backend.cors.enabled: true`일 때만 CORS 미들웨어를 만든다. 설정만 쓰고 `enabled`를 빼면 블록 전체가 버려진다.
+
+| 키 | 값 |
+|---|---|
+| `enabled` | 불(기본 꺼짐) |
+| `allow_origins`, `allow_methods`, `allow_headers`, `expose_headers` | 문자열 목록 |
+| `allow_credentials` | 불. `allow_origins`에 `"*"`가 있으면 `true`로 쓸 수 없다 |
+| `max_age` | Go duration 문자열(`"12h"`). 정수는 MFP-004 |
+
+### HTTP (`backend.http`)
+
+| 키 | 값 | 기본값·뜻 |
+|---|---|---|
+| `port` | 정수 1..65535 | 기본 8080(0도 기본) |
+| `body_limit`, `multipart_limit`, `header_limit` | 크기 문자열 | 바이트 수 또는 수+`B`/`KB`/`MB`/`GB`/`TB`/`KiB`/`MiB`/`GiB`/`TiB`(대소문자 무관) |
+| `trusted_proxies` | 문자열 목록 | IP 또는 CIDR |
+| `overrides` | 맵: operationId → `{body_limit, multipart_limit}` | 작업별 크기 한도 |
+
+생성된 Gin 서버는 본문 8 MiB, 멀티파트 요청 전체 32 MiB, 헤더 1 MiB를 기본으로 한다. 본문 한도만 지정하면 멀티파트에도 적용한다. 작업별로 지정한 값이 우선이다. 길이를 알 수 없는 본문은 한도까지 메모리에서 확인하고 처리한다. 초과 시 본문은 413, 헤더는 431이다. 헤더 읽기 10초, 요청 읽기 2분, 유휴 90초 제한을 둔다. 요청 제한 저장소가 오류를 반환하면 503으로 중단한다.
+
+`backend.auth.mode`가 cookie·hybrid이고 CSRF가 활성화된 경우 HTTPS로 GET 또는 HEAD를 먼저 요청한다. 브라우저는 발급된 `__Host-csrf` 쿠키의 값을 `X-CSRF-Token` 헤더에도 넣는다. GET·HEAD·OPTIONS 및 `exempt_paths`에 지정한 전체 경로와 정확히 일치하는 요청 외에는 쿠키와 헤더가 모두 있어야 하며 값이 다르면 403이다. hybrid에서는 Bearer 요청에도 적용한다. 이름은 `cookie_name`과 `header_name`으로 바꿀 수 있으며 쿠키에는 Secure와 Path=/가 적용된다. `max_age`는 브라우저 쿠키의 수명이다. 서로 다른 출처에서 호출하면 CORS 허용 헤더도 확인한다.
+
+### 관측 (`backend.observability`)
+
+- `metrics`: `enabled`(불, 기본 켜짐), `path`(`/`로 시작, 기본 `/metrics`), `buckets`(양수 증가 숫자 목록).
+- `tracing`: `enabled`(불, 기본 꺼짐, 켜려면 `true`), `service_name`(문자열), `exporter`(`otlp`/`stdout`/`noop`), `otlp_endpoint`(문자열), `sample_rate`(0..1, 기본 1.0), `wrap_calls`(불).
+
+### 보안 헤더 (`backend.security_headers`)
+
+| 키 | 값 |
+|---|---|
+| `enabled` | 불(기본 켜짐) |
+| `profile` | `production` / `dev` / `api` |
+| `hsts` | `max_age`(정수, 초. 15552000 이상 권장), `include_subdomains`(불), `preload`(불) |
+| `csp` | `enabled`(불), `report_only`(불), `directives`(맵: 지시어 이름 → 문자열 목록, 예 `default-src: ["'self'"]`) |
+| `x_frame_options` | `DENY` / `SAMEORIGIN` |
+| `referrer_policy` | 문자열 |
+| `permissions_policy` | 맵: 기능 이름 → 문자열 목록(예 `camera: []`) |
+
+기본 응답은 `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`를 보낸다. production은 별도 HSTS 설정이 없으면 1년을 적용한다. dev·api는 HSTS 명시 시에만 적용한다. CSP는 블록이 있을 때 적용하고 지시어가 비면 `default-src 'none'`을 사용한다.
+
+### 오류 응답 (`backend.error`)
+
+`request_id`(`trust_upstream`: 불, `header`: 문자열), `default_locale`(문자열), `expose_internal_error`(불).
+
+### 데이터베이스 (manifest에 없다)
+
+데이터베이스는 manifest에 선언하지 않는다. 명세 폴더의 `dbs/` 아래 폴더 하나가 DB 하나이고, 폴더 이름이 DB 이름이다. `default` 같은 기본 DB도, DDL 폴더를 바꾸는 키도 없다.
+
+```
+dbs/
+└── main/                      # DB "main"
+    ├── users.sql              # 그 DB의 DDL (바로 아래 *.sql)
+    ├── sqlc.yaml              # 그 DB의 sqlc 설정(yongl gen)
+    └── models/
+        └── account/users.sql  # 그 DB의 쿼리(models/<featureId>/*.sql)
+```
+
+- 방언은 PostgreSQL 하나뿐이라 DB별로 적을 것이 없다. 예전 키 `backend.databases`(`dialect`, `dir`, `default`)는 없어졌다. 쓰면 MFP-003이고 `dbs/<이름>/` 폴더로 옮기라는 안내가 붙는다.
+- 쿼리는 자기가 놓인 DB 폴더의 DB에 붙는다. 그래서 쿼리 이름과 TANGDOWN의 Model 이름(`yongol/model`.`<쿼리 이름>`)에 DB 별칭이 없고, 쿼리 이름은 모든 DB를 통틀어 유일하다(MOV-001).
+- 인증 DB: `auth.user_table`은 그 테이블을 정의한 DDL 폴더의 DB에 있다. 내장 백엔드 테이블(refresh 토큰 저장소, outbox 등)도 그 DB에 둔다(인증 쓰기와 같은 트랜잭션, outbox의 원자성). 지금 생성기는 이 테이블들을 만들지 않으므로 이것은 배치 규칙이다.
+- `yongl check`는 DB 여럿을 읽고 검사하지만, `yongl gen`은 아직 DB 하나만 생성한다(둘 이상이면 PGV-006).
+- 접속 정보(DATABASE_URL, 읽기 복제본)는 런타임 설정이라 여기 쓰지 않는다.
+
+## frontend
+
+| 키 | 값 | 기본값·뜻 |
+|---|---|---|
+| `enabled` | 불, 필수 | `true`면 app마다 프런트엔드를 만든다. `false`면 순수 백엔드(Style·STML을 쓰지 않는다). 안 쓰면(블록이 없어도) MFV-058. `true`면 app마다 `frontend/pages/`에 페이지가 하나 이상 있어야 한다(STMFV-004) |
+| `lang` | `typescript` | `enabled: true`면 필수(비면 MFV-059) |
+| `framework` | `react` | `enabled: true`면 필수(비면 MFV-059) |
+| `bundler` | `vite` | 비우면 `vite` |
+| `name` | 문자열 | 프런트엔드 패키지 이름 |
+| `auth` | 맵 | `token_field`, `refresh_field`(로그인 응답의 토큰 필드), `refresh_op`(갱신 operationId), `store`(`localStorage`/`memory`, 기본 `localStorage`), `role_field`(메뉴 역할 필터가 읽을 `auth.claims` 필드 이름, 예 `Role`). STML action이 `ctx["session"]`에 쓰는 필드는 `token_field`·`refresh_field`만이다(STMFV-003) |
+| `defaultLayout` | 문자열 | 레이아웃을 정하지 않은 STML 페이지에 씌울 기본 레이아웃 이름 |
+| `index` | 문자열 | `/` 경로가 이동할 STML 페이지 이름 |
+| `packages` | 맵: npm 패키지 이름 → 버전 범위(문자열) | 컴포넌트 `.tsx`(`<app>/frontend/components/`)가 import하는 npm 패키지. 생성 프런트엔드 `package.json`의 `dependencies`에 고정 의존성과 함께 이름순으로 들어간다. 안 쓰면 고정 의존성만 |
+
+- `packages`는 버전을 프로젝트에 한 번만 적는 곳이다: `uqr: ^0.1.3`, `"@scope/name": "~1.0.0"`. `@`로 시작하는 이름과 숫자처럼 보이는 버전(`"1"`)은 따옴표로 감싼다(맵이 아니거나 버전이 문자열이 아니면 MFP-004). 생성 앱이 이미 쓰는 패키지(`react`, `react-dom`, `react-router`, `@tanstack/react-query`, `openapi-fetch`와 `vite`·`typescript` 같은 개발 의존성)는 적지 않는다. 적으면 `yongl gen`이 오류로 멈춘다.
+- 시각 결정(색·글꼴·간격·반지름·`@theme` 토큰)은 manifest가 아니라 app마다의 `yongol/<app>/style.css`가 정한다. 경로 키는 없고 공용 시트도 없다. 파일이 있는지는 style 판독기가 읽을 때 본다.
+- 프런트엔드를 만들지는 `enabled` 하나로만 정한다. true여도 적는다. 안 쓰면 꺼지지도 켜지지도 않은 채 MFV-058(check)로 생성을 막는다(검사 동안은 켜진 것으로 본다). `lang`·`framework`가 비었다고 꺼진 것으로 보지 않는다.
+- `enabled: true`면 `lang`·`framework`가 필수다(MFV-059). 생성기가 만들 대상이고 지원하는 짝은 `typescript`·`react`뿐이다(MFV-052). 켜져 있으면 `frontend/`를 가진 app마다 프런트엔드 앱 하나를 만든다.
+- `enabled: false`면 순수 백엔드다: 어느 app의 Style(`style.css`)과 STML(`frontend/`)도 읽지도 검사하지도 않는다. 다른 프런트엔드 키(`lang`, `framework`, `auth`, `index`, `packages` …)는 적어 두어도 **무시한다**: MFV-052 등을 검사하지 않고, `Resolve`는 프런트엔드를 끈다(`Effective.Frontend` 거짓).
+- 예전 키 `theme`(shadcn 토큰 맵), `design`(DESIGN.md 경로), `style`(시트 경로)은 없어졌다. 쓰면 MFP-003이고 안내가 붙는다: `theme`의 값은 `yongol/<app>/style.css`의 `@theme`로 옮기고, DESIGN.md와 `style`이 가리키던 시트는 `yongol/<app>/style.css`로 옮긴다.
+
+## app 블록 (`<app>:`)
+
+app 폴더 이름과 같은 루트 키에 그 app만 덮어쓸 값을 적는다. 블록이 없는 app 폴더는 루트 값을 그대로 물려받는다. 폴더 없이 블록만 있으면 MFV-066이다(폴더를 알 때).
+
+| 키 | 값 | 뜻 |
+|---|---|---|
+| `route_prefix` | `/`로 시작하는 문자열 | 그 app API의 경로 접두사(백엔드 하나의 라우트 그룹). `/`로 시작하지 않으면 MFV-047. app끼리 겹치지 않는다(MFV-045): 블록이 없거나 비운 app은 빈 접두사이고, 빈 접두사도 한 번만 |
+| `auth_mode` | `cookie` / `bearer` / `hybrid` | 비우면 `backend.auth.mode`를 물려받는다. 다른 값은 MFV-046 |
+| `cors` | CORS 맵 | 비우면 `backend.cors`를 물려받는다 |
+| `domains` | 호스트 이름 목록 | 이 app이 응답하는 호스트 이름들(예 `[admin.example.com]`). 안 쓰면 호스트를 가리지 않는다. 적으면 하나 이상(빈 목록 MFV-069), 값마다 소문자 호스트 이름(점으로 나눈 라벨, 라벨은 `a-z`·`0-9`·안쪽 `-`로 1..63자, 전체 253자 이하. 스킴·포트·경로·와일드카드·대문자는 MFV-069). 같은 호스트를 두 번(한 app 안이나 두 app에) 적으면 MFV-070 |
+| `roles` | 역할 id 목록 | 이 app에 들어올 수 있는 역할(루트 `roles`의 id나 예약 역할). 안 쓰면 제한 없음. 적으면 하나 이상, 중복 없이, 모두 아는 역할(MFV-074) |
+
+- 생성 백엔드는 app마다 라우트 그룹 하나(`route_prefix`)를 만들고, `domains`를 적은 app의 그룹은 요청 Host(포트를 뗀 이름)가 목록에 있을 때만 응답한다(아니면 404). `roles`를 적은 app의 그룹은 인증된 요청의 역할(`Role` 또는 `Roles` 클레임, 여럿이면 하나만 맞아도 된다)이 목록에 없으면 403이다. 인증이 필요 없는 op(guest)는 영향을 받지 않는다. 로그인 때 역할이 맞지 않는 토큰을 거절하지는 않는다.
+- 생성기는 아직 app별 `auth_mode`·`cors`로 따로 만들지 않는다. 인증 전송 방식과 CORS 미들웨어는 `backend.auth.mode`·`backend.cors` 하나로 만든다. app 값은 검사(MFV-022 등)에만 쓰인다.
+- `domains`로 CORS `allow_origins`를 저절로 만들지 않는다. CORS는 `cors`에 따로 적는다.
+- 블록 안에 예전 키 `openapi`, `frontend`, `style`을 쓰면 MFP-003이다(고정 위치 `<app>/api/openapi.yaml`, `<app>/frontend/`, `<app>/style.css`).
+- 예전 루트 키 `domains:`(도메인 블록)는 없어졌다. 쓰면 MFP-003이고 app 폴더로 옮기라는 안내가 붙는다.
+
+## 내장 백엔드와 그 밖
+
+| 블록 | 키 |
+|---|---|
+| `session`, `cache`, `queue` | `backend`: `postgres` / `memory`(소문자 그대로) |
+| `file` | `backend`: `s3` / `local`; `s3`: `{bucket, region}`; `local`: `{root}` |
+| `authz` | `package`: authz 패키지 import 경로 |
+| `deploy` | `image`, `domain`(문자열) |
+
+TANGDOWN 문서가 `tangstd/session`·`tangstd/cache`·`tangstd/file`을 참조하면 그 블록(`session`·`cache`·`file`)이 있어야 한다(TGMFV-004): 생성 백엔드가 그 블록으로 저장소를 고른다.
+
+## 기본값 (Resolve)
+
+| 값 | 기본 |
+|---|---|
+| `backend.controller` | `openapi` |
+| `backend.lang` / `framework` | `go` / OpenAPI는 `gin`, OpenCLI는 `cobra`, 여러 계약이면 없음 |
+| `auth.secret_env` | `JWT_SECRET` |
+| `auth.mode` | `bearer` |
+| `auth.access_token_ttl` / `refresh_token_ttl` | `15m` / `168h` |
+| `mfa.pending_ttl` / `setup_ttl` | `5m` / `10m` |
+| `auth.cookie.same_site` | `Lax` |
+| `auth.csrf.enabled` | 켜짐 |
+| `cors.enabled` | 꺼짐 |
+| `frontend.auth.store` | `localStorage` |
+| `features` | `features.yaml`(파일 하나) |
+| `frontend.packages` | 없음(고정 의존성만) |
+| `metrics.enabled` / `path` | 켜짐 / `/metrics` |
+| `tracing.enabled` | 꺼짐 |
+| `http.port` | 8080 |
+| 블록 없는 app | `route_prefix` 빈 값, `auth_mode`·`cors`는 백엔드 값, `domains` 없음(호스트를 가리지 않음) |
+
+## 예
+
+최소(bearer, app 폴더 하나, app 블록 없음):
+
+```yaml ok
+apiVersion: yongol/v1
+kind: Project
+metadata:
+  name: shop
+  version: "0.1.0"
+  logo: brand/logo.png
+roles: []
+backend:
+  module: github.com/acme/shop
+  tangdown: ko
+  auth:
+    type: jwt
+    secret_env: JWT_SECRET
+    user_table: users
+    claims:
+      ID: id:int64
+      Email: email:string
+      Role: role:string
+  rate_limit:
+    Login:
+      rate: 5
+      period: 1m
+  http:
+    trusted_proxies: ["10.0.0.0/8"]
+frontend:
+  enabled: true
+  lang: typescript
+  framework: react
+  bundler: vite
+```
+
+순수 백엔드(프런트엔드 없음, Style·STML 없음):
+
+```yaml ok
+apiVersion: yongol/v1
+kind: Project
+metadata:
+  name: ledger
+  version: "0.1.0"
+roles: []
+backend:
+  module: github.com/acme/ledger
+  tangdown: ko
+  auth:
+    type: jwt
+    user_table: users
+    claims:
+      ID: id:int64
+  rate_limit:
+    Login: {rate: 5, period: 1m}
+  http:
+    trusted_proxies: ["10.0.0.0/8"]
+frontend:
+  enabled: false
+```
+
+쿠키 인증, 2FA, CORS, 보안 헤더, 관측, 내장 백엔드까지 쓴 것:
+
+```yaml ok
+apiVersion: yongol/v1
+kind: Project
+metadata:
+  name: shop
+  version: "0.1.0"
+  description: online shop
+  title: Acme Shop
+  logo: brand/logo.svg
+  images: brand/images
+features: features/
+roles:
+  - id: seller
+    desc: 상품을 올려 파는 사용자
+backend:
+  lang: go
+  framework: gin
+  module: github.com/acme/shop
+  tangdown: ko
+  middleware: [bearerAuth]
+  auth:
+    type: jwt
+    secret_env: JWT_SECRET
+    user_table: users
+    claims:
+      ID: id:uuid
+      Email: email:string
+      Roles: roles:[]string
+    access_token_ttl: 15m
+    refresh_token_ttl: 720h
+    detect_reuse_logout_all: true
+    mode: hybrid
+    cookie:
+      access_name: __Host-access
+      refresh_name: __Host-refresh
+      same_site: Strict
+    csrf:
+      header_name: X-CSRF-Token
+      exempt_paths: [/webhooks/stripe]
+    mfa:
+      issuer: Shop
+      required_roles: [admin]
+      encrypt_key_env: MFA_ENCRYPT_KEY
+      encrypt_key_previous_env: MFA_ENCRYPT_KEY_OLD
+      pending_ttl: 5m
+      setup_ttl: 10m
+      max_attempts: 5
+      lockout: 15m
+      backup_codes: 10
+  rate_limit:
+    Login: {rate: 5, period: 1m}
+    VerifyMFA: {rate: 5, period: 1m, key: ip}
+  cors:
+    enabled: true
+    allow_origins: ["https://shop.example.com"]
+    allow_methods: [GET, POST, PUT, DELETE]
+    allow_credentials: true
+    max_age: 12h
+  http:
+    port: 8080
+    body_limit: 1MiB
+    multipart_limit: 32MiB
+    header_limit: 16KiB
+    trusted_proxies: ["10.0.0.0/8", "127.0.0.1"]
+    overrides:
+      UploadImage: {multipart_limit: 64MiB}
+  observability:
+    metrics:
+      path: /metrics
+      buckets: [0.01, 0.1, 0.5, 1, 5]
+    tracing:
+      enabled: true
+      service_name: shop
+      exporter: otlp
+      otlp_endpoint: otel-collector:4317
+      sample_rate: 0.1
+  security_headers:
+    profile: production
+    hsts: {max_age: 31536000, include_subdomains: true}
+    csp:
+      directives:
+        default-src: ["'self'"]
+        img-src: ["'self'", "data:"]
+    x_frame_options: DENY
+    referrer_policy: strict-origin-when-cross-origin
+    permissions_policy:
+      camera: []
+  error:
+    request_id: {trust_upstream: false, header: X-Request-ID}
+    default_locale: ko
+    expose_internal_error: false
+frontend:
+  enabled: true
+  lang: typescript
+  framework: react
+  bundler: vite
+  name: shop-web
+  auth:
+    store: memory
+    role_field: Roles
+  index: home
+  packages:
+    uqr: ^0.1.3
+session:
+  backend: postgres
+cache:
+  backend: memory
+queue:
+  backend: postgres
+file:
+  backend: s3
+  s3: {bucket: shop-uploads, region: ap-northeast-2}
+deploy:
+  image: ghcr.io/acme/shop
+  domain: shop.example.com
+```
+
+app 둘(`yongol/admin/`, `yongol/shop/`):
+
+```yaml ok
+apiVersion: yongol/v1
+kind: Project
+metadata:
+  name: market
+  version: "0.1.0"
+  logo: brand/logo.png
+  images: brand/images
+roles:
+  - id: staff
+    desc: 장터를 운영하는 직원
+backend:
+  module: github.com/acme/market
+  tangdown: ko
+  auth:
+    type: jwt
+    user_table: users
+    claims:
+      ID: id:int64
+      Role: role:string
+  rate_limit:
+    Login: {rate: 5, period: 1m}
+  http:
+    trusted_proxies: ["10.0.0.0/8"]
+frontend:
+  enabled: true
+  lang: typescript
+  framework: react
+  bundler: vite
+admin:
+  route_prefix: /admin
+  auth_mode: cookie
+  domains: [admin.market.example]
+  roles: [staff, admin]
+shop:
+  route_prefix: /shop
+  domains: [market.example, www.market.example]
+```
+
+## 자주 틀리는 것
+
+| 틀린 꼴 | 바른 꼴 | 코드 |
+|---|---|---|
+| `auth.secret: abc123` | `secret_env: JWT_SECRET`(키는 환경 변수에) | MFV-008 |
+| `ID: id` (타입 없음) | `ID: id:int64` | MFV-013 |
+| `ID: user.id:int64:pk` | `:`는 하나: `ID: id:int64` | MFP-008 |
+| `user_id: id:int64` (필드 이름 소문자) | `UserID: id:int64` | MFV-016 |
+| `refresh_token_ttl: 7d` | `168h` | MFV-021 |
+| `port: "8080"` | `port: 8080` | MFP-004 |
+| `period: 60`, `cors.max_age: 3600` (정수) | `period: 1m`, `max_age: 1h` | MFP-004 |
+| `same_site: lax` | `same_site: Lax` | MFV-018 |
+| `auth.type: none` (인증 없음) | OpenAPI는 `jwt`만, 인증 블록 필수 | MFV-007, MFV-006 |
+| `rate_limit`을 `auth` 안에 | `backend.rate_limit` | MFP-003 |
+| `rate_limit`에 `Login` 없음 | `Login: {rate: 5, period: 1m}` | MFV-024 |
+| `cors`에 설정만 쓰고 `enabled` 없음 | `enabled: true` | MFL-011 |
+| `allow_origins: ["*"]` + `allow_credentials: true` | 실제 출처를 나열 | MFV-036 |
+| `mode: cookie` + `csrf.enabled: false` | CSRF를 끄지 않는다(`exempt_paths`로 경로만 뺀다) | MFV-022 |
+| `domains: {admin: {openapi: api/admin.yaml, frontend: frontend/admin}}` | `yongol/admin/api/openapi.yaml`, `yongol/admin/frontend/`로 옮기고 남은 값은 `admin: {route_prefix: …}` | MFP-003 |
+| `yongol/api/openapi.yaml`, `yongol/frontend/`(루트에 바로) | `yongol/<app>/api/openapi.yaml`, `yongol/<app>/frontend/` | MFV-068 |
+| `shop:` 블록, `yongol/shop/` 폴더 없음 | 폴더 이름과 같은 키 | MFV-066 |
+| features 카탈로그에 `roles:` | manifest 루트 `roles:` | MFV-071 |
+| `yongol/Admin/`, `yongol/backend/` | `yongol/admin/`, `yongol/back-office/` | MFV-067 |
+| `domains: [https://admin.example.com]`, `domains: []` | `domains: [admin.example.com]` 또는 키를 지운다 | MFV-069 |
+| 두 app에 같은 `domains` 값 | 호스트 하나는 app 하나에만 | MFV-070 |
+| `backend.tangdown` 없음 | `tangdown: ko`(한국어 TANGDOWN) 또는 `tangdown: en` | MFV-060 |
+| `frontend` 블록 없음, `frontend: {lang: typescript}`(enabled 없음) | `frontend: {enabled: false}`(순수 백엔드) 또는 `enabled: true` | MFV-058 |
+| `frontend: {enabled: true}`(lang·framework 없음) | `enabled: true`, `lang: typescript`, `framework: react` | MFV-059 |
+| `route_prefix: admin` | `/admin` | MFV-047 |
+| `backend.databases: {main: {dir: db}}` | `dbs/main/` 폴더(manifest에 DB를 적지 않는다) | MFP-003 |
+| `default_layout:` | `defaultLayout:` (camelCase 예외) | MFP-003 |
+| `frontend.theme: {primary: …}`, `frontend.design: DESIGN.md`, `frontend.style: style.css` | `yongol/<app>/style.css`(`@theme`)에 쓰고 키는 지운다 | MFP-003 |
+| `metadata.favicon: favicon.ico`, `metadata.og_image: og.png` | `metadata.images` 폴더에 `favicon.ico`·`og-image.png`(또는 `logo`에서 파생) | MFP-003 |
+| 프런트엔드가 켜졌는데 `metadata.logo` 없음 | `logo: brand/logo.png`(긴 변 512px 이상 PNG·WebP) | MFV-061 |
+| SVG 로고만 두고 `images` 없음 | PNG·WebP 로고, 또는 `images`에 여섯 파일을 모두 | MFV-065 |
+| `images` 폴더에 `favicon-32.png`, `site.webmanifest` | 세트 이름만 둔다(웹 매니페스트는 생성기가 만든다) | MFV-063 |
+| `features: features.json` | `features: features/` | MFV-057 |
+| `---`로 문서 나누기, `<<: *base` | 한 문서에 키를 펼쳐 쓴다 | MFP-006, MFP-007 |

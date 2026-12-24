@@ -1,0 +1,27 @@
+# {{.Name}} diagnostic manual
+{{range .Ops}}
+## {{.Path}}
+
+{{.Desc}}
+{{range .Diagnostics}}
+### {{.Code}} ({{.Severity}})
+
+{{.Summary}}
+{{with .Explain}}
+{{.}}
+{{end -}}
+{{with .Languages}}
+**Languages**
+{{range $lang, $note := .}}
+- **{{$lang}}** — {{$note}}{{end}}
+{{end -}}
+{{with .Verification}}
+**Verification** — {{.}}
+{{end -}}
+{{with .Message}}
+**Message**
+
+    {{.}}
+{{end -}}
+{{end -}}
+{{end -}}

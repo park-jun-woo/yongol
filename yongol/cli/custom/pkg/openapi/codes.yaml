@@ -1,0 +1,606 @@
+# Diagnostic codes of the OpenAPI SSOT (pkg/openapi). Single source of the
+# codes: codes_gen.go is generated from this file (diagnostic.GenerateCodes), and
+# CodeInfos returns it. P and V codes are check level, L codes lint.
+#
+# The `openapi:` version is read before kin-openapi loads the file: a
+# version without a rule set (only 3.1.0 has one) is OAP-005 and nothing
+# else is reported for the file. kin-openapi stops loading at the first
+# load error, so a file has at most one load failure (OAP-001 to OAP-004;
+# an OAP-003 is reported at every $ref that names the failing reference)
+# and then no document; OAV-001 to OAV-007 and OAL-001 to OAL-002 are the
+# rules of the 3.1.0 rule set and come from a loaded document. OAV-008 is
+# the cross-app rule over the loaded documents of every app (CheckApps).
+
+- code: OAP-001
+  name: CodeRead
+  summary: OpenAPI file of an app (yongol/<app>/api/openapi.yaml) exists but cannot be read (it is a folder or its permissions forbid it)
+  legacy: OA-READ
+  explain: |
+    An app's OpenAPI file, yongol/<app>/api/openapi.yaml, exists but cannot
+    be read: it is a folder, or its permissions forbid reading. A missing
+    file is not this code: the app then simply has no OpenAPI SSOT.
+  example:
+    bad: |
+      # yongol/admin/api/openapi.yaml is a folder, not a file
+    good: |
+      # yongol/admin/api/openapi.yaml is a readable file
+  fix: Point the path at a readable OpenAPI file. Check the file name and its permissions.
+
+- code: OAP-002
+  name: CodeSyntax
+  summary: OpenAPI document has a YAML/JSON syntax error, a duplicate key, or a value of the wrong type
+  legacy: OA-SYNTAX
+  explain: |
+    The YAML (or JSON) cannot be read into the OpenAPI model: a syntax
+    error such as a tab in the indentation, a key given twice, or a value
+    YAML reads as the wrong type (a number where OpenAPI wants a string).
+    Loading stops here, so no other diagnostic of the file is reported.
+  example:
+    bad: |
+      openapi: 3.1.0
+      info:
+        title: Shop
+        version: 1
+      paths: {}
+    good: |
+      openapi: 3.1.0
+      info:
+        title: Shop
+        version: "1"
+      paths: {}
+  fix: 'Fix the YAML at the reported line: indent with spaces, never tabs; give each key once; quote values YAML would read as numbers (version: "1", response codes "200").'
+
+- code: OAP-003
+  name: CodeRef
+  summary: OpenAPI $ref cannot be resolved (missing target or file, remote URL, or an object of the wrong kind)
+  legacy: OA-REF
+  explain: |
+    A $ref names a target that does not exist, a file that does not
+    exist, a remote (http) location, or an object of another kind than
+    the place it stands in (a parameter where a schema belongs). yongol
+    reads local files only, so the result depends on the files alone. The
+    diagnostic is placed at every $ref that names the failing reference.
+  example:
+    bad: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths:
+        /users:
+          get:
+            operationId: ListUsers
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {$ref: "https://example.com/user.yaml#/User"}
+    good: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths:
+        /users:
+          get:
+            operationId: ListUsers
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/User"}
+      components:
+        schemas:
+          User: {type: object}
+  fix: 'Make every $ref local: "#/components/schemas/User" in the same file, or a relative file such as "./common/user.yaml#/User". The target must exist and be the kind of object the $ref stands for.'
+
+- code: OAP-004
+  name: CodeLoad
+  summary: OpenAPI document fails to load in kin-openapi for a reason other than YAML syntax or a $ref
+  legacy: OA-LOAD
+  explain: |
+    kin-openapi rejected the structure while loading, for a reason that
+    is neither YAML syntax nor a $ref. The loader's message has no
+    position, so the diagnostic is placed at the file.
+  example:
+    bad: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths:
+        /users:
+          get:
+            operationId: ListUsers
+            parameters:
+              - name: q
+                in: query
+                schema: {type: string}
+                content: {application/json: {schema: {type: string}}}
+            responses:
+              "200": {description: ok}
+    good: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths:
+        /users:
+          get:
+            operationId: ListUsers
+            parameters:
+              - name: q
+                in: query
+                schema: {type: string}
+            responses:
+              "200": {description: ok}
+  fix: Read the message and search the file for the element it names; here keep only one of schema and content on the parameter.
+
+- code: OAP-005
+  name: CodeVersion
+  summary: OpenAPI document declares an openapi version other than 3.1.0, or none
+  explain: |
+    yongol reads OpenAPI 3.1.0 only, and the version is the document's own
+    openapi field (manifest.yaml has no version key). It is read before
+    kin-openapi loads the file, so a document written for another version
+    (3.0.x, 3.1.1, 3.2, Swagger 2.0 with swagger: "2.0" and no openapi
+    field) is not loaded or checked under rules that are not its own:
+    this one diagnostic is the only one for the file. The value must be
+    exactly 3.1.0; openapi: 3.1 is another value.
+  example:
+    bad: |
+      openapi: 3.0.3
+      info: {title: Shop, version: "1"}
+      paths: {}
+    good: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths: {}
+  fix: 'Write openapi: 3.1.0 as the first key. A 3.0 document also needs its 3.0-only forms rewritten: nullable: true becomes a type list such as type: [string, "null"], and a boolean exclusiveMinimum/exclusiveMaximum becomes the bound itself (exclusiveMinimum: 0).'
+
+- code: OAV-001
+  name: CodeSpec
+  summary: OpenAPI document element breaks the OpenAPI 3.1 specification (kin-openapi T.Validate error)
+  legacy: OA-SPEC
+  explain: |
+    The document loaded but kin-openapi's own validation (T.Validate),
+    run with OpenAPI 3.1 and JSON Schema 2020-12 semantics, rejects it. Each problem is one diagnostic at the element it is about;
+    a broken shared schema is reported once, not under every operation
+    that uses it.
+  example:
+    bad: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths:
+        /users:
+          get:
+            operationId: ListUsers
+            responses:
+              "200": {}
+    good: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths:
+        /users:
+          get:
+            operationId: ListUsers
+            responses:
+              "200": {description: ok}
+  fix: 'Follow OpenAPI 3.1 at the reported element: every response needs a description, paths start with /, path parameters are declared with in: path and required: true, operationIds are unique, security names a scheme in components.securitySchemes, a schema type is a JSON Schema type name or a list of them (type: [string, "null"] for a nullable value), and exclusiveMinimum/exclusiveMaximum are numbers.'
+
+- code: OAV-002
+  name: CodeUnknownExtension
+  summary: OpenAPI document has an unknown x-yongol* extension key, or x-yongol-token-type outside an operation
+  legacy: OA-UNKNOWN-EXTENSION
+  explain: |
+    yongol reads one extension, x-yongol-token-type, on an operation. Any
+    other key starting with x-yongol, or x-yongol-token-type on another
+    element (path item, schema, document root), is reported rather than
+    ignored. Other x-* keys are the author's own and are left alone.
+  example:
+    bad: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths:
+        /login/mfa:
+          x-yongol-token-type: mfa_pending
+          post:
+            operationId: VerifyMfa
+            responses:
+              "200": {description: ok}
+    good: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths:
+        /login/mfa:
+          post:
+            operationId: VerifyMfa
+            x-yongol-token-type: mfa_pending
+            responses:
+              "200": {description: ok}
+  fix: Put x-yongol-token-type on the operation (get, post, ...). Rename any other x-yongol* key to a plain x-* key if it is your own note, or remove it.
+
+- code: OAV-003
+  name: CodePathParamRepeat
+  summary: OpenAPI path names one {parameter} twice (/a/{id}/b/{id})
+  legacy: O-1
+  explain: |
+    A path template names each parameter once. kin-openapi compares the
+    set of names of a path with its parameters and lets a repeated name
+    pass; the generated handler then gets two arguments of one name and
+    the router two wildcards of one name. The diagnostic sits at the path
+    key, once per repeated name.
+  example:
+    bad: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths:
+        /teams/{id}/members/{id}:
+          get:
+            operationId: GetMember
+            parameters:
+              - {name: id, in: path, required: true, schema: {type: string}}
+            responses:
+              "200": {description: ok}
+    good: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths:
+        /teams/{teamID}/members/{memberID}:
+          get:
+            operationId: GetMember
+            parameters:
+              - {name: teamID, in: path, required: true, schema: {type: string}}
+              - {name: memberID, in: path, required: true, schema: {type: string}}
+            responses:
+              "200": {description: ok}
+  fix: Give every path parameter its own name (/teams/{teamID}/members/{memberID}) and declare each one.
+
+- code: OAV-004
+  name: CodePathParamConflict
+  summary: two OpenAPI paths of one HTTP method put differently named {parameters} in the same place (/users/{id} and /users/{userId}/posts)
+  legacy: O-2
+  explain: |
+    The generated gin router keeps one tree per HTTP method, and one place
+    of a tree holds one parameter name. Two paths of one method that share
+    their leading segments and then put {id} and {userId} (or {id} and
+    {ID}) in the same place make the server panic at startup. Paths that
+    part at a literal segment, or where one has a literal and the other a
+    parameter (/users/me and /users/{id}), do not conflict. Paths equal up
+    to the parameter names are kin-openapi's conflicting paths (OAV-001).
+    The diagnostic sits at the later path key.
+  example:
+    bad: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths:
+        /users/{id}:
+          get:
+            operationId: GetUser
+            parameters:
+              - {name: id, in: path, required: true, schema: {type: string}}
+            responses:
+              "200": {description: ok}
+        /users/{userId}/posts:
+          get:
+            operationId: ListUserPosts
+            parameters:
+              - {name: userId, in: path, required: true, schema: {type: string}}
+            responses:
+              "200": {description: ok}
+    good: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths:
+        /users/{id}:
+          get:
+            operationId: GetUser
+            parameters:
+              - {name: id, in: path, required: true, schema: {type: string}}
+            responses:
+              "200": {description: ok}
+        /users/{id}/posts:
+          get:
+            operationId: ListUserPosts
+            parameters:
+              - {name: id, in: path, required: true, schema: {type: string}}
+            responses:
+              "200": {description: ok}
+  fix: Use one parameter name in that place in every path of the method (rename {userId} to {id}, or the other way).
+
+- code: OAV-005
+  name: CodeRequiredUndeclared
+  summary: OpenAPI schema lists a name in required that no property declares
+  legacy: O-6
+  explain: |
+    Every name in a schema's required list names a property of the schema:
+    its own properties, those of its allOf members, or for a member of
+    allOf, oneOf or anyOf those of the schema it sits in. kin-openapi does
+    not compare the two lists, and a misspelt or renamed property leaves a
+    required name nothing generates. A schema without any property (a bare
+    constraint fragment) is not checked. The diagnostic sits at the
+    required item.
+  example:
+    bad: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths: {}
+      components:
+        schemas:
+          User:
+            type: object
+            required: [name, emial]
+            properties:
+              name: {type: string}
+              email: {type: string, format: email}
+    good: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths: {}
+      components:
+        schemas:
+          User:
+            type: object
+            required: [name, email]
+            properties:
+              name: {type: string}
+              email: {type: string, format: email}
+  fix: Declare the name under properties, or take it out of required; check the spelling of both.
+
+- code: OAV-006
+  name: CodeErrorBodyMissing
+  summary: OpenAPI error response (4xx, 5xx, 4XX, 5XX or default) has no application/json body schema
+  legacy: O-5
+  explain: |
+    The generated server answers every error status with the JSON body
+    {code, error, details?} (failure()). A response an operation declares
+    for an exact status from 400 to 599, for the range 4XX or 5XX, or as
+    default, therefore has content application/json with a schema. Without
+    one the generated server takes the status as undeclared and writes the
+    JSON body outside the response types, so the contract says no body and
+    the answer has one. A response that is a $ref is checked under each
+    operation that uses it. The diagnostic sits at the response. A TANGDOWN
+    rejection (error Response) with that status would also be OATGV-004,
+    but the OpenAPI ↔ TANGDOWN cross check runs only on an OpenAPI document
+    without check diagnostics, so the response gets OAV-006 alone.
+  example:
+    bad: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths:
+        /users/{id}:
+          get:
+            operationId: GetUser
+            parameters:
+              - {name: id, in: path, required: true, schema: {type: string}}
+            responses:
+              "200": {description: ok}
+              "404": {description: not found}
+    good: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths:
+        /users/{id}:
+          get:
+            operationId: GetUser
+            parameters:
+              - {name: id, in: path, required: true, schema: {type: string}}
+            responses:
+              "200": {description: ok}
+              "404":
+                description: not found
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Error"}
+      components:
+        schemas:
+          Error:
+            type: object
+            required: [code, error]
+            properties:
+              code: {type: string}
+              error: {type: string}
+  fix: 'Give the response content: application/json with a schema, e.g. schema: {$ref: "#/components/schemas/Error"}, an object with code and error as required strings.'
+
+- code: OAV-007
+  name: CodeErrorBodyFields
+  summary: OpenAPI error response body schema does not hold code and error as required string properties
+  legacy: XOE-01
+  explain: |
+    The JSON error body the generated server sends is {code, error,
+    details?}, and the answer is fitted to the response type built from
+    the declared schema, which drops a field it does not declare. The
+    application/json schema of every error response (4xx, 5xx, 4XX, 5XX,
+    default; a $ref is followed, allOf members count) therefore declares
+    code and error as type string and lists both in required. details is
+    not required. A schema shared by several responses is reported once
+    per field, at the schema when the property is missing and at the
+    property otherwise. A response without a JSON schema is OAV-006's and
+    is not checked here.
+  example:
+    bad: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths:
+        /users/{id}:
+          get:
+            operationId: GetUser
+            parameters:
+              - {name: id, in: path, required: true, schema: {type: string}}
+            responses:
+              "200": {description: ok}
+              "404":
+                description: not found
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Error"}
+      components:
+        schemas:
+          Error:
+            type: object
+            properties:
+              message: {type: string}
+    good: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths:
+        /users/{id}:
+          get:
+            operationId: GetUser
+            parameters:
+              - {name: id, in: path, required: true, schema: {type: string}}
+            responses:
+              "200": {description: ok}
+              "404":
+                description: not found
+                content:
+                  application/json:
+                    schema: {$ref: "#/components/schemas/Error"}
+      components:
+        schemas:
+          Error:
+            type: object
+            required: [code, error]
+            properties:
+              code: {type: string}
+              error: {type: string}
+              message: {type: string}
+  fix: 'Declare code and error as {type: string} under the properties of the schema and list both in required.'
+
+- code: OAV-008
+  name: CodeOperationIDApps
+  summary: two apps declare the same OpenAPI operationId (yongol/<a>/api/openapi.yaml and yongol/<b>/api/openapi.yaml)
+  explain: |
+    Every app has its own OpenAPI document, yongol/<app>/api/openapi.yaml,
+    and one backend serves them all. An operationId names the generated
+    handler and the op of the features catalog, so it is declared by one
+    app only. This is a cross-app rule (CheckApps), not a rule of one
+    document: the first app in name order keeps the name, and every
+    operation of a later app that repeats it is reported at its
+    operationId. The example is two files, separated by ---.
+  example:
+    bad: |
+      # yongol/admin/api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: Admin, version: "1"}
+      paths:
+        /users:
+          get:
+            operationId: ListUsers
+            responses:
+              "200": {description: ok}
+      ---
+      # yongol/public/api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: Public, version: "1"}
+      paths:
+        /users:
+          get:
+            operationId: ListUsers
+            responses:
+              "200": {description: ok}
+    good: |
+      # yongol/admin/api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: Admin, version: "1"}
+      paths:
+        /users:
+          get:
+            operationId: AdminListUsers
+            responses:
+              "200": {description: ok}
+      ---
+      # yongol/public/api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: Public, version: "1"}
+      paths:
+        /users:
+          get:
+            operationId: ListUsers
+            responses:
+              "200": {description: ok}
+  fix: Rename the operation in one of the apps so that every operationId is declared by one app (and rename its features op to match).
+
+- code: OAL-001
+  name: CodePasswordMinLength
+  summary: OpenAPI request body password field has no minLength
+  legacy: XOO-71
+  explain: |
+    A string field of a request body that holds a password (format:
+    password, or a name ending in password: password, newPassword,
+    current_password) sets minLength, so the generated validation rejects
+    a short password before the handler. Lint: a login form may take any
+    length on purpose.
+  example:
+    bad: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths:
+        /signup:
+          post:
+            operationId: Signup
+            requestBody:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      newPassword: {type: string}
+            responses:
+              "201": {description: created}
+    good: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths:
+        /signup:
+          post:
+            operationId: Signup
+            requestBody:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      newPassword: {type: string, minLength: 8}
+            responses:
+              "201": {description: created}
+  fix: 'Set minLength on the field (e.g. minLength: 8).'
+
+- code: OAL-002
+  name: CodeEmailFormat
+  summary: 'OpenAPI request body email field has no format: email'
+  legacy: XOO-72
+  explain: |
+    A string field of a request body whose name ends in email (email,
+    newEmail, contact_email) says format: email, so the generated
+    validation rejects a malformed address before the handler. Fields
+    that only mention email elsewhere in the name (emailVerified) are not
+    addresses and are not checked.
+  example:
+    bad: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths:
+        /signup:
+          post:
+            operationId: Signup
+            requestBody:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      email: {type: string}
+            responses:
+              "201": {description: created}
+    good: |
+      openapi: 3.1.0
+      info: {title: Shop, version: "1"}
+      paths:
+        /signup:
+          post:
+            operationId: Signup
+            requestBody:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      email: {type: string, format: email}
+            responses:
+              "201": {description: created}
+  fix: 'Add format: email to the field.'

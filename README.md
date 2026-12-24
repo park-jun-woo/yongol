@@ -7,7 +7,7 @@
 
 이 저장소 자체가 용골로 만든 CLI 프로젝트다. 예를 들어 `check`가 받는 인자는 [OpenCLI 계약](yongol/cli/api/opencli.yaml)에, 수행할 작업은 [기능 목록](yongol/cli/features.yaml)에, 실행 순서와 실패 조건은 [Check.md](yongol/cli/services/project/Check.md)와 [Diagnostics.md](yongol/cli/services/project/Diagnostics.md)에 있다. 용골은 이 명세들로 자신의 Go 소스를 다시 생성한다.
 
-v1.0.2부터 모든 프로젝트에서 `metadata.version`이 필수다. 기존 명세의 `metadata`에 프로젝트의 실제 버전을 문자열로 추가한다. v1.0.1은 이 필드를 인식하지 못하므로 용골과 용골코어를 함께 v1.1.0으로 업데이트한다.
+v1.0.2부터 모든 프로젝트에서 `metadata.version`이 필수다. 기존 명세의 `metadata`에 프로젝트의 실제 버전을 문자열로 추가한다. v1.0.1은 이 필드를 인식하지 못하므로 v1.1.0으로 업데이트한다. v1.1.0부터 Go 엔진이 이 저장소에 들어 있다. 별도 저장소인 yongolcore는 v1.0.x에만 쓴다.
 
 ## 첫 프로젝트
 
@@ -45,7 +45,7 @@ yongl gen yongol artifacts
 | style | `<app>/style.css` | Tailwind CSS v4 토큰과 클래스 |
 | hurl | `<app>/tests/*.hurl` | HTTP 시험 |
 
-`backend.module`을 선언하면 Go 백엔드를 생성한다. 기본 컨트롤러는 Gin이고, 이 저장소처럼 `backend.controller: opencli`를 지정하면 Cobra CLI를 만든다. 생성 과정에서 사용자 Go 코드와 Hurl 시험을 복사하고 생성한 백엔드에서 `go mod tidy`를 실행한다.
+`backend.module`을 선언하면 Go 백엔드를 생성한다. 기본 컨트롤러는 Gin이고, 이 저장소처럼 `backend.controller: opencli`를 지정하면 Cobra CLI를 만든다. 두 계약을 함께 쓰려면 `backend.controller: [openapi, opencli]`로 적고 명령 하나의 업무에서 `yongol/serve`의 `Run`을 불러 서버를 띄운다. 생성 과정에서 사용자 Go 코드와 Hurl 시험을 복사하고 생성한 백엔드에서 `go mod tidy`를 실행한다.
 
 OpenCLI 템플릿을 `extends`로 상속할 때 `manifest.yaml`에 `metadata: {name: tsma, version: "0.8.0"}`을 지정하면 생성한 CLI의 `tsma --version`이 `0.8.0`을 표시한다. 모든 프로젝트가 `metadata.version`을 명시해야 한다. 생략하거나 공백만 쓰면 MFV-003으로 거부한다. 독립 OpenCLI와 OpenAPI의 계약 버전은 각각 `info.version`에 둔다.
 
@@ -76,22 +76,67 @@ yongl explain FTP-002
 
 ## 소스에서 설치
 
-첫 빌드에는 [yongolcore](https://github.com/park-jun-woo/yongolcore)의 생성기가 필요하다. Go 1.27.4 이상과 cgo용 C 컴파일러를 준비한다. 로컬 의존성의 Go 요구 버전도 확인한다. 예를 들어 현재 `tangast/go`에는 Go 1.27.5가 필요하다.
+이 저장소 하나만 있으면 된다. Go 1.27.5 이상과 cgo용 C 컴파일러를 준비한다. 의존 모듈은 [go.mod](yongol/cli/custom/go.mod)에 적힌 릴리즈 버전을 내려받으므로 첫 빌드에는 네트워크가 필요하다.
 
-1. 같은 상위 폴더에 `park-jun-woo/`와 `tangine/`를 둔다. 전자에 이 저장소와 `yongolcore`, [stml](https://github.com/park-jun-woo/stml)을, 후자에 [go.mod](https://github.com/park-jun-woo/yongolcore/blob/HEAD/go.mod)의 로컬 `replace`가 가리키는 저장소들을 받는다.
-2. `yongolcore/`에서 [최초 부트스트랩](https://github.com/park-jun-woo/yongolcore#최초-부트스트랩)을 따른다. 의존성이 더 높은 Go 버전을 요구하면 해당 버전으로 전환한다. 첫 `go run`에서 모듈 갱신을 요구하면 아래처럼 임시 모듈 파일로 실행한다.
+설치된 `yongl` 없이 시작한다. 아래 명령은 Bash에서 저장소 루트를 기준으로 실행한다. 엔진 소스로 첫 CLI를 만들고, 그 CLI로 같은 명세를 검사하고 다시 생성한 뒤 두 백엔드가 같은지 확인한다.
 
-   ```sh
-   export GOTOOLCHAIN=go1.27.5
-   cp go.mod go.sum "$seed/"
-   go run -modfile="$seed/go.mod" -mod=mod "$seed/main.go" "$seed/artifacts"
-   ```
+```sh
+set -eu
+export GOWORK=off
+repo=$PWD
+seed=$(mktemp -d)
+cat > "$seed/main.go" <<'GO'
+package main
 
-3. 부트스트랩 검증 후 같은 셸에서 `(cd "$seed/next/backend" && go install ./cmd/yongl)`을 실행한다. Go 설치 경로를 `PATH`에 추가하고 `yongl --version`을 확인한다.
+import (
+    "os"
+
+    "github.com/park-jun-woo/yongol/pkg/generate"
+    "github.com/park-jun-woo/yongol/pkg/tangdown"
+    "github.com/park-jun-woo/yongol/pkg/yongol"
+)
+
+func main() {
+    project := yongol.ParseAll(os.Args[1])
+    issues := project.ParseDiagnostics
+    for _, app := range project.Apps {
+        if app.Services != nil {
+            issues = append(issues, tangdown.CheckFuncs(app.Services, project.Custom)...)
+        }
+    }
+    issues = append(issues, generate.Check(project)...)
+    if len(issues) != 0 { panic(issues[0].String()) }
+    if err := generate.Generate(project, os.Args[2]); err != nil { panic(err) }
+}
+GO
+(cd yongol/cli/custom && go run "$seed/main.go" "$repo/yongol" "$seed/first")
+(cd "$seed/first/backend" && go mod tidy && go build -o ../yongl ./cmd/yongl)
+"$seed/first/yongl" check "$repo/yongol"
+"$seed/first/yongl" gen "$repo/yongol" "$seed/next"
+diff -r "$seed/first/backend" "$seed/next/backend"
+(cd "$seed/next/backend" && go build -o ../yongl ./cmd/yongl)
+"$seed/next/yongl" --version
+```
+
+임시 폴더 경로는 `$seed`에 남는다. 설치하려면 같은 셸에서 `(cd "$seed/next/backend" && go install ./cmd/yongl)`을 실행하고 Go 설치 경로를 `PATH`에 추가한다.
 
 ## 용골 자체를 변경할 때
 
-명령 동작은 [project](yongol/cli/services/project/), 도움말과 진단 안내는 [reference](yongol/cli/services/reference/)에서 찾는다. 이 저장소의 TANGDOWN은 [manifest](yongol/manifest.yaml)의 `tangdown: ko`을 따른다. 파싱, 검사와 생성은 형제 저장소의 `yongolcore/cli` 참조를 통해 호출한다.
+이 저장소는 다른 용골 프로젝트와 같은 구조를 쓴다. Go 엔진은 [custom/pkg](yongol/cli/custom/pkg/)에 있고, 명령별 TANGDOWN이 `consumer/pkg/cli`로 참조한다. `gen`은 엔진 소스를 생성한 백엔드의 `pkg/`로 복사하므로 별도 엔진 저장소가 필요 없다.
+
+| 경로 | 내용 |
+|---|---|
+| [services/project](yongol/cli/services/project/) | 명령별 업무 |
+| [services/reference](yongol/cli/services/reference/) | 도움말과 진단 안내 |
+| [services/check](yongol/cli/services/check/) | 엔진의 검사 순서와 생성 허용 조건 |
+| `services/<명세>` | 진단 코드별 사안 |
+| [custom/pkg/cli](yongol/cli/custom/pkg/cli/) | 명령이 부르는 호스트 함수 |
+| [custom/pkg/yongol](yongol/cli/custom/pkg/yongol/) | 명세 읽기와 Go 패키지 연결 |
+| [custom/pkg/generate](yongol/cli/custom/pkg/generate/) | 코드 생성기와 템플릿 |
+| [custom/pkg/ground](yongol/cli/custom/pkg/ground/) | `services/check`가 부르는 호스트 함수 |
+| [custom/pkg/internal/cli_test](yongol/cli/custom/pkg/internal/cli_test/) | 자가생성과 명령별 시험 |
+
+각 패키지의 설계 기준은 [pkg/README.md](yongol/cli/custom/pkg/README.md)에 있다. `custom/go.mod`의 모듈 이름은 [manifest](yongol/manifest.yaml)의 `backend.module`과 같아야 한다. 그래야 같은 import 경로가 `custom/`과 생성한 백엔드에서 모두 맞는다. 이 저장소의 TANGDOWN은 manifest의 `tangdown: ko`를 따른다.
 
 ```sh
 yongl check yongol
@@ -101,7 +146,18 @@ yongl gen yongol artifacts
 ./artifacts/yongl check yongol
 ```
 
-생성 모듈은 로컬 소스 경로를 참조한다. 저장소를 옮기면 다시 생성하고 빌드한다. 자기 재생성 시험은 같은 환경에서 연속으로 생성한 Go 소스와 모듈 파일을 비교한다.
+엔진 시험은 `yongol/cli/custom/`에서 돌린다. 생성한 백엔드에는 `testdata`를 복사하지 않으므로 그곳에서는 자료를 읽는 시험이 실패한다. `TestSelfHost`는 세 세대를 연속으로 생성해 파일을 비교한다. 명령별 시험은 `artifacts/yongl`을 쓰고, 이 파일이 없으면 건너뛴다. 다른 실행 파일은 절대 경로로 지정한다.
+
+```sh
+cd yongol/cli/custom
+GOWORK=off go test -p 4 -count=1 ./...
+GOWORK=off go vet -p 4 ./...
+GOWORK=off go test -count=1 ./pkg/internal/cli_test -args /absolute/path/to/yongl
+```
+
+`services/check`를 바꾸면 엔진이 쓰는 생성 코드도 갱신한다. `yongl gen` 뒤에 `artifacts/backend/internal/tangdown/cli/services/check/`의 Go 파일을 `yongol/cli/custom/pkg/internal/check/`에 같은 배치로 복사한다.
+
+용골은 공개된 `tangine`, `tang*`, `stml` 모듈로 빌드한다. 사용자 프로젝트가 로컬 소스를 써야 하면 `<app>/custom/go.mod`에 버전 없는 `replace`로 경로를 적는다. 생성한 `go.mod`가 이 경로를 이어받는다.
 
 ## 에이전트 스킬
 

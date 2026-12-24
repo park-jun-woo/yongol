@@ -1,0 +1,91 @@
+/*
+ * Converted from nisabit web/src/styles/tokens.css (semantic tokens) and the
+ * main components of app.css. The raw layer (--gold-*, --neutral-*) is
+ * folded into the semantic tokens: the subset keeps one literal layer.
+ *
+ * --space-1..8 (4px grid)  -> Tailwind's --spacing: 0.25rem (p-1 .. p-16)
+ * --text-sm/md/lg/xl       -> --text-sm/md/lg/xl
+ * --leading-*, --weight-*  -> --leading-*, --font-weight-*
+ * --width-auth/page/shell  -> --container-auth/page/shell (max-w-auth)
+ * --control-height 3rem    -> h-12 / min-h-12
+ * --duration-fast 120ms    -> duration-120 (duration is not a theme namespace)
+ * .button--primary (BEM)   -> .button-primary (kebab-case, combined with .button)
+ */
+@import "tailwindcss";
+
+@theme {
+  --color-*: initial;
+  --color-canvas: #F7F6F3;
+  --color-surface: #FFFFFF;
+  --color-surface-hover: #EFEDE8;
+  --color-ink: #1C1B17;
+  --color-ink-secondary: #3D3A34;
+  --color-muted: #5F5C53;
+  --color-border: #E4E2DD;
+  --color-border-control: #888477;
+  --color-primary: #FDB801;
+  --color-primary-hover: #EBAA00;
+  --color-primary-active: #E0A300;
+  --color-on-primary: #1C1B17;
+  --color-accent-text: #7A5900;
+  --color-accent-text-hover: #5C4300;
+  --color-ring: #7A5900;
+  --color-notice-surface: #FFF4D6;
+  --color-notice-ink: #7A5900;
+  --color-danger: #B42318;
+  --color-danger-hover: #8F1A11;
+  --color-on-danger: #FFFFFF;
+  --color-danger-surface: #FDECEA;
+  --color-success: #1E6B3A;
+  --color-success-surface: #E8F4EC;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+  --leading-body: 1.6;
+  --leading-heading: 1.35;
+  --font-weight-regular: 400;
+  --font-weight-strong: 600;
+  --font-weight-brand: 700;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  --container-auth: 26rem;
+  --container-page: 40rem;
+  --container-shell: 64rem;
+
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@layer components {
+  .page-body { @apply bg-canvas text-ink font-sans text-md leading-body font-regular; }
+  .site-header { @apply bg-surface border-b border-border; }
+  .site-header-inner { @apply mx-auto flex min-h-16 max-w-shell items-center px-4; }
+  .brand { @apply font-brand text-lg text-ink hover:text-accent-text; }
+  .card { @apply rounded-lg border border-border bg-surface p-8; }
+  .auth { @apply mx-auto max-w-auth; }
+  .page { @apply mx-auto max-w-page; }
+  .page-title { @apply text-xl font-strong leading-heading text-ink; }
+  .lead { @apply mt-2 text-muted; }
+  .link { @apply text-accent-text underline hover:text-accent-text-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .alert { @apply flex items-start gap-3 rounded-md border px-4 py-3 text-ink; }
+  .alert-danger { @apply border-danger bg-danger-surface text-ink; }
+  .alert-success { @apply border-success bg-success-surface text-ink; }
+  .alert-notice { @apply border-primary bg-notice-surface text-notice-ink; }
+  .field-label { @apply text-sm font-strong text-ink-secondary; }
+  .field-message-error { @apply text-sm text-danger; }
+  .input { @apply h-12 w-full min-w-0 rounded-md border border-border-control bg-surface px-3 text-md text-ink transition-colors duration-120 ease-out hover:border-ink-secondary aria-invalid:border-danger; }
+  .button { @apply inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-md border border-transparent px-6 text-md font-strong select-none transition-colors duration-120 ease-out disabled:cursor-not-allowed disabled:opacity-55; }
+  .button-block { @apply w-full; }
+  .button-primary { @apply bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-active; }
+  .button-secondary { @apply border-border-control bg-surface text-ink hover:bg-surface-hover; }
+  .button-ghost { @apply min-h-11 px-3 bg-transparent text-ink hover:bg-surface-hover; }
+  .button-danger { @apply bg-danger text-on-danger hover:bg-danger-hover; }
+  .button-danger-outline { @apply border-danger bg-surface text-danger hover:bg-danger-surface; }
+  .success-text { @apply text-success; }
+  .canvas-text { @apply text-sm text-ink-secondary; }
+}

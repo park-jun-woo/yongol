@@ -1,0 +1,42 @@
+/*
+ * Converted from the DESIGN.md example of the legacy manual
+ * (yongol manual-for-ai.md, "DESIGN.md (Design Token SSOT)").
+ *
+ * front matter -> @theme:
+ *   colors.primary/danger   -> --color-primary, --color-danger
+ *   typography.heading      -> --font-heading, --text-heading (+ --line-height, --font-weight)
+ *   spacing.sm/md           -> --spacing-sm, --spacing-md (p-sm, gap-md)
+ *   rounded.sm              -> --radius-sm
+ * components.Button -> one class per variant and per size: the variant
+ * classes carry base + default size, the size classes come later in the
+ * layer and win over the default size.
+ * name/version -> manifest metadata (not CSS).
+ */
+@import "tailwindcss";
+
+@theme {
+  --color-*: initial;
+  --color-primary: #3B82F6;
+  --color-danger: #EF4444;
+  --color-secondary: #E5E7EB;
+  --color-white: #FFFFFF;
+  --color-black: #000000;
+
+  --font-heading: "Inter", sans-serif;
+  --text-heading: 2rem;
+  --text-heading--line-height: 1.2;
+  --text-heading--font-weight: 700;
+
+  --spacing-sm: 8px;
+  --spacing-md: 16px;
+  --radius-sm: 4px;
+}
+
+@layer components {
+  .heading { @apply font-heading text-heading; }
+  .btn-primary { @apply inline-flex items-center justify-center rounded-sm h-10 px-md bg-primary text-white; }
+  .btn-secondary { @apply inline-flex items-center justify-center rounded-sm h-10 px-md bg-secondary text-black; }
+  .btn-danger { @apply inline-flex items-center justify-center rounded-sm h-10 px-md bg-danger text-white; }
+  .btn-sm { @apply h-8 px-sm; }
+  .btn-md { @apply h-10 px-md; }
+}

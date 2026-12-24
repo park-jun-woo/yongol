@@ -1,0 +1,291 @@
+# Diagnostic codes of the TANGDOWN ↔ Manifest cross check: the single source
+# of the code constants (codes_gen.go), the summaries, the explain text and
+# each rule's basis. V = validate (check). The rules read only the TANGDOWN
+# documents of one app (yongol/<app>/services/**/*.md) and the manifest
+# claims, roles and built-in backend blocks (yongol/manifest.yaml
+# backend.auth.claims, roles, session:, cache:, file:);
+# rules.go pairs each code with its detector.
+#
+# Each example holds both SSOTs in one string, one file after another:
+# a line "=== <path>" starts the file at that path. manifest.yaml is the
+# manifest; services/<table>.md (under yongol/<app>/) is a resource
+# document and services/<feature>/<Op>.md a flow document.
+
+- code: TGMFV-001
+  summary: context path 맥락["current-claim"]["x"] reads a claim that backend.auth.claims does not declare (x is no claim key in kebab-case)
+  legacy: XNP-53, XNS-49
+  explain: |
+    The generated server fills 맥락["current-claim"] from the verified
+    token with the claims backend.auth.claims declares, each under the
+    kebab-case form of its key (claim ID: id:int64 → 맥락["current-claim"]["id"],
+    userId → user-id). A path 맥락["current-claim"]["x"] whose x is no
+    such key always reads nothing. Rule and do arguments are read at any
+    depth (object fields and array elements too). Nothing is judged when
+    the manifest has no backend.auth. The diagnostic is at the path.
+  example:
+    bad: |
+      === manifest.yaml
+      roles:
+        - id: member
+          desc: 회원
+      backend:
+        auth:
+          type: jwt
+          secret_env: JWT_SECRET
+          user_table: users
+          claims:
+            ID: id:int64
+            Role: role:string
+      === services/posts.md
+      # 판매글
+
+      ## tangdown:주제
+      - 이 문서는 `services` 의 `posts` 이다
+
+      ## tangdown:참조
+      - `policy` 는 `tangstd/policy` 에서 참조한다
+
+      ## tangdown:규칙
+      - `회원` 은 {user: 맥락["current-claim"], user-role: 맥락["current-claim"]["user-role"], role: "member"} 을 기준으로 하는 `policy`.`IsInRole` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `회원 접근` 의 경우에
+        1. `회원` 은 일반 규칙이다
+    good: |
+      === manifest.yaml
+      roles:
+        - id: member
+          desc: 회원
+      backend:
+        auth:
+          type: jwt
+          secret_env: JWT_SECRET
+          user_table: users
+          claims:
+            ID: id:int64
+            Role: role:string
+      === services/posts.md
+      # 판매글
+
+      ## tangdown:주제
+      - 이 문서는 `services` 의 `posts` 이다
+
+      ## tangdown:참조
+      - `policy` 는 `tangstd/policy` 에서 참조한다
+
+      ## tangdown:규칙
+      - `회원` 은 {user: 맥락["current-claim"], user-role: 맥락["current-claim"]["role"], role: "member"} 을 기준으로 하는 `policy`.`IsInRole` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `회원 접근` 의 경우에
+        1. `회원` 은 일반 규칙이다
+  fix: Read the kebab-case key of a declared claim, or declare the claim in backend.auth.claims.
+  except:
+    - the manifest has no backend.auth
+  why: "TANGDOWN TGMFV001.md — 인자를 펼쳐 current-claim 경로마다 둘째 단계가 클레임 키 kebab 집합에 있는지 본다"
+  basis: "구 yongol XNP-53(Rego input.claims.<키>가 manifest 클레임에 없음)과 XNS-49(SSaC currentUser.<필드>가 클레임에 없음)를 한 코드로 합쳤다. 새 구조에서 둘은 모두 맥락[\"current-claim\"] 하나이고, 생성 서버는 선언한 클레임만 그 키의 kebab 꼴로 넣으므로(generate auth_for.go, auth.go.tmpl verify) 선언 밖 키는 늘 비어 권한 판정·쿼리 매개변수가 조용히 빈 값을 받는다. tangdown.Set.References는 최상위 인자만 내므로 객체·배열 안 경로도 직접 펼쳐 본다."
+
+- code: TGMFV-002
+  summary: rule using policy.IsInRole names a role literal that is neither in the manifest roles nor a reserved role (guest, signed, admin)
+  legacy: XNP-63
+  explain: |
+    A rule that uses IsInRole of tangstd/policy holds when the user's role
+    equals its role argument. When that argument is a string literal it
+    must be a role the manifest knows: an id of the root roles or a
+    reserved role (guest, signed, admin). Any other role is never given to
+    a user, so the rule never holds. A role read from the context is not
+    judged. The diagnostic is at the role value.
+  example:
+    bad: |
+      === manifest.yaml
+      roles:
+        - id: member
+          desc: 회원
+      backend:
+        auth:
+          type: jwt
+          secret_env: JWT_SECRET
+          user_table: users
+          claims:
+            ID: id:int64
+            Role: role:string
+      === services/posts.md
+      # 판매글
+
+      ## tangdown:주제
+      - 이 문서는 `services` 의 `posts` 이다
+
+      ## tangdown:참조
+      - `policy` 는 `tangstd/policy` 에서 참조한다
+
+      ## tangdown:규칙
+      - `직원` 은 {user: 맥락["current-claim"], user-role: 맥락["current-claim"]["role"], role: "staff"} 을 기준으로 하는 `policy`.`IsInRole` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `직원 접근` 의 경우에
+        1. `직원` 은 일반 규칙이다
+    good: |
+      === manifest.yaml
+      roles:
+        - id: member
+          desc: 회원
+        - id: staff
+          desc: 직원
+      backend:
+        auth:
+          type: jwt
+          secret_env: JWT_SECRET
+          user_table: users
+          claims:
+            ID: id:int64
+            Role: role:string
+      === services/posts.md
+      # 판매글
+
+      ## tangdown:주제
+      - 이 문서는 `services` 의 `posts` 이다
+
+      ## tangdown:참조
+      - `policy` 는 `tangstd/policy` 에서 참조한다
+
+      ## tangdown:규칙
+      - `직원` 은 {user: 맥락["current-claim"], user-role: 맥락["current-claim"]["role"], role: "staff"} 을 기준으로 하는 `policy`.`IsInRole` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `직원 접근` 의 경우에
+        1. `직원` 은 일반 규칙이다
+  fix: Name a role of the manifest roles, or declare the role there (id, desc).
+  except:
+    - the role argument is read from the context, not written as a string
+  why: "TANGDOWN TGMFV002.md — IsInRole 규칙마다 role 글자가 루트 역할·예약 역할 집합에 있는지 본다"
+  basis: "구 yongol XNP-63(Rego가 비교하는 역할이 manifest 역할에 없음, 오류)을 옮겼다. 새 구조에서 권한 판정은 TANGDOWN 규칙의 policy.IsInRole이고, 역할 어휘는 manifest 루트 roles와 예약 역할(guest·signed·admin)이다. 어휘 밖 역할은 어떤 토큰에도 실리지 않아 그 규칙이 영영 성립하지 않고 그 권한이 조용히 막힌다."
+
+- code: TGMFV-003
+  summary: claims object of auth.IssueToken or auth.RefreshToken writes a key that backend.auth.claims does not declare
+  legacy: XNS-73
+  explain: |
+    IssueToken and RefreshToken of tangstd/auth sign their claims
+    argument into the token as written. The generated server reads back
+    only the declared claims, by their key (the key of "key:type" in
+    backend.auth.claims), into 맥락["current-claim"]. A key of a claims
+    object literal that is no declared key is dropped on every request,
+    and the claim it was meant for stays empty. A claims value read from
+    the context is not judged. Nothing is judged when the manifest has no
+    backend.auth. The diagnostic is at the key.
+  example:
+    bad: |
+      === manifest.yaml
+      roles:
+        - id: member
+          desc: 회원
+      backend:
+        auth:
+          type: jwt
+          secret_env: JWT_SECRET
+          user_table: users
+          claims:
+            ID: id:int64
+            Role: role:string
+      === services/auth/IssueLogin.md
+      # 로그인 토큰
+
+      ## tangdown:주제
+      - 이 문서는 `auth` 의 `IssueLogin` 이다
+
+      ## tangdown:참조
+      - `인증` 은 `tangstd/auth` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+
+      ## tangdown:업무
+      - `IssueLogin` 을 한다면
+        1. {claims: {uid: 맥락["request"]["id"], role: "member"}} 로 `인증`.`IssueToken` 해서 {access-token: 맥락["token"]} 에 쓴다
+        2. {access-token: 맥락["token"]} 로 `response`.`JSON` 한다
+    good: |
+      === manifest.yaml
+      roles:
+        - id: member
+          desc: 회원
+      backend:
+        auth:
+          type: jwt
+          secret_env: JWT_SECRET
+          user_table: users
+          claims:
+            ID: id:int64
+            Role: role:string
+      === services/auth/IssueLogin.md
+      # 로그인 토큰
+
+      ## tangdown:주제
+      - 이 문서는 `auth` 의 `IssueLogin` 이다
+
+      ## tangdown:참조
+      - `인증` 은 `tangstd/auth` 에서 참조한다
+      - `response` 는 `tangstd/response` 에서 참조한다
+
+      ## tangdown:업무
+      - `IssueLogin` 을 한다면
+        1. {claims: {id: 맥락["request"]["id"], role: "member"}} 로 `인증`.`IssueToken` 해서 {access-token: 맥락["token"]} 에 쓴다
+        2. {access-token: 맥락["token"]} 로 `response`.`JSON` 한다
+  fix: Write the claims under the keys backend.auth.claims declares (the key of "key:type"), or declare the claim.
+  except:
+    - the claims argument is read from the context, not written as an object
+    - the manifest has no backend.auth
+  why: "TANGDOWN TGMFV003.md — 토큰 발급 실행마다 claims 객체 키가 클레임 키 집합에 있는지 본다"
+  basis: "구 yongol XNS-73(JWT 내장 함수 @call 입력 키가 클레임 필드가 아님, 오류)을 옮겼다. 새 구조에서 토큰 발급은 TANGDOWN의 tangstd/auth IssueToken·RefreshToken이고 claims 객체 키가 그대로 JWT 키가 된다. 생성 서버의 검증은 선언한 클레임 키만 읽으므로(auth.go.tmpl verify) 다른 키로 쓰면 그 클레임이 모든 요청에서 비어 권한 판정이 늘 실패한다. 구 규칙은 Go 필드 이름을 대조했지만 JWT에 실리는 것은 키라 키를 대조한다."
+
+- code: TGMFV-004
+  summary: "TANGDOWN document refers to tangstd/session, tangstd/cache or tangstd/file, but manifest.yaml has no session:, cache: or file: block for it"
+  legacy: XSA-70, XSA-71, XSA-72
+  explain: |
+    tangstd session, cache and file keep their store in a model the
+    server sets up once (Init) from the manifest block of the same name:
+    session: and cache: give the backend (postgres or memory), file: the
+    storage (s3 or local and its place). A TANGDOWN document that refers to
+    one of these packages (tangdown:참조 `별칭` 는 `tangstd/file` 에서
+    참조한다) while the manifest has no such block has nothing to set the
+    store up from, and every call fails at run time with "model not
+    configured". The diagnostic is at the package path of the reference.
+  example:
+    bad: |
+      === manifest.yaml
+      roles: []
+      === services/forms/GetForm.md
+      # 서식 조회
+
+      ## tangdown:주제
+      - 이 문서는 `forms` 의 `GetForm` 이다
+
+      ## tangdown:참조
+      - `저장소` 는 `tangstd/file` 에서 참조한다
+      - `응답` 은 `tangstd/response` 에서 참조한다
+
+      ## tangdown:업무
+      - `GetForm` 를 한다면
+        1. {key: "forms/a.json"} 로 `저장소`.`Download` 해서 {body: 맥락["body"]} 에 쓴다
+        2. {body: 맥락["body"]} 로 `응답`.`JSON` 한다
+    good: |
+      === manifest.yaml
+      roles: []
+      file:
+        backend: local
+        local: {root: uploads}
+      === services/forms/GetForm.md
+      # 서식 조회
+
+      ## tangdown:주제
+      - 이 문서는 `forms` 의 `GetForm` 이다
+
+      ## tangdown:참조
+      - `저장소` 는 `tangstd/file` 에서 참조한다
+      - `응답` 은 `tangstd/response` 에서 참조한다
+
+      ## tangdown:업무
+      - `GetForm` 를 한다면
+        1. {key: "forms/a.json"} 로 `저장소`.`Download` 해서 {body: 맥락["body"]} 에 쓴다
+        2. {body: 맥락["body"]} 로 `응답`.`JSON` 한다
+  fix: "Declare the session:, cache: or file: block in manifest.yaml with its backend, or stop using the package."
+  except:
+    - other tangstd packages (queue is set up from the features topics, auth from backend.auth)
+  why: "TANGDOWN TGMFV004.md — 문서의 참조마다 경로가 tangstd/session·cache·file인지, 같은 이름 블록이 manifest에 있는지 본다"
+  basis: "구 yongol XSA-70·71·72(SSaC가 session·cache·file을 쓰는데 manifest backend 선언 없음, 오류)를 하나로 옮겼다. 사용자 결정(history 21930, 2026-04-23): 기능이 필요로 하는 manifest 블록이 없으면 generate가 실패하기 전에 validate에서 ERROR. 새 구조에서 쓰임은 TANGDOWN 문서의 tangdown:참조 경로이고, 선언은 루트 manifest의 session:·cache:·file: 블록이다. storage(s3 직접)와 queue는 블록에서 저장소를 받지 않아 넣지 않았다."

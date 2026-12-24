@@ -1,0 +1,1214 @@
+# Diagnostic codes of features.yaml and .yongol: the single source of the
+# code constants (codes_gen.go), the summaries and the explain text.
+# P = parse, V = validate (check), L = lint. The legacy codes FT-03
+# (hash → FTV-020..023), FT-16 and FT-17 were retired before the codes got
+# numbers, so no number is reserved for them.
+
+- code: FTP-001
+  name: CodeRead
+  summary: features catalog is missing, or the catalog file or .yongol exists but cannot be read
+  legacy: FT-P01; Load "not found"
+  explain: |
+    The features catalog (or .yongol) exists but cannot be read, or the
+    catalog is missing. Each app has its own catalog, <specs>/<app>/features.yaml,
+    unless manifest.yaml names another file or a folder in its top-level
+    features key (relative to each app folder); a folder is never found by
+    guessing. A missing .yongol is not an error: it means nothing has been
+    approved yet.
+  fix: "Create <specs>/<app>/features.yaml or fix its permissions. If the catalog is split into a folder or kept elsewhere, name it in manifest.yaml (features: features/, relative to each app folder)."
+
+- code: FTP-002
+  name: CodeSyntax
+  summary: features catalog file or .yongol is not valid YAML (syntax error at the reported line)
+  legacy: FT-P02; Load "parse error"
+  explain: |
+    yaml.v3 could not read the file. The diagnostic has the line yaml.v3
+    reports and column 0.
+  example:
+    bad: |
+      features:
+        - id: post
+          name: [판매글
+    good: |
+      features:
+        - id: post
+          name: 판매글
+  fix: Fix the YAML syntax at the reported line; close brackets and quotes, and indent with spaces only.
+
+- code: FTP-003
+  name: CodeUnknownKey
+  summary: features catalog file or .yongol has a key the schema does not define at that place
+  legacy: FT-P03
+  explain: |
+    The parser never drops input silently. The message lists the keys
+    allowed at that place. The top level has only tables and features; a
+    table has name, has_many, belongs_to and states; a feature has id,
+    name, desc, ops and topics; an op has op, path, desc, data, public,
+    transaction, publish and diagnostics. The old op key "table" was
+    replaced by data. Declare roles at the root of manifest.yaml.
+  example:
+    bad: |
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글을 올린다
+          ops:
+            - op: CreatePost
+              path: POST /posts
+              desc: 판매글을 올린다
+              table: posts
+    good: |
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글을 올린다
+          ops:
+            - op: CreatePost
+              path: POST /posts
+              desc: 판매글을 올린다
+              data: {posts: C}
+  fix: Use only the keys the message lists. An op names its tables in data (table → CRUD letters), not table.
+
+- code: FTP-004
+  name: CodeType
+  summary: value or key in features catalog file or .yongol has a YAML type other than the schema wants
+  legacy: FT-P04
+  explain: |
+    A number or boolean is not turned into a string, and "yes" is not read
+    as true. Keys must be strings too, so a state named 1 must be quoted.
+  example:
+    bad: |
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글을 본다
+          ops:
+            - op: ListPosts
+              path: GET /posts
+              desc: 판매글 목록
+              public: yes
+    good: |
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글을 본다
+          ops:
+            - op: ListPosts
+              path: GET /posts
+              desc: 판매글 목록
+              public: true
+  fix: Write the type the key wants; public is true or false, names and state values are strings (quote numbers such as "1"), ops and has_many are lists, tables, data and states are mappings.
+
+- code: FTP-005
+  name: CodeDuplicate
+  summary: key appears twice in one mapping, or a table is defined in two files of the features catalog
+  legacy: FT-P05
+  explain: |
+    Only the first of the two keys is read. A state written twice under
+    states is the same mistake.
+  example:
+    bad: |
+      tables:
+        posts:
+          name: 판매글
+          name: 게시글
+    good: |
+      tables:
+        posts:
+          name: 판매글
+  fix: Keep one of the two keys.
+
+- code: FTP-006
+  name: CodeMultiDoc
+  summary: features catalog file or .yongol holds more than one YAML document ("---" separator)
+  legacy: FT-P06
+  example:
+    bad: |
+      features: []
+      ---
+      tables: {}
+    good: |
+      features: []
+      tables: {}
+  fix: Remove the "---" separator and merge everything into one document.
+
+- code: FTP-007
+  name: CodeMergeKey
+  summary: features catalog file or .yongol uses the YAML merge key "<<"
+  legacy: FT-P07
+  example:
+    bad: |
+      tables:
+        posts:
+          <<: {name: 판매글}
+    good: |
+      tables:
+        posts:
+          name: 판매글
+  fix: Write the keys out in full; anchors may be used as values, but "<<" merges are not read.
+
+- code: FTP-008
+  name: CodeStatesList
+  summary: tables.<table>.states in features catalog is the old list form, not a map of state to next states
+  legacy: FT-P08
+  explain: |
+    The old format listed the values of the status column. A list has no
+    transitions for a person to approve, so it is not read. The advice
+    spells the same states in the new form with empty next lists.
+  example:
+    bad: |
+      tables:
+        posts:
+          name: 판매글
+          states: [판매중, 예약중, 거래완료]
+    good: |
+      tables:
+        posts:
+          name: 판매글
+          states:
+            판매중: [예약중]
+            예약중: [판매중, 거래완료]
+            거래완료: []
+  fix: Map each state to the states it can move to next, initial state first, and an empty list for a final state. Take the transitions from the state diagram; do not guess them from the list order.
+
+- code: FTP-009
+  name: CodeFolderEmpty
+  summary: features folder and its subfolders contain no .yaml file, so there is no catalog to read
+  explain: |
+    The features path is a folder (a PATH folder without manifest.yaml,
+    or the folder manifest.yaml names in features), but the folder and
+    its subfolders hold no .yaml file, so there is nothing to read. Only
+    the .yaml extension is read; .yml and other files are FTP-012.
+  fix: Put the catalog files (.yaml) in the folder, or point manifest.yaml features at the catalog file.
+
+- code: FTP-010
+  name: CodeFileExt
+  summary: features catalog file (PATH or the file manifest.yaml features names) does not end in .yaml
+  explain: |
+    A features catalog given as a file (the PATH of yongl features check,
+    or the file manifest.yaml names in features) may have any name and
+    place, but its extension must be .yaml, written in lower case. .yml,
+    .YAML and every other extension are refused, so one spelling names
+    every catalog file. The file is not read.
+  fix: Rename the catalog file to end in .yaml (and update manifest.yaml features if it names the file).
+
+- code: FTP-011
+  name: CodeFolderManifest
+  summary: features folder or one of its subfolders contains a manifest.yaml
+  explain: |
+    manifest.yaml is the one reserved file name: a folder holding it is a
+    specs folder, never a features folder. A features folder therefore
+    must not hold manifest.yaml anywhere below it; usually the specs
+    folder (or a folder containing one) was given where the features
+    folder was meant. The manifest.yaml is not read as a catalog file.
+  fix: Give the features folder itself (or the specs folder, whose manifest.yaml names the catalog), or move manifest.yaml out of the features folder.
+
+- code: FTP-012
+  name: CodeFolderStray
+  summary: features folder contains a file that is neither a .yaml catalog file nor an ignored .md file
+  explain: |
+    A features folder is read file by file: every .yaml file in it and in
+    its subfolders, in path order. .md files (notes, a README) are
+    ignored. Any other file (a .yml, a .json, a .YAML with upper-case
+    extension, an editor backup) is not read and is reported, so nothing
+    in the folder is dropped silently. It used to be the lint FTL-008; it
+    is check level now because the folder must hold catalog files only.
+  fix: Rename the file to .yaml if it belongs to the catalog, or move it out of the features folder.
+
+- code: FTV-001
+  summary: op id is used by two ops in the features catalog
+  legacy: FT-01
+  example:
+    bad: |
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: CreatePost, path: POST /posts, desc: 올린다}
+        - id: draft
+          name: 임시글
+          desc: 임시글
+          ops:
+            - {op: CreatePost, path: POST /drafts, desc: 올린다}
+    good: |
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: CreatePost, path: POST /posts, desc: 올린다}
+        - id: draft
+          name: 임시글
+          desc: 임시글
+          ops:
+            - {op: CreateDraft, path: POST /drafts, desc: 올린다}
+  fix: Give every op a unique operationId across the whole file; an op belongs to exactly one feature.
+
+- code: FTV-002
+  summary: two ops in features catalog have the same method and route (path variable names ignored)
+  legacy: FT-02
+  example:
+    bad: |
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: GetPost, path: "GET /posts/{id}", desc: 본다}
+            - {op: ShowPost, path: "GET /posts/{postId}", desc: 본다}
+    good: |
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: GetPost, path: "GET /posts/{id}", desc: 본다}
+  fix: Give each op its own method and route; path variable names do not make two routes different.
+
+- code: FTV-003
+  summary: op id in features catalog is not PascalCase (upper-case letter, then letters and digits)
+  legacy: FT-04
+  example:
+    bad: |
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: create_post, path: POST /posts, desc: 올린다}
+    good: |
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: CreatePost, path: POST /posts, desc: 올린다}
+  fix: Write op as a PascalCase operationId, an upper-case letter then letters and digits (CreatePost).
+
+- code: FTV-004
+  summary: op path in features catalog is not "METHOD /route" (bad method, route segment or path variable)
+  legacy: FT-05
+  explain: |
+    The method is GET, POST, PUT, PATCH or DELETE in upper case, then one
+    space and a route starting with "/". The route has no empty segment,
+    no trailing "/" (except the root "/"), no "." or ".." segment; a path
+    variable is a whole segment "{identifier}" and appears once; other
+    segments use URL path characters only.
+  example:
+    bad: |
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: CreatePost, path: post /posts/, desc: 올린다}
+    good: |
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: CreatePost, path: POST /posts, desc: 올린다}
+  fix: Write path like "POST /api/v1/posts/{id}/images".
+
+- code: FTV-005
+  summary: feature id is used by two features in the features catalog
+  legacy: FT-06
+  example:
+    bad: |
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: CreatePost, path: POST /posts, desc: 올린다}
+        - id: post
+          name: 게시글
+          desc: 게시글
+          ops:
+            - {op: ListPosts, path: GET /posts, desc: 본다}
+    good: |
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: CreatePost, path: POST /posts, desc: 올린다}
+        - id: post_list
+          name: 게시글
+          desc: 게시글
+          ops:
+            - {op: ListPosts, path: GET /posts, desc: 본다}
+  fix: Give each feature its own id; the id keys the approval lock.
+
+- code: FTV-006
+  summary: feature id in features catalog is not snake_case (lower-case letter, then a-z, 0-9, _)
+  legacy: FT-07
+  example:
+    bad: |
+      features:
+        - id: PostImage
+          name: 사진
+          desc: 사진
+          ops:
+            - {op: AddImage, path: POST /images, desc: 올린다}
+    good: |
+      features:
+        - id: post_image
+          name: 사진
+          desc: 사진
+          ops:
+            - {op: AddImage, path: POST /images, desc: 올린다}
+  fix: Write the feature id in snake_case, a lower-case letter then lower-case letters, digits and _ (post_image).
+
+- code: FTV-007
+  summary: feature in features catalog has no ops and no topics
+  legacy: FT-08
+  example:
+    bad: |
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops: []
+    good: |
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: CreatePost, path: POST /posts, desc: 올린다}
+  fix: List the operations that make up the feature under ops, or drop the feature.
+
+- code: FTV-008
+  summary: required feature, op, diagnostic, topic, table or list value is missing or invalid
+  legacy: FT-09; Load(op/path/desc)
+  explain: |
+    Required are a feature's id, name and desc, an op's op, path and desc
+    and a table's name. Items of has_many and belongs_to, state names and
+    next states must not be empty either. An empty string counts as
+    missing. An operation's diagnostics list, if supplied, needs at least
+    one entry. Each entry requires a code, summary and severity (ERROR,
+    WARNING or guidance). Executable entries require a nonempty message
+    with valid Go text/template syntax.
+  example:
+    bad: |
+      features:
+        - id: post
+          name: 판매글
+          ops:
+            - {op: CreatePost, path: POST /posts, desc: ""}
+    good: |
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: CreatePost, path: POST /posts, desc: 올린다}
+  fix: Fill in every required value.
+
+- code: FTV-009
+  summary: tables.<table>.has_many names a table that is not under tables in features catalog
+  legacy: FT-10
+  example:
+    bad: |
+      tables:
+        posts:
+          name: 판매글
+          has_many: [post_images]
+    good: |
+      tables:
+        posts:
+          name: 판매글
+          has_many: [post_images]
+        post_images:
+          name: 사진
+          belongs_to: [posts]
+  fix: Add the child table to tables or correct its name in has_many.
+
+- code: FTV-010
+  summary: tables.<table>.belongs_to names a table that is not under tables in features catalog
+  legacy: FT-11
+  example:
+    bad: |
+      tables:
+        posts:
+          name: 판매글
+          belongs_to: [users]
+    good: |
+      tables:
+        users:
+          name: 회원
+          has_many: [posts]
+        posts:
+          name: 판매글
+          belongs_to: [users]
+  fix: Add the parent table to tables or correct its name in belongs_to.
+
+- code: FTV-011
+  summary: has_many in features catalog names a child table whose belongs_to does not name the parent
+  legacy: FT-12
+  explain: |
+    A one-to-many relation exists only through the child's foreign key, so
+    a has_many without the child's belongs_to contradicts itself. The
+    reverse (belongs_to without has_many) is only a lint, FTL-002.
+  example:
+    bad: |
+      tables:
+        posts:
+          name: 판매글
+          has_many: [post_images]
+        post_images:
+          name: 사진
+    good: |
+      tables:
+        posts:
+          name: 판매글
+          has_many: [post_images]
+        post_images:
+          name: 사진
+          belongs_to: [posts]
+  fix: Add the parent to the child's belongs_to, or drop the has_many.
+
+- code: FTV-012
+  summary: op data in features catalog names a table that is not under tables
+  legacy: FT-13
+  example:
+    bad: |
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: CreatePost, path: POST /posts, desc: 올린다, data: {posts: C}}
+    good: |
+      tables:
+        posts:
+          name: 판매글
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: CreatePost, path: POST /posts, desc: 올린다, data: {posts: C}}
+  fix: Add every table an op's data names to tables, keyed by its DDL table name, or correct the name.
+
+- code: FTV-013
+  summary: features catalog has no features (features key missing or empty)
+  legacy: FT-14
+  example:
+    bad: |
+      tables:
+        posts:
+          name: 판매글
+    good: |
+      tables:
+        posts:
+          name: 판매글
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: ListPosts, path: GET /posts, desc: 본다, data: {posts: R}}
+  fix: List the features under features, each with its ops.
+
+- code: FTV-014
+  summary: op data value in features catalog is not one or more of C, R, U, D, each once and in that order
+  legacy: FT-15
+  example:
+    bad: |
+      tables:
+        posts:
+          name: 판매글
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: EditPost, path: "PUT /posts/{id}", desc: 고친다, data: {posts: UR}}
+    good: |
+      tables:
+        posts:
+          name: 판매글
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: EditPost, path: "PUT /posts/{id}", desc: 고친다, data: {posts: RU}}
+  fix: Write the letters C, R, U, D the op does to the table, each once and in that order; omit the table when the op does not touch it.
+
+- code: FTV-015
+  summary: table key under tables in features catalog is not snake_case
+  legacy: FT-18
+  example:
+    bad: |
+      tables:
+        PostImages:
+          name: 사진
+    good: |
+      tables:
+        post_images:
+          name: 사진
+  fix: Key each table by its snake_case DDL table name.
+
+- code: FTV-016
+  summary: a related table, next state or operation diagnostic code occurs twice in its list
+  legacy: FT-19
+  example:
+    bad: |
+      tables:
+        posts:
+          name: 판매글
+          states:
+            판매중: [예약중, 예약중]
+            예약중: []
+    good: |
+      tables:
+        posts:
+          name: 판매글
+          states:
+            판매중: [예약중]
+            예약중: []
+  fix: List each related table, next state or diagnostic code once per list.
+
+- code: FTV-017
+  summary: table display name (tables.<table>.name) is used by two tables in features catalog
+  legacy: FT-20
+  example:
+    bad: |
+      tables:
+        posts:
+          name: 글
+        comments:
+          name: 글
+    good: |
+      tables:
+        posts:
+          name: 판매글
+        comments:
+          name: 댓글
+  fix: Give each table a display name of its own; the GUI shows only the name.
+
+- code: FTV-018
+  summary: next state under tables.<table>.states is not a state key declared for that table
+  legacy: FT-26
+  example:
+    bad: |
+      tables:
+        posts:
+          name: 판매글
+          states:
+            판매중: [거래완료]
+            예약중: []
+    good: |
+      tables:
+        posts:
+          name: 판매글
+          states:
+            판매중: [거래완료]
+            거래완료: []
+  fix: Declare the next state as a state key of the same table, or correct its spelling.
+
+- code: FTV-019
+  summary: state under tables.<table>.states lists itself as one of its next states
+  legacy: FT-27
+  explain: |
+    A self transition changes nothing; it usually encodes "this op works
+    only in state X", which is a condition for the TANGDOWN profile.
+  example:
+    bad: |
+      tables:
+        workflows:
+          name: 작업 흐름
+          states:
+            active: [active, paused]
+            paused: [active]
+    good: |
+      tables:
+        workflows:
+          name: 작업 흐름
+          states:
+            active: [paused]
+            paused: [active]
+  fix: Remove the state from its own next list.
+
+- code: FTV-020
+  name: CodeLockChanged
+  summary: feature in features catalog has changed since its hash was approved in .yongol
+  legacy: FT-L01; FT-03
+  explain: |
+    The feature's hash in .yongol differs from the hash of the feature now.
+    The hash covers the feature's id, name, desc and ops and the
+    definitions of the tables its ops' data names; formatting, comments and
+    key order do not count. It is waiting for approval, not an error in the
+    file.
+  fix: Have a person review and approve the change in the GUI; the approval rewrites .yongol. Do not edit .yongol by hand.
+
+- code: FTV-021
+  name: CodeLockUnapproved
+  summary: feature in features catalog has no approved hash in .yongol (or there is no .yongol)
+  legacy: FT-L02; FT-03
+  explain: |
+    The feature id is not under features in .yongol, or there is no
+    .yongol. A legacy lock without features reports every feature.
+  fix: Have a person review and approve the feature in the GUI; the approval writes its hash to .yongol.
+
+- code: FTV-022
+  name: CodeLockRemoved
+  summary: .yongol approves a feature id that the features catalog no longer has
+  legacy: FT-L03; FT-03
+  explain: |
+    .yongol approves a feature id that features.yaml no longer has.
+    Removing a feature needs approval too.
+  fix: Approve the removal in the GUI, or restore the feature.
+
+- code: FTV-023
+  name: CodeLockTables
+  summary: a table no feature uses was added, removed or changed since the features catalog was approved
+  legacy: FT-L04; FT-03
+  explain: |
+    No feature is reported, but the whole-file hash differs: a table that
+    no op's data names was added, removed or changed. Reported only when
+    no other lock code is.
+  fix: Review the table change in the GUI and approve it, or drop the unused table.
+
+- code: FTV-024
+  summary: "op in features catalog writes transaction: true (a transaction is automatic; only the exception false is written)"
+  explain: |
+    The generated backend opens a transaction by itself when the op's work
+    calls a writing Model do (an INSERT, UPDATE or DELETE query), so the
+    op never needs to ask for one. transaction exists only for the
+    exception: transaction: false runs the writes without a transaction,
+    each Model do committing at once. true would repeat the default and
+    is not accepted, so the catalog has one way to say each thing.
+  example:
+    bad: |
+      tables:
+        posts:
+          name: 판매글
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: CreatePost, path: POST /posts, desc: 올린다, data: {posts: C}, transaction: true}
+    good: |
+      tables:
+        posts:
+          name: 판매글
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: CreatePost, path: POST /posts, desc: 올린다, data: {posts: C}}
+  fix: "Remove transaction: true; a write opens a transaction by itself. Write transaction: false only to run the writes without one."
+
+- code: FTV-025
+  summary: topic handle in features catalog is not On followed by a PascalCase name
+  explain: |
+    A feature subscribes to a queue topic under topics; handle names the
+    handler endpoint that runs once per message, in its TANGDOWN document
+    services/<feature id>/<handle>.md. The On prefix tells a handler from
+    an op wherever the name appears (documents, generated Go methods).
+  example:
+    bad: |
+      features:
+        - id: workflow
+          name: 워크플로
+          desc: 워크플로
+          ops:
+            - op: ExecuteWorkflow
+              path: POST /workflows/{id}/execute
+              desc: 실행한다
+              publish:
+                - {topic: workflow.executed, message: {workflow_id: int64, status: string}}
+        - id: webhook
+          name: 웹훅
+          desc: 웹훅
+          topics:
+            - {topic: workflow.executed, handle: WorkflowExecuted, message: {workflow_id: int64, status: string}}
+    good: |
+      features:
+        - id: workflow
+          name: 워크플로
+          desc: 워크플로
+          ops:
+            - op: ExecuteWorkflow
+              path: POST /workflows/{id}/execute
+              desc: 실행한다
+              publish:
+                - {topic: workflow.executed, message: {workflow_id: int64, status: string}}
+        - id: webhook
+          name: 웹훅
+          desc: 웹훅
+          topics:
+            - {topic: workflow.executed, handle: OnWorkflowExecuted, message: {workflow_id: int64, status: string}}
+  fix: Write the handle as On and a PascalCase name, like OnWorkflowExecuted.
+
+- code: FTV-026
+  summary: topic handle in features catalog is already used as an op or as another handle
+  explain: |
+    Handles and ops share one endpoint name space: each names one TANGDOWN
+    document and one generated method, so a name is used once in the
+    whole catalog.
+  example:
+    bad: |
+      features:
+        - id: workflow
+          name: 워크플로
+          desc: 워크플로
+          ops:
+            - op: ExecuteWorkflow
+              path: POST /workflows/{id}/execute
+              desc: 실행한다
+              publish:
+                - {topic: workflow.executed, message: {workflow_id: int64, status: string}}
+        - id: webhook
+          name: 웹훅
+          desc: 웹훅
+          topics:
+            - {topic: workflow.executed, handle: OnWorkflowExecuted, message: {workflow_id: int64, status: string}}
+            - {topic: workflow.executed, handle: OnWorkflowExecuted, message: {workflow_id: int64, status: string}}
+    good: |
+      features:
+        - id: workflow
+          name: 워크플로
+          desc: 워크플로
+          ops:
+            - op: ExecuteWorkflow
+              path: POST /workflows/{id}/execute
+              desc: 실행한다
+              publish:
+                - {topic: workflow.executed, message: {workflow_id: int64, status: string}}
+        - id: webhook
+          name: 웹훅
+          desc: 웹훅
+          topics:
+            - {topic: workflow.executed, handle: OnWorkflowExecuted, message: {workflow_id: int64, status: string}}
+  fix: Give every handler a name no op or other handler has.
+
+- code: FTV-027
+  summary: message field of a publish or topic in features catalog has a type other than string, int64, int32, bool or uuid
+  explain: |
+    A message carries scalar fields for now; the type words are those the
+    manifest claims use (without the list type).
+  example:
+    bad: |
+      features:
+        - id: workflow
+          name: 워크플로
+          desc: 워크플로
+          ops:
+            - op: ExecuteWorkflow
+              path: POST /workflows/{id}/execute
+              desc: 실행한다
+              publish:
+                - {topic: workflow.executed, message: {workflow_id: integer, status: string}}
+        - id: webhook
+          name: 웹훅
+          desc: 웹훅
+          topics:
+            - {topic: workflow.executed, handle: OnWorkflowExecuted, message: {workflow_id: integer, status: string}}
+    good: |
+      features:
+        - id: workflow
+          name: 워크플로
+          desc: 워크플로
+          ops:
+            - op: ExecuteWorkflow
+              path: POST /workflows/{id}/execute
+              desc: 실행한다
+              publish:
+                - {topic: workflow.executed, message: {workflow_id: int64, status: string}}
+        - id: webhook
+          name: 웹훅
+          desc: 웹훅
+          topics:
+            - {topic: workflow.executed, handle: OnWorkflowExecuted, message: {workflow_id: int64, status: string}}
+  fix: Write one of string, int64, int32, bool, uuid.
+
+- code: FTV-028
+  summary: op publish message and topic subscription message of the same topic differ in fields or types
+  explain: |
+    The handler reads exactly the message the op sends: the same field
+    names with the same types on both sides of one topic.
+  example:
+    bad: |
+      features:
+        - id: workflow
+          name: 워크플로
+          desc: 워크플로
+          ops:
+            - op: ExecuteWorkflow
+              path: POST /workflows/{id}/execute
+              desc: 실행한다
+              publish:
+                - {topic: workflow.executed, message: {workflow_id: int64}}
+        - id: webhook
+          name: 웹훅
+          desc: 웹훅
+          topics:
+            - {topic: workflow.executed, handle: OnWorkflowExecuted, message: {workflow_id: int64, status: string}}
+    good: |
+      features:
+        - id: workflow
+          name: 워크플로
+          desc: 워크플로
+          ops:
+            - op: ExecuteWorkflow
+              path: POST /workflows/{id}/execute
+              desc: 실행한다
+              publish:
+                - {topic: workflow.executed, message: {workflow_id: int64, status: string}}
+        - id: webhook
+          name: 웹훅
+          desc: 웹훅
+          topics:
+            - {topic: workflow.executed, handle: OnWorkflowExecuted, message: {workflow_id: int64, status: string}}
+  fix: Write the same fields and types in the publish and in the topic.
+
+- code: FTV-029
+  summary: op publishes a topic no feature subscribes to, or a feature subscribes to a topic no op publishes
+  legacy: XSS-57
+  explain: |
+    The queue of the generated backend carries messages only inside that
+    backend: no other system publishes to it or reads from it. A publish
+    without a subscriber sends a message nobody reads; a subscription
+    without a publisher is a handler that never runs. Both are mistakes
+    of the catalog, so both are checks (the legacy XSS-57 rejected the
+    first).
+  example:
+    bad: |
+      features:
+        - id: workflow
+          name: 워크플로
+          desc: 워크플로
+          ops:
+            - op: ExecuteWorkflow
+              path: POST /workflows/{id}/execute
+              desc: 실행한다
+              publish:
+                - {topic: workflow.executed, message: {workflow_id: int64, status: string}}
+    good: |
+      features:
+        - id: workflow
+          name: 워크플로
+          desc: 워크플로
+          ops:
+            - op: ExecuteWorkflow
+              path: POST /workflows/{id}/execute
+              desc: 실행한다
+              publish:
+                - {topic: workflow.executed, message: {workflow_id: int64, status: string}}
+        - id: webhook
+          name: 웹훅
+          desc: 웹훅
+          topics:
+            - {topic: workflow.executed, handle: OnWorkflowExecuted, message: {workflow_id: int64, status: string}}
+  fix: Subscribe to the topic in the feature that reacts to it, or drop the publish or the topic.
+
+- code: FTV-030
+  summary: op publishes and its data writes (C, U or D) while it keeps the automatic transaction
+  legacy: XNS-57
+  explain: |
+    An op that writes opens a transaction automatically, and the generated
+    backend always runs the in-memory queue (queue.Init "memory"; the
+    queue block of manifest.yaml does not change it). That queue cannot
+    hold a message until the transaction commits: a publish inside a
+    transaction fails with queue.ErrTxUnsupported, so every request of
+    such an op fails. The catalog alone knows writes only from the data
+    letters, as in FTL-010: C, U or D in any table is a write. The
+    legacy XNS-57 was a warning because the queue backend could be
+    chosen; the generated backend has no other backend now, so the
+    failure is certain and this is a check.
+  example:
+    bad: |
+      features:
+        - id: workflow
+          name: 워크플로
+          desc: 워크플로
+          ops:
+            - op: ExecuteWorkflow
+              path: POST /workflows/{id}/execute
+              desc: 실행한다
+              data: {workflows: RU}
+              publish:
+                - {topic: workflow.executed, message: {workflow_id: int64}}
+        - id: webhook
+          name: 웹훅
+          desc: 웹훅
+          topics:
+            - {topic: workflow.executed, handle: OnWorkflowExecuted, message: {workflow_id: int64}}
+      tables:
+        workflows:
+          name: 워크플로
+    good: |
+      features:
+        - id: workflow
+          name: 워크플로
+          desc: 워크플로
+          ops:
+            - op: ExecuteWorkflow
+              path: POST /workflows/{id}/execute
+              desc: 실행한다
+              data: {workflows: RU}
+              transaction: false
+              publish:
+                - {topic: workflow.executed, message: {workflow_id: int64}}
+        - id: webhook
+          name: 웹훅
+          desc: 웹훅
+          topics:
+            - {topic: workflow.executed, handle: OnWorkflowExecuted, message: {workflow_id: int64}}
+      tables:
+        workflows:
+          name: 워크플로
+  fix: "Write transaction: false on the op (each write commits at once and the publish runs after it), or publish from an op that does not write."
+
+- code: FTV-031
+  summary: op in features catalog lists its paths although the project declares one contract, the list has fewer than two paths, or two of them are for the same contract
+  explain: |
+    path is one string. Only when backend.controller of manifest.yaml
+    lists several contracts may an op go out by more than one of them, and
+    then path is the list: at most one HTTP route ("METHOD /route",
+    OpenAPI) and one command line (OpenCLI). The form of each path says
+    which it is. One path is always written as a string, so the same thing
+    has one spelling. A catalog checked without its manifest.yaml counts
+    as one contract.
+  example:
+    bad: |
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: CreatePost, path: [POST /posts, post create], desc: 올린다}
+    good: |
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: CreatePost, path: POST /posts, desc: 올린다}
+  fix: "Write path as one string, or declare every contract in manifest.yaml (backend.controller: [openapi, opencli]) and give the op one path for each contract it goes out by."
+
+- code: FTL-001
+  summary: feature name is used by two features in the features catalog
+  legacy: FT-21
+  example:
+    bad: |
+      features:
+        - id: post
+          name: 글
+          desc: 판매글
+          ops:
+            - {op: CreatePost, path: POST /posts, desc: 올린다}
+        - id: comment
+          name: 글
+          desc: 댓글
+          ops:
+            - {op: CreateComment, path: POST /comments, desc: 단다}
+    good: |
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: CreatePost, path: POST /posts, desc: 올린다}
+        - id: comment
+          name: 댓글
+          desc: 댓글
+          ops:
+            - {op: CreateComment, path: POST /comments, desc: 단다}
+  fix: Give each feature a name people can tell apart.
+
+- code: FTL-002
+  summary: belongs_to in features catalog names a parent table whose has_many does not name the child
+  legacy: FT-22
+  example:
+    bad: |
+      tables:
+        users:
+          name: 회원
+        posts:
+          name: 판매글
+          belongs_to: [users]
+    good: |
+      tables:
+        users:
+          name: 회원
+          has_many: [posts]
+        posts:
+          name: 판매글
+          belongs_to: [users]
+  fix: Add the child to the parent's has_many, unless the relation is one-to-one.
+
+- code: FTL-003
+  summary: table under tables in features catalog is not named in the data of any op
+  legacy: FT-23
+  example:
+    bad: |
+      tables:
+        posts:
+          name: 판매글
+      features:
+        - id: health
+          name: 상태 확인
+          desc: 서버 상태
+          ops:
+            - {op: Health, path: GET /health, desc: 확인한다, public: true}
+    good: |
+      features:
+        - id: health
+          name: 상태 확인
+          desc: 서버 상태
+          ops:
+            - {op: Health, path: GET /health, desc: 확인한다, public: true}
+  fix: Add the table to the data of the ops that touch it, or drop it from tables.
+
+- code: FTL-004
+  summary: table display name (tables.<table>.name) in features catalog equals its DDL table key
+  legacy: FT-24
+  example:
+    bad: |
+      tables:
+        posts:
+          name: posts
+    good: |
+      tables:
+        posts:
+          name: 판매글
+  fix: Write the name people see in the GUI, not the DDL table name.
+
+- code: FTL-005
+  summary: GET op in features catalog has C, U or D in its data, so it writes a table
+  legacy: FT-25
+  example:
+    bad: |
+      tables:
+        posts:
+          name: 판매글
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: ListPosts, path: GET /posts, desc: 본다, data: {posts: CR}}
+    good: |
+      tables:
+        posts:
+          name: 판매글
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: ListPosts, path: GET /posts, desc: 본다, data: {posts: R}}
+  fix: Use POST, PUT, PATCH or DELETE for an op that writes, or keep a GET op's data to R.
+
+- code: FTL-006
+  summary: state under tables.<table>.states cannot be reached from the initial (first) state
+  legacy: FT-28
+  explain: |
+    The initial state is the first key under states. A lint only: a state
+    may hold rows moved in from elsewhere, and a converted draft has empty
+    next lists everywhere.
+  example:
+    bad: |
+      tables:
+        posts:
+          name: 판매글
+          states:
+            판매중: [거래완료]
+            예약중: [거래완료]
+            거래완료: []
+    good: |
+      tables:
+        posts:
+          name: 판매글
+          states:
+            판매중: [예약중, 거래완료]
+            예약중: [거래완료]
+            거래완료: []
+  fix: Add a transition into the state from a state reachable from the initial state, or remove the state.
+
+- code: FTL-007
+  summary: tables.<table>.states in features catalog declares only one state, so the status never changes
+  legacy: FT-29
+  example:
+    bad: |
+      tables:
+        posts:
+          name: 판매글
+          states:
+            판매중: []
+    good: |
+      tables:
+        posts:
+          name: 판매글
+          states:
+            판매중: [거래완료]
+            거래완료: []
+  fix: Add the states the row moves to, or remove states when the status never changes.
+
+- code: FTL-008
+  summary: features folder contains a file that is neither .yaml nor .yml (retired; now FTP-012)
+  explain: |
+    Retired: the lint for a file of a features folder that is not read.
+    The folder may now hold .yaml catalog files and ignored .md files
+    only, and any other file (.yml included) is the check FTP-012.
+  retired: true
+
+- code: FTL-009
+  name: CodeFileEmpty
+  summary: file in a features folder is empty or declares no table and no feature
+  explain: |
+    A file of a features folder is empty, holds only comments, or has
+    neither tables nor features entries. It changes nothing; it is
+    usually a file that was emptied while splitting the catalog.
+  fix: Move tables or features into the file, or remove it.
+
+- code: FTL-010
+  summary: "op in features catalog writes transaction: false but its data has no C, U or D, so it opens no transaction anyway"
+  explain: |
+    A transaction is opened only when the op writes, so transaction:
+    false on an op that does not write changes nothing. The single-file
+    check judges writes by the op's data letters, the only sign the
+    catalog has: no C, U or D in any table means no write. Whether the
+    op's Model calls really write is a cross check, not done here.
+  example:
+    bad: |
+      tables:
+        posts:
+          name: 판매글
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: ListPosts, path: GET /posts, desc: 본다, data: {posts: R}, transaction: false}
+    good: |
+      tables:
+        posts:
+          name: 판매글
+      features:
+        - id: post
+          name: 판매글
+          desc: 판매글
+          ops:
+            - {op: ListPosts, path: GET /posts, desc: 본다, data: {posts: R}}
+  fix: "Remove transaction: false from an op that does not write, or fix its data if it does write."
+
+- code: FTL-011
+  summary: "op in features catalog writes transaction: false but its desc is empty (retired: an empty desc is already FTV-008)"
+  explain: |
+    Retired: an op with transaction: false and an empty desc is no longer
+    a lint of its own, because the empty desc is already FTV-008 (a
+    required value is empty). Whether the desc states the reason cannot be
+    checked, so the reason stays a matter for the approver. No code
+    replaces this one.
+  retired: true

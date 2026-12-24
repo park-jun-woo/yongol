@@ -1,0 +1,103 @@
+// Code generated from codes.yaml by diagnostic.GenerateCodes. DO NOT EDIT.
+
+package manifest
+
+// Diagnostic codes, generated from codes.yaml: the single source of each
+// code's summary, legacy names, explanation and examples (yongl <ssot> codes,
+// yongl explain <code>). The level follows the kind letter (CodeLevel).
+const (
+	CodeRead       = "MFP-001" // manifest.yaml cannot be read: the file does not exist at the given path or is not readable
+	CodeSyntax     = "MFP-002" // manifest.yaml is not valid YAML; the first syntax error is reported and no rule runs
+	CodeUnknownKey = "MFP-003" // manifest.yaml has a key the schema does not define at that place (typo, wrong nesting or removed key)
+	CodeType       = "MFP-004" // manifest.yaml value has a YAML type other than its key expects (string, number, bool, mapping or list)
+	CodeDuplicate  = "MFP-005" // manifest.yaml has the same key twice in one mapping
+	CodeMultiDoc   = "MFP-006" // manifest.yaml holds more than one YAML document (a --- separator follows the first)
+	CodeMergeKey   = "MFP-007" // manifest.yaml uses the YAML merge key <<, which is not supported
+	CodeClaim      = "MFP-008" // manifest.yaml backend.auth.claims value is not column:type (empty column or more than one colon)
+	CodeMFV001     = "MFV-001" // manifest.yaml apiVersion is missing or not yongol/v1
+	CodeMFV002     = "MFV-002" // manifest.yaml kind is missing or not Project
+	CodeMFV003     = "MFV-003" // manifest.yaml metadata.name or metadata.version is missing or blank
+	CodeMFV004     = "MFV-004" // manifest.yaml backend.module (Go module path) is missing or blank
+	CodeMFV005     = "MFV-005" // manifest.yaml backend stack does not match the selected controller (openapi: go/gin, opencli: go/cobra, several contracts: go with no framework key)
+	CodeMFV006     = "MFV-006" // manifest.yaml backend.auth is missing for OpenAPI
+	CodeMFV007     = "MFV-007" // manifest.yaml backend.auth.type is missing or not jwt
+	CodeMFV008     = "MFV-008" // manifest.yaml backend.auth.secret holds a literal signing key instead of naming an env var with secret_env
+	CodeMFV009     = "MFV-009" // manifest.yaml backend.auth.secret_env is not an environment variable name ([A-Za-z_][A-Za-z0-9_]*)
+	CodeMFV010     = "MFV-010" // manifest.yaml backend.auth.mode is set to something other than cookie, bearer or hybrid
+	CodeMFV011     = "MFV-011" // manifest.yaml backend.auth.user_table is missing or empty while backend.auth is declared
+	CodeMFV012     = "MFV-012" // manifest.yaml backend.auth.claims is empty or missing while backend.auth is declared
+	CodeMFV013     = "MFV-013" // manifest.yaml backend.auth.claims entry has no type or a type other than string/int64/int32/bool/uuid/[]string
+	CodeMFV014     = "MFV-014" // manifest.yaml backend.auth.claims entry uses a reserved JWT claim key (typ, jti, iat, exp, nbf) as its column
+	CodeMFV015     = "MFV-015" // manifest.yaml backend.auth.claims: two claim fields use the same column key (compared case-insensitively)
+	CodeMFV016     = "MFV-016" // manifest.yaml backend.auth.claims field name is not an exported Go identifier ([A-Z][A-Za-z0-9_]*)
+	CodeMFV017     = "MFV-017" // manifest.yaml backend.auth.claims Role is typed other than string, or Roles other than []string
+	CodeMFV018     = "MFV-018" // manifest.yaml backend.auth.cookie.same_site is not exactly Lax, Strict or None (case-sensitive)
+	CodeMFV019     = "MFV-019" // manifest.yaml frontend.auth.store is set to something other than localStorage or memory
+	CodeMFV020     = "MFV-020" // manifest.yaml frontend.auth.role_field is not a field name declared in backend.auth.claims
+	CodeMFV021     = "MFV-021" // manifest.yaml backend.auth access_token_ttl/refresh_token_ttl is not a positive Go duration (7d is not one)
+	CodeMFV022     = "MFV-022" // manifest.yaml backend.auth.csrf.enabled is false while a cookie or hybrid transport is used
+	CodeMFV023     = "MFV-023" // manifest.yaml backend.rate_limit is missing or empty for OpenAPI
+	CodeMFV024     = "MFV-024" // manifest.yaml backend.rate_limit has no Login entry for OpenAPI
+	CodeMFV025     = "MFV-025" // manifest.yaml backend.rate_limit entry has rate below 1 (0 disables the limit)
+	CodeMFV026     = "MFV-026" // manifest.yaml backend.rate_limit entry period is missing or not a positive Go duration
+	CodeMFV027     = "MFV-027" // manifest.yaml backend.rate_limit entry key is set to something other than ip
+	CodeMFV028     = "MFV-028" // manifest.yaml backend.auth.mfa.encrypt_key_env is missing or not an env var name while 2FA is on
+	CodeMFV029     = "MFV-029" // manifest.yaml backend.auth.mfa pending_ttl/setup_ttl/lockout is not a positive Go duration
+	CodeMFV030     = "MFV-030" // manifest.yaml backend.auth.mfa max_attempts is negative or backup_codes is not 0 or 1..20
+	CodeMFV031     = "MFV-031" // manifest.yaml backend.auth.mfa.required_roles entry is "*", guest, not a snake_case role id, or a role neither declared under roles nor signed or admin
+	CodeMFV032     = "MFV-032" // manifest.yaml backend.auth.mfa user, role or account claim does not resolve to a claim in backend.auth.claims
+	CodeMFV033     = "MFV-033" // manifest.yaml backend.http.port is negative or above 65535
+	CodeMFV034     = "MFV-034" // manifest.yaml backend.http body/multipart/header limit (or an override's) is not a parsable size
+	CodeMFV035     = "MFV-035" // manifest.yaml backend.http.trusted_proxies entry is neither an IP address nor a CIDR range
+	CodeMFV036     = "MFV-036" // manifest.yaml cors (backend or domain) has allow_origins * together with allow_credentials: true
+	CodeMFV037     = "MFV-037" // manifest.yaml cors.max_age (backend or domain) is not a non-negative Go duration
+	CodeMFV038     = "MFV-038" // manifest.yaml backend.security_headers.profile is set to something other than production, dev or api
+	CodeMFV039     = "MFV-039" // manifest.yaml backend.security_headers.x_frame_options is set to something other than DENY or SAMEORIGIN
+	CodeMFV040     = "MFV-040" // manifest.yaml backend.observability.metrics.path does not start with /
+	CodeMFV041     = "MFV-041" // manifest.yaml backend.observability.tracing.exporter is not otlp, stdout or noop while tracing is on
+	CodeMFV042     = "MFV-042" // manifest.yaml backend.observability.tracing.sample_rate is outside [0, 1] while tracing is on
+	CodeMFV043     = "MFV-043" // manifest.yaml backend.observability.metrics.buckets entry is not positive or not above the previous one
+	CodeMFV044     = "MFV-044" // manifest.yaml session/cache/queue backend is not postgres or memory, or file.backend is not s3 or local
+	CodeMFV045     = "MFV-045" // two apps have the same route_prefix (<app>.route_prefix; an app without one has the empty prefix, which counts)
+	CodeMFV046     = "MFV-046" // manifest.yaml <app>.auth_mode is set to something other than cookie, bearer or hybrid
+	CodeMFV047     = "MFV-047" // manifest.yaml <app>.route_prefix is set but does not start with /
+	CodeMFV052     = "MFV-052" // manifest.yaml frontend.lang/framework/bundler is not typescript/react/vite while the frontend is on
+	CodeMFV053     = "MFV-053" // manifest.yaml metadata.title is written but blank or contains a line break or other control character
+	CodeMFV054     = "MFV-054" // manifest.yaml metadata.logo/images is not a clean relative path inside the specs folder
+	CodeMFV055     = "MFV-055" // manifest.yaml metadata.logo has a file extension other than .svg, .png or .webp
+	CodeInternal   = "MFV-056" // internal yongol error: the manifest rule graph could not be built or evaluated (not a manifest problem)
+	CodeMFV057     = "MFV-057" // manifest.yaml features is not a clean app-relative path to a .yaml file (not manifest.yaml) or a subfolder
+	CodeMFV058     = "MFV-058" // manifest.yaml frontend.enabled is not written (the frontend block may be missing); it must be true or false
+	CodeMFV059     = "MFV-059" // manifest.yaml frontend.lang or frontend.framework is empty while frontend.enabled is true
+	CodeMFV060     = "MFV-060" // manifest.yaml backend.tangdown (TANGDOWN document language) is missing or not ko or en
+	CodeMFV061     = "MFV-061" // manifest.yaml metadata.logo is missing while the frontend is on
+	CodeMFV062     = "MFV-062" // manifest.yaml metadata.logo or a file in the metadata.images folder cannot be read or decoded, or the folder cannot be listed
+	CodeMFV063     = "MFV-063" // manifest.yaml metadata.images folder holds an entry whose name is not one of the brand image names
+	CodeMFV064     = "MFV-064" // manifest.yaml metadata.images file is not the pixel size its name stands for
+	CodeMFV065     = "MFV-065" // manifest.yaml metadata.logo is an SVG while the metadata.images folder lacks some brand image
+	CodeMFV066     = "MFV-066" // manifest.yaml <app>: block names an app that has no app folder yongol/<app>/
+	CodeMFV067     = "MFV-067" // app folder or manifest app block has a name that cannot be an app name (not lower-case kebab, a manifest root key, or dbs/internal)
+	CodeMFV068     = "MFV-068" // specs folder holds api/, services/, frontend/, style.css, tests/ or features.yaml directly (the retired single-site layout)
+	CodeMFV069     = "MFV-069" // manifest.yaml <app>.domains is an empty list, or an entry is empty or not a lower-case host name
+	CodeMFV070     = "MFV-070" // manifest.yaml lists the same host name twice in <app>.domains (within one app or across two apps)
+	CodeMFV071     = "MFV-071" // manifest.yaml has no root roles key (write roles: [] when only guest, signed and admin are used)
+	CodeMFV072     = "MFV-072" // manifest.yaml roles entry has an id that is empty or not snake_case, or an empty desc
+	CodeMFV073     = "MFV-073" // manifest.yaml roles declares the same role id twice
+	CodeMFV074     = "MFV-074" // manifest.yaml <app>.roles is an empty list, repeats a role, or names a role that is neither declared under roles nor guest, signed or admin
+	CodeMFV075     = "MFV-075" // manifest.yaml backend.controller is declared but is neither openapi, opencli nor a list of two or more different ones
+	CodeMFV076     = "MFV-076" // manifest.yaml frontend.enabled is true with the OpenCLI controller, or without the OpenAPI one
+	CodeMFV077     = "MFV-077" // an app folder has none of the contracts backend.controller declares, or a declared contract is in no app
+	CodeMFL001     = "MFL-001" // manifest.yaml backend.auth.claims declares no ID claim (2FA and audit logs read the user key from ID)
+	CodeMFL004     = "MFL-004" // manifest.yaml backend.auth.cookie access_name/refresh_name lacks the __Host- or __Secure- prefix
+	CodeMFL005     = "MFL-005" // manifest.yaml backend.auth.access_token_ttl is longer than the recommended 30m
+	CodeMFL006     = "MFL-006" // manifest.yaml backend.auth.refresh_token_ttl is not longer than access_token_ttl
+	CodeMFL007     = "MFL-007" // manifest.yaml backend.auth.csrf.enabled is false with only bearer transports (no runtime CSRF gate)
+	CodeMFL008     = "MFL-008" // manifest.yaml backend.rate_limit is keyed by client IP but backend.http.trusted_proxies is not declared
+	CodeMFL009     = "MFL-009" // manifest.yaml backend.auth.mfa pending_ttl or setup_ttl is longer than 15m
+	CodeMFL010     = "MFL-010" // manifest.yaml backend.auth.mfa.encrypt_key_previous_env names the same variable as encrypt_key_env
+	CodeMFL011     = "MFL-011" // manifest.yaml backend.cors has settings but no enabled key, so the generator drops the block
+	CodeMFL012     = "MFL-012" // manifest.yaml backend.security_headers.csp default-src allows * or 'unsafe-eval'
+	CodeMFL013     = "MFL-013" // manifest.yaml backend.security_headers.hsts.max_age is below 15552000 seconds (180 days)
+	CodeMFL014     = "MFL-014" // manifest.yaml file.backend is s3 but file.s3.bucket is missing or empty
+	CodeMFL015     = "MFL-015" // manifest.yaml metadata.logo is a raster below 512 px on its long side while brand images are derived from it
+)

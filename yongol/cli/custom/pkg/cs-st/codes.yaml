@@ -1,0 +1,210 @@
+# Diagnostic codes of the Style ↔ STML cross check: the single source of
+# the code constants (codes_gen.go), the summaries, the explain text and
+# each rule's basis. V = validate (check), L = lint. The rules read only
+# the style set of one app (the app's sheet's @theme tokens and @layer
+# components) and that app's STML site (class="…" of pages and layouts,
+# and for CSSTL-001..003 the text of the component implementations and
+# shared modules); rules.go
+# pairs each code with its detector.
+#
+# Each example holds both SSOTs in one string: the app's style.css first,
+# then the frontend directory after the line "<!-- frontend -->", written as
+# in the examples of the stml module (lines up to the first "<!-- path -->"
+# line belong to page.html).
+
+- code: CSSTV-001
+  summary: STML class names a component class that the app's style.css does not declare in @layer components
+  legacy: X-CS-01, XVM-01, XVM-02, XVM-03, XVM-04
+  explain: |
+    class="…" on an STML page or layout holds component classes only
+    (utility shapes are already STP-007 of STML alone). Each name must be
+    a component class of the app's sheet: a `.name { @apply …; }` rule
+    inside @layer components of yongol/<app>/style.css. Each app has one
+    self-contained sheet, so it is the whole vocabulary of that app's
+    pages and layouts. The legacy rules XVM-01..04 checked
+    color, radius, spacing and font tokens written in classes; those
+    tokens now live inside the component rules, so the one remaining
+    question is whether the class exists. The diagnostic is at the class
+    name in the STML file.
+  example:
+    bad: |
+      @import "tailwindcss";
+      @layer components {
+        .btn-primary { @apply rounded-md px-4 py-2; }
+      }
+      <!-- frontend -->
+      <main data-route="/">
+        <section class="btn-primary"></section>
+        <footer class="btn-link"></footer>
+      </main>
+    good: |
+      @import "tailwindcss";
+      @layer components {
+        .btn-primary { @apply rounded-md px-4 py-2; }
+        .btn-link { @apply underline; }
+      }
+      <!-- frontend -->
+      <main data-route="/">
+        <section class="btn-primary"></section>
+        <footer class="btn-link"></footer>
+      </main>
+  fix: Declare the class as a component in @layer components of the app's style.css, or use a component class it already declares.
+  why: "단순: 앱 시트 컴포넌트 이름 집합에 있는지만 본다(if 2단계 이내, 면제·우선순위 없음)"
+  except:
+    - "앱 시트가 없다(style.Set 또는 Shared가 nil): 대조할 어휘가 없고, 시트가 없는 것은 style 단독 CSP-001의 몫이다"
+  basis: "생성기는 class를 그대로 JSX className에 옮기고 Tailwind는 style.css @layer components에 있는 이름만 CSS로 만든다. 선언되지 않은 클래스는 빌드에서 아무 규칙도 얻지 못해 화면이 디자인 없이 그려지고, 빌드도 경고도 이를 알리지 않는다."
+
+- code: CSSTL-001
+  summary: component class of the app's style.css is used by no STML page or layout and named by no component implementation of the app
+  legacy: XMV-12
+  explain: |
+    Every component class declared in @layer components of the app's
+    style.css should be used somewhere in that app: by a class="…" of a
+    page or a layout, or by a site
+    component implementation (components/<name>.tsx) or shared module
+    (components/_<name>.ts, components/_<name>.tsx), whose className the
+    sheet styles too. An implementation uses a class when its text holds
+    the class name as a word: the characters right before and after it
+    are not letters, digits, _ or -, so btn names .btn but btn-primary
+    does not. A class nothing uses is dead design: it is compiled into
+    the bundle and misleads whoever reads the sheet. The diagnostic is at
+    the class selector in style.css.
+  example:
+    bad: |
+      @import "tailwindcss";
+      @layer components {
+        .btn-primary { @apply rounded-md px-4 py-2; }
+        .btn-ghost { @apply px-4 py-2; }
+      }
+      <!-- frontend -->
+      <main data-route="/">
+        <section class="btn-primary"></section>
+      </main>
+    good: |
+      @import "tailwindcss";
+      @layer components {
+        .btn-primary { @apply rounded-md px-4 py-2; }
+        .btn-ghost { @apply px-4 py-2; }
+      }
+      <!-- frontend -->
+      <main data-route="/">
+        <section class="btn-primary"></section>
+        <section data-component="cancel-button"></section>
+      </main>
+      <!-- components/cancel-button.yaml -->
+      props: {}
+      <!-- components/cancel-button.tsx -->
+      export function CancelButton() { return <button className="btn-ghost">Cancel</button> }
+  fix: Use the class in class="…" of a page or layout or in className of a component implementation or shared module, or remove it from @layer components.
+  why: "단순: 앱의 모든 페이지·레이아웃의 class 이름 집합에 있거나 컴포넌트 구현·공유 모듈 글에 낱말로 나오는지만 본다(if 2단계 이내, 면제·우선순위 없음)"
+  except:
+    - "앱 시트가 없다(style.Set 또는 Shared가 nil)"
+    - "읽을 STML 사이트가 하나도 없다(프런트가 꺼졌거나 사이트가 모두 nil): 모든 클래스가 안 쓰인 것으로 보이는 것은 STML이 없어서다"
+    - "구현 글은 구문 분석하지 않는다: 주석이나 다른 글자열에 낱말로 나와도 쓴 것으로 본다(놓치는 쪽보다 덜 알리는 쪽을 택한다)"
+  basis: "생성물에는 해가 없다(Tailwind가 컴포넌트 클래스를 번들에 넣을 뿐). 다만 어느 화면도 쓰지 않는 디자인 결정이 style.css에 남아 사람과 에이전트가 그 클래스를 실제 화면의 모양으로 오해하므로 권고로 알린다."
+
+- code: CSSTL-002
+  summary: color token of the app's style.css is used by no @apply utility of the sheet and no component implementation of the app
+  legacy: XMV-10
+  explain: |
+    A --color-<key> token of @theme makes the color utilities bg-<key>,
+    text-<key>, border-<key> and the rest, and the variable
+    var(--color-<key>). STML class="…" holds component classes only
+    (STP-007), so a color is used where those names are written: in an
+    @apply of a component class of the same sheet, or in a site
+    component implementation (components/<name>.tsx) or shared module
+    (components/_<name>.ts(x)). A token is used when some utility or
+    implementation text has -<key> at the end of a name: the character
+    right after it is not a letter, digit, _ or - (bg-primary/90 and
+    var(--color-primary) use primary; bg-primary-hover does not). Namespace
+    resets (--color-*: initial) and sub-properties are not colors of
+    their own. An unused color is a design decision no screen shows. The
+    diagnostic is at the token in style.css. The style package alone
+    cannot see the implementations, which is why its old CSL-006 was
+    retired; this cross check reads them.
+  example:
+    bad: |
+      @import "tailwindcss";
+      @theme {
+        --color-*: initial;
+        --color-primary: #ff6f0f;
+        --color-accent: #2563eb;
+      }
+      @layer components {
+        .btn-primary { @apply bg-primary px-4 py-2; }
+      }
+      <!-- frontend -->
+      <main data-route="/">
+        <section class="btn-primary"></section>
+      </main>
+    good: |
+      @import "tailwindcss";
+      @theme {
+        --color-*: initial;
+        --color-primary: #ff6f0f;
+        --color-accent: #2563eb;
+      }
+      @layer components {
+        .btn-primary { @apply bg-primary text-accent px-4 py-2; }
+      }
+      <!-- frontend -->
+      <main data-route="/">
+        <section class="btn-primary"></section>
+      </main>
+  fix: Use the color in a component class of the sheet (bg-<key>, text-<key> …) or in className of a component implementation, or remove the token from @theme.
+  why: "단순: 색 토큰마다 -<키>가 유틸리티·구현 글에 이름 끝으로 나오는지만 본다(if 2단계 이내, 면제·우선순위 없음)"
+  except:
+    - "앱 시트가 없다(style.Set 또는 Shared가 nil)"
+    - "읽을 STML 사이트가 하나도 없다(프런트가 꺼졌거나 사이트가 모두 nil): 구현 글을 읽지 못해 쓰임을 모른다"
+    - "네임스페이스 초기화(--color-*: initial)와 하위 속성"
+    - "구현 글은 구문 분석하지 않고, -<키>가 다른 이름 끝에 나와도(text-on-primary는 primary도) 쓴 것으로 본다(놓치는 쪽보다 덜 알리는 쪽을 택한다)"
+  basis: "생성물에는 해가 없다(Tailwind는 쓰이지 않는 색 유틸리티를 만들지 않는다). 다만 어느 화면도 쓰지 않는 색이 디자인 토큰으로 남아 사람과 에이전트가 그 색을 화면의 색으로 오해하므로 권고로 알린다(레거시 XMV-10 WARNING)."
+
+- code: CSSTL-003
+  summary: font family token of the app's style.css is used by no @apply utility of the sheet and no component implementation of the app
+  legacy: XMV-11
+  explain: |
+    A --font-<key> token of @theme makes the font family utility
+    font-<key> and the variable var(--font-<key>). It is used when some
+    @apply utility of the sheet or some site component implementation or
+    shared module has font-<key> at the end of a name (the character
+    right after it is not a letter, digit, _ or -). --font-sans and
+    --font-mono are always used: Tailwind's preflight sets them as the
+    default and the monospace family of the page. Sub-properties
+    (--font-<key>--font-feature-settings) and the font-weight namespace
+    are not families. The diagnostic is at the token in style.css.
+  example:
+    bad: |
+      @import "tailwindcss";
+      @theme {
+        --font-sans: "Pretendard", sans-serif;
+        --font-display: "Gmarket Sans", sans-serif;
+      }
+      @layer components {
+        .title { @apply text-lg; }
+      }
+      <!-- frontend -->
+      <main data-route="/">
+        <section class="title"></section>
+      </main>
+    good: |
+      @import "tailwindcss";
+      @theme {
+        --font-sans: "Pretendard", sans-serif;
+        --font-display: "Gmarket Sans", sans-serif;
+      }
+      @layer components {
+        .title { @apply font-display text-lg; }
+      }
+      <!-- frontend -->
+      <main data-route="/">
+        <section class="title"></section>
+      </main>
+  fix: Use font-<key> in a component class of the sheet or in className of a component implementation, or remove the token from @theme.
+  why: "단순: 글꼴 모음 토큰마다 font-<키>가 유틸리티·구현 글에 이름 끝으로 나오는지만 본다(if 2단계 이내). 면제는 sans·mono 두 키"
+  except:
+    - "앱 시트가 없다(style.Set 또는 Shared가 nil)"
+    - "읽을 STML 사이트가 하나도 없다"
+    - "--font-sans, --font-mono: Tailwind preflight가 기본 글꼴(--default-font-family)과 고정폭 글꼴(--default-mono-font-family)로 쓴다"
+    - "하위 속성과 초기화"
+  basis: "생성물에는 해가 없다. 어느 화면도 쓰지 않는 글꼴이 디자인 토큰으로 남아 그 글꼴을 화면 글꼴로 오해하게 하므로 권고로 알린다(레거시 XMV-11 WARNING)."

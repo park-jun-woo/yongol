@@ -1,0 +1,627 @@
+# Diagnostic codes of the OpenAPI ↔ DDL cross check: the single source of
+# the code constants (codes_gen.go), the summaries, the explain text and
+# each rule's basis. V = validate (check), L = lint. The rules read only
+# each app's OpenAPI (yongol/<app>/api/openapi.yaml: components.schemas,
+# request bodies and success responses) and the DDL tables of every
+# database (yongol/dbs/<DB>/*.sql); rules.go pairs each code with its
+# detector.
+#
+# Each example holds both SSOTs in one string, one file after another:
+# a line "=== <path>" starts the file at that path. dbs/<DB>/*.sql is a
+# DDL file, api/openapi.yaml the OpenAPI document of one app.
+
+- code: OAPGV-001
+  summary: OpenAPI schema property's type/format does not match the DDL column it names (TIMESTAMPTZ string/date-time, DATE string/date, UUID string/uuid, BIGINT integer/int64, ...)
+  legacy: XDO-77
+  explain: |
+    A schema of components.schemas names a DDL table by its name in
+    snake_case and plural (Building → buildings, BuildingTransaction →
+    building_transactions); a property with a column's name of that table
+    (in any database) is that column, and its type and format follow the
+    column type:
+
+      BIGINT, BIGSERIAL            integer, format int64
+      INTEGER, SERIAL              integer, format int32
+      SMALLINT                     integer
+      REAL, DOUBLE PRECISION       number, format double
+      BOOLEAN                      boolean
+      TEXT, VARCHAR, CHAR          string, format neither date-time nor date
+                                   (or array, object: JSON kept as text)
+      DATE                         string, format date
+      TIMESTAMPTZ, TIMESTAMP       string, format date-time
+      UUID                         string, format uuid
+
+    A TEXT column with format date-time or date is reported too: the API
+    promises a time that the column does not keep. Other column types
+    (NUMERIC, JSON, BYTEA, TIME, INTERVAL, arrays, enums, ...), properties
+    without a type or written as a $ref, and schemas that name no table are
+    not checked; `null` in a type list is ignored. The diagnostic is at the
+    property.
+  example:
+    bad: |
+      === dbs/main/buildings.sql
+      CREATE TABLE buildings (
+          id BIGINT PRIMARY KEY,
+          acquisition_date DATE NOT NULL
+      );
+      === api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: t, version: "1"}
+      paths: {}
+      components:
+        schemas:
+          Building:
+            type: object
+            properties:
+              id: {type: integer, format: int64}
+              acquisition_date: {type: string}
+    good: |
+      === dbs/main/buildings.sql
+      CREATE TABLE buildings (
+          id BIGINT PRIMARY KEY,
+          acquisition_date DATE NOT NULL
+      );
+      === api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: t, version: "1"}
+      paths: {}
+      components:
+        schemas:
+          Building:
+            type: object
+            properties:
+              id: {type: integer, format: int64}
+              acquisition_date: {type: string, format: date}
+  fix: Give the property the type and format of its column (table above), or change the column type when the OpenAPI side is right; a time kept as TEXT becomes TIMESTAMPTZ or DATE.
+  basis: "구 yongol XDO-77(OpenAPI ↔ DDL 타입 대조)을 옮기고 DATE ↔ string/date와 역방향(TEXT 열인데 OpenAPI가 date-time·date)을 더했다. gozhip의 날짜 열 셋이 TEXT로 저장되고 OpenAPI `created_at`에 format date-time이 없어도 yongl check가 잡지 못했다(2026-12-12)."
+
+- code: OAPGV-002
+  summary: request body schema leaves a property optional whose column is NOT NULL without a DEFAULT (the INSERT fails)
+  legacy: XDO-75
+  explain: |
+    A JSON request body written as a $ref to a schema of components.schemas
+    that names a DDL table (Item → items, as OAPGV-001) carries that table's
+    columns. A property the schema does not list in required, and does not
+    mark readOnly, may be missing from the request; when its column is
+    NOT NULL with no DEFAULT (and is no identity or serial column) the row
+    cannot be written without it and the request ends in a database error.
+    Inline request bodies and $refs to schemas that name no table carry no
+    link to a table in the OpenAPI document and are not checked. The
+    diagnostic is at the property and names the operation.
+  example:
+    bad: |
+      === dbs/main/items.sql
+      CREATE TABLE items (
+          id BIGINT PRIMARY KEY,
+          name TEXT NOT NULL
+      );
+      === api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: t, version: "1"}
+      paths:
+        /items:
+          post:
+            operationId: CreateItem
+            requestBody:
+              content:
+                application/json:
+                  schema: {$ref: '#/components/schemas/Item'}
+            responses:
+              "201":
+                description: created
+                content:
+                  application/json:
+                    schema: {$ref: '#/components/schemas/Item'}
+      components:
+        schemas:
+          Item:
+            type: object
+            properties:
+              id: {type: integer, format: int64, readOnly: true}
+              name: {type: string}
+    good: |
+      === dbs/main/items.sql
+      CREATE TABLE items (
+          id BIGINT PRIMARY KEY,
+          name TEXT NOT NULL
+      );
+      === api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: t, version: "1"}
+      paths:
+        /items:
+          post:
+            operationId: CreateItem
+            requestBody:
+              content:
+                application/json:
+                  schema: {$ref: '#/components/schemas/Item'}
+            responses:
+              "201":
+                description: created
+                content:
+                  application/json:
+                    schema: {$ref: '#/components/schemas/Item'}
+      components:
+        schemas:
+          Item:
+            type: object
+            required: [name]
+            properties:
+              id: {type: integer, format: int64, readOnly: true}
+              name: {type: string}
+  fix: List the property in required, or give the column a DEFAULT; mark the column -- @nullable and drop NOT NULL when the value may really be absent.
+  basis: "구 yongol XDO-75(선택 필드 + NOT NULL·DEFAULT 없음 → INSERT 500)를 옮겼다. 구 규칙은 요청 필드 이름과 같은 열을 아무 테이블에서나 찾았지만, 새 구조에서 OpenAPI가 테이블과 이어지는 근거는 스키마 이름뿐이라 요청 본문이 테이블 이름 스키마의 $ref일 때만 본다(인라인 본문은 짐작하지 않는다). readOnly 속성과 identity·serial 열은 값을 받지 않으므로 넘긴다."
+
+- code: OAPGV-003
+  summary: property of a table-named OpenAPI schema is no column of that table
+  legacy: XDO-9
+  explain: |
+    A schema of components.schemas that names a DDL table (Item → items)
+    is a row of that table, so every property is one of its columns (in any
+    database that has the table). A property that is a column of no table of
+    that name promises a field the database does not keep. Properties
+    written as a $ref count too (the diagnostic is then at the schema);
+    schemas that name no table (ItemSummary, CreateItemRequest, ...) are not
+    checked.
+  example:
+    bad: |
+      === dbs/main/items.sql
+      CREATE TABLE items (
+          id BIGINT PRIMARY KEY,
+          name TEXT NOT NULL
+      );
+      === api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: t, version: "1"}
+      paths: {}
+      components:
+        schemas:
+          Item:
+            type: object
+            properties:
+              id: {type: integer, format: int64}
+              name: {type: string}
+              nickname: {type: string}
+    good: |
+      === dbs/main/items.sql
+      CREATE TABLE items (
+          id BIGINT PRIMARY KEY,
+          name TEXT NOT NULL
+      );
+      === api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: t, version: "1"}
+      paths: {}
+      components:
+        schemas:
+          Item:
+            type: object
+            properties:
+              id: {type: integer, format: int64}
+              name: {type: string}
+  fix: Drop the property, add the column to the table, or name a shape that is not a row of the table so that it names no table.
+  basis: "구 yongol XDO-9(유령 속성)를 옮겼다. 스키마 → 테이블 대응은 OAPGV-001과 같은 이름 규칙(snake 복수)을 쓴다."
+
+- code: OAPGV-004
+  summary: string property of a VARCHAR(n)/CHAR(n) column declares no maxLength or one above n
+  legacy: XDO-67, XDO-70
+  explain: |
+    A JSON request body written as a $ref to a schema of components.schemas
+    that names a DDL table (Item → items, as OAPGV-001) carries that
+    table's columns. A string property of it whose column is a character
+    type of declared length n (VARCHAR(n), CHAR(n); not an array) must
+    declare maxLength n or less. Without it, or with a larger one, the API
+    accepts text the column cannot hold and the write ends in a database
+    error. A smaller maxLength is the API's own stricter limit and passes.
+    Schemas no request body takes by a $ref (responses only) and inline
+    request bodies are not checked. The diagnostic is at the property.
+  example:
+    bad: |
+      === dbs/main/items.sql
+      CREATE TABLE items (
+          id BIGSERIAL PRIMARY KEY,
+          name VARCHAR(50) NOT NULL
+      );
+      === api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: t, version: "1"}
+      paths:
+        /items:
+          post:
+            operationId: CreateItem
+            requestBody:
+              content:
+                application/json:
+                  schema: {$ref: '#/components/schemas/Item'}
+            responses:
+              "204": {description: ok}
+      components:
+        schemas:
+          Item:
+            type: object
+            required: [name]
+            properties:
+              id: {type: integer, format: int64}
+              name: {type: string}
+    good: |
+      === dbs/main/items.sql
+      CREATE TABLE items (
+          id BIGSERIAL PRIMARY KEY,
+          name VARCHAR(50) NOT NULL
+      );
+      === api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: t, version: "1"}
+      paths:
+        /items:
+          post:
+            operationId: CreateItem
+            requestBody:
+              content:
+                application/json:
+                  schema: {$ref: '#/components/schemas/Item'}
+            responses:
+              "204": {description: ok}
+      components:
+        schemas:
+          Item:
+            type: object
+            required: [name]
+            properties:
+              id: {type: integer, format: int64}
+              name: {type: string, maxLength: 50}
+  fix: Give the property maxLength n (or less), or widen the column.
+  basis: "구 yongol XDO-67(VARCHAR 열인데 maxLength 없음, 오류)과 XDO-70(maxLength > n, 경고)을 한 코드로 합쳤다. 둘 다 DB가 받지 못하는 글자를 API가 받아 쓰기가 500으로 끝나는 같은 사고라 XDO-70도 오류(check)로 올렸다. 구 규칙처럼 요청 본문만 본다. 다만 구 규칙은 필드 이름과 같은 열을 아무 테이블에서나 찾았는데, 새 구조에서 근거 있는 대응은 요청 본문이 테이블 이름 스키마의 $ref일 때뿐이라 그때만 본다(인라인 본문·XxxRequest 스키마는 짐작하지 않는다)."
+
+- code: OAPGV-005
+  summary: property of a CHECK (col IN (...)) column declares no enum, or an enum with other values
+  legacy: XDO-68, XDO-69
+  explain: |
+    A column with a CHECK (col IN ('a', 'b')) constraint (column-level or
+    table-level) takes only those values. In a JSON request body written
+    as a $ref to a table-named schema (Item → items, as OAPGV-001), the
+    property for that column must declare an enum with the same set of
+    values (order and a null entry do not matter). Without one the API
+    accepts values the database rejects; with other values API and
+    database disagree. Schemas no request body takes by a $ref, inline
+    request bodies and properties written as a $ref are not checked. The
+    diagnostic is at the property, one per constraint.
+  example:
+    bad: |
+      === dbs/main/items.sql
+      CREATE TABLE items (
+          id BIGSERIAL PRIMARY KEY,
+          status TEXT NOT NULL CHECK (status IN ('open', 'closed'))
+      );
+      === api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: t, version: "1"}
+      paths:
+        /items:
+          post:
+            operationId: CreateItem
+            requestBody:
+              content:
+                application/json:
+                  schema: {$ref: '#/components/schemas/Item'}
+            responses:
+              "204": {description: ok}
+      components:
+        schemas:
+          Item:
+            type: object
+            required: [status]
+            properties:
+              id: {type: integer, format: int64}
+              status: {type: string, enum: [open]}
+    good: |
+      === dbs/main/items.sql
+      CREATE TABLE items (
+          id BIGSERIAL PRIMARY KEY,
+          status TEXT NOT NULL CHECK (status IN ('open', 'closed'))
+      );
+      === api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: t, version: "1"}
+      paths:
+        /items:
+          post:
+            operationId: CreateItem
+            requestBody:
+              content:
+                application/json:
+                  schema: {$ref: '#/components/schemas/Item'}
+            responses:
+              "204": {description: ok}
+      components:
+        schemas:
+          Item:
+            type: object
+            required: [status]
+            properties:
+              id: {type: integer, format: int64}
+              status: {type: string, enum: [closed, open]}
+  fix: Give the property the enum of the CHECK values, or change the CHECK to the values the API takes.
+  basis: "구 yongol XDO-68(CHECK IN 열인데 enum 없음)과 XDO-69(enum ≠ CHECK 값)를 한 코드로 합쳤다. 둘 다 오류였고 순서와 상관없이 값 모음으로 비교하는 것도 그대로다. 구 규칙처럼 요청 본문만 본다. 다만 구 규칙은 필드 이름과 같은 열을 아무 테이블에서나 찾았는데, 새 구조에서 근거 있는 대응은 요청 본문이 테이블 이름 스키마의 $ref일 때뿐이라 그때만 본다(인라인 본문·XxxRequest 스키마는 짐작하지 않는다)."
+
+- code: OAPGV-006
+  summary: one entity is returned by success responses in different shapes ($ref vs inline, or different inline keys)
+  legacy: XDO-11
+  explain: |
+    An operation's success response (the smallest exact 2xx status, as the
+    generated server answers) returns an entity when its JSON schema is a
+    $ref to a table-named schema (Item), or an inline object of two or more
+    keys that are all columns of exactly one table that has such a schema.
+    Within one app every operation returning the same entity must return it
+    in one shape, or clients see the same row in different forms. One
+    diagnostic per entity, at the operationId of the first operation by ID,
+    lists every operation with its shape. Lists, wrappers and inline objects
+    that match no table or several are not checked.
+  example:
+    bad: |
+      === dbs/main/items.sql
+      CREATE TABLE items (
+          id BIGINT PRIMARY KEY,
+          name TEXT NOT NULL
+      );
+      === api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: t, version: "1"}
+      paths:
+        /items/first:
+          get:
+            operationId: GetItem
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {$ref: '#/components/schemas/Item'}
+        /items/renamed:
+          get:
+            operationId: RenameItem
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      properties:
+                        id: {type: integer, format: int64}
+                        name: {type: string}
+      components:
+        schemas:
+          Item:
+            type: object
+            properties:
+              id: {type: integer, format: int64}
+              name: {type: string}
+    good: |
+      === dbs/main/items.sql
+      CREATE TABLE items (
+          id BIGINT PRIMARY KEY,
+          name TEXT NOT NULL
+      );
+      === api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: t, version: "1"}
+      paths:
+        /items/first:
+          get:
+            operationId: GetItem
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {$ref: '#/components/schemas/Item'}
+        /items/renamed:
+          get:
+            operationId: RenameItem
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {$ref: '#/components/schemas/Item'}
+      components:
+        schemas:
+          Item:
+            type: object
+            properties:
+              id: {type: integer, format: int64}
+              name: {type: string}
+  fix: Answer every operation that returns the entity with a $ref to its schema.
+  basis: "구 yongol XDO-11(같은 엔티티 응답 표현 갈림, 오류)을 옮겼다. 구 규칙은 SSaC로 엔티티를 찾고 없으면 $ref·인라인 키로 짐작했는데, 새 구조에는 SSaC가 없어 그 대체 판정($ref 이름, 또는 키가 모두 한 테이블의 열인 인라인)만 쓴다."
+
+- code: OAPGV-007
+  summary: property declares an enum but its column has no CHECK (col IN (...))
+  legacy: XDO-78
+  explain: |
+    A property of a JSON request body written as a $ref to a table-named
+    schema (Item → items, as OAPGV-001) that declares an enum (a null entry
+    left out) promises a closed set of values. When its column has no
+    CHECK (col IN (...)) constraint the database takes any value, so rows
+    written around the API break that promise. Enum types are written as a
+    CHECK in the DDL grammar (CREATE TYPE ... AS ENUM is not read). Schemas
+    no request body takes by a $ref and inline request bodies are not
+    checked. The diagnostic is at the property.
+  example:
+    bad: |
+      === dbs/main/items.sql
+      CREATE TABLE items (
+          id BIGSERIAL PRIMARY KEY,
+          status TEXT NOT NULL
+      );
+      === api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: t, version: "1"}
+      paths:
+        /items:
+          post:
+            operationId: CreateItem
+            requestBody:
+              content:
+                application/json:
+                  schema: {$ref: '#/components/schemas/Item'}
+            responses:
+              "204": {description: ok}
+      components:
+        schemas:
+          Item:
+            type: object
+            required: [status]
+            properties:
+              id: {type: integer, format: int64}
+              status: {type: string, enum: [open, closed]}
+    good: |
+      === dbs/main/items.sql
+      CREATE TABLE items (
+          id BIGSERIAL PRIMARY KEY,
+          status TEXT NOT NULL CHECK (status IN ('open', 'closed'))
+      );
+      === api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: t, version: "1"}
+      paths:
+        /items:
+          post:
+            operationId: CreateItem
+            requestBody:
+              content:
+                application/json:
+                  schema: {$ref: '#/components/schemas/Item'}
+            responses:
+              "204": {description: ok}
+      components:
+        schemas:
+          Item:
+            type: object
+            required: [status]
+            properties:
+              id: {type: integer, format: int64}
+              status: {type: string, enum: [open, closed]}
+  fix: Add CHECK (col IN (...)) with the enum values to the column, or drop the enum.
+  basis: "구 yongol XDO-78(enum인데 CHECK IN 없음, 오류)을 옮겼다. 구 규칙처럼 요청 본문만 본다. 다만 구 규칙은 필드 이름과 같은 열을 아무 테이블에서나 찾았는데, 새 구조에서 근거 있는 대응은 요청 본문이 테이블 이름 스키마의 $ref일 때뿐이라 그때만 본다(인라인 본문·XxxRequest 스키마는 짐작하지 않는다)."
+
+- code: OAPGL-001
+  summary: success response returns an entity inline instead of a $ref to its schema
+  legacy: XDO-12
+  explain: |
+    A success response that returns an entity (see OAPGV-006) as an inline
+    object repeats the entity's schema by hand; the next column added to the
+    table will be missing from it. Reported per operation, at the
+    operationId, when every response of the entity has the same shape;
+    entities returned in several shapes are reported by OAPGV-006
+    instead.
+  example:
+    bad: |
+      === dbs/main/items.sql
+      CREATE TABLE items (
+          id BIGINT PRIMARY KEY,
+          name TEXT NOT NULL
+      );
+      === api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: t, version: "1"}
+      paths:
+        /items/first:
+          get:
+            operationId: GetItem
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      properties:
+                        id: {type: integer, format: int64}
+                        name: {type: string}
+      components:
+        schemas:
+          Item:
+            type: object
+            properties:
+              id: {type: integer, format: int64}
+              name: {type: string}
+    good: |
+      === dbs/main/items.sql
+      CREATE TABLE items (
+          id BIGINT PRIMARY KEY,
+          name TEXT NOT NULL
+      );
+      === api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: t, version: "1"}
+      paths:
+        /items/first:
+          get:
+            operationId: GetItem
+            responses:
+              "200":
+                description: ok
+                content:
+                  application/json:
+                    schema: {$ref: '#/components/schemas/Item'}
+      components:
+        schemas:
+          Item:
+            type: object
+            properties:
+              id: {type: integer, format: int64}
+              name: {type: string}
+  fix: Answer with a $ref to the entity's schema.
+  basis: "구 yongol XDO-12(엔티티 응답을 $ref 대신 인라인으로 씀, 경고)를 옮겼다. 표현이 갈린 엔티티는 OAPGV-006만 내는 구 동작도 그대로다."
+
+- code: OAPGL-002
+  summary: column of a table is no property of the OpenAPI schema that names the table
+  legacy: XOD-10
+  explain: |
+    A schema of components.schemas that names a DDL table (Item → items)
+    is a row of that table. A column the schema does not have never reaches
+    the API. Columns marked -- @sensitive (kept out of responses on purpose)
+    or -- @archived are left out. One diagnostic per column, at the
+    schema.
+  example:
+    bad: |
+      === dbs/main/items.sql
+      CREATE TABLE items (
+          id BIGINT PRIMARY KEY,
+          name TEXT NOT NULL,
+          note TEXT NOT NULL
+      );
+      === api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: t, version: "1"}
+      paths: {}
+      components:
+        schemas:
+          Item:
+            type: object
+            properties:
+              id: {type: integer, format: int64}
+              name: {type: string}
+    good: |
+      === dbs/main/items.sql
+      CREATE TABLE items (
+          id BIGINT PRIMARY KEY,
+          name TEXT NOT NULL,
+          note TEXT NOT NULL
+      );
+      === api/openapi.yaml
+      openapi: 3.1.0
+      info: {title: t, version: "1"}
+      paths: {}
+      components:
+        schemas:
+          Item:
+            type: object
+            properties:
+              id: {type: integer, format: int64}
+              name: {type: string}
+              note: {type: string}
+  fix: Add the property to the schema, or mark the column -- @sensitive when the API must not show it.
+  basis: "구 yongol XOD-10(DDL 열이 OpenAPI 스키마에 없음, 경고)을 옮겼다. @sensitive·@archived 면제도 그대로다."

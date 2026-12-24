@@ -1,0 +1,140 @@
+# Diagnostic codes of the Features ↔ DDL cross check: the single source of
+# the code constants (codes_gen.go), the summaries, the explain text and
+# each rule's basis. V = validate (check), L = lint. The rules read only
+# the features catalog of one app (yongol/<app>/features.yaml) and the DDL
+# tables of every database, shared by all apps (yongol/dbs/<DB>/*.sql);
+# rules.go pairs each code with its detector.
+#
+# Each example holds both SSOTs in one string, one file after another:
+# a line "=== <path>" starts the file at that path. features.yaml (under
+# yongol/<app>/) is the features catalog, dbs/<DB>/*.sql (under yongol/) a
+# DDL file.
+
+- code: FTPGV-001
+  summary: features tables key names no DDL table of any database
+  legacy: XFD-01
+  explain: |
+    Every key of the tables section of the features catalog is a DDL
+    table name: the table people approve under its display name is the
+    table the DDL creates. A key with no CREATE TABLE of that name in any
+    database (any schema) is reported. The diagnostic is at the tables
+    key.
+  example:
+    bad: |
+      === features.yaml
+      tables:
+        posts:
+          name: 판매글
+      === dbs/main/articles.sql
+      CREATE TABLE articles (
+          id BIGINT PRIMARY KEY
+      );
+    good: |
+      === features.yaml
+      tables:
+        posts:
+          name: 판매글
+      === dbs/main/posts.sql
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY
+      );
+  fix: Add CREATE TABLE <key> to a DDL file of yongol/dbs/<DB>/, or rename the features tables key to the DDL table name.
+  why: "단순: 키가 모든 DB 테이블 이름 집합에 있는지 본다(if 2단계 이내, 면제·우선순위 없음)"
+  basis: "구 yongol XFD-01(features tables 키에 DDL 테이블 없음)을 옮겼다. features 테이블은 사람이 GUI에서 표시 이름으로 승인하는 데이터이고 feature 해시는 그 테이블 정의를 묶는다. DDL에 그 테이블이 없으면 승인한 데이터를 담을 곳이 없어 그 테이블을 data로 쓰는 op의 모델 쿼리가 sqlc에서 실패하거나, 이름만 다른 테이블이 승인 없이 쓰인다. 새 구조에서도 DDL은 yongol/dbs/<DB>/에 모든 app이 함께 두므로 어느 DB에든 있으면 된다."
+
+- code: FTPGV-002
+  summary: features table B belongs_to A, but DDL table B has no foreign key referencing A
+  legacy: XFD-02
+  explain: |
+    A belongs_to item A of features table B declares a many-to-one
+    relation: each B row points at one A row. The DDL table B must hold
+    it as a foreign key (column REFERENCES A, or FOREIGN KEY (...)
+    REFERENCES A) — a column named after A is not enough. Tables without
+    a DDL table (B or A) are FTPGV-001's and are not judged here. The
+    diagnostic is at the belongs_to item.
+  example:
+    bad: |
+      === features.yaml
+      tables:
+        users:
+          name: 회원
+          has_many: [posts]
+        posts:
+          name: 판매글
+          belongs_to: [users]
+      === dbs/main/schema.sql
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY
+      );
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY,
+          user_id BIGINT NOT NULL
+      );
+    good: |
+      === features.yaml
+      tables:
+        users:
+          name: 회원
+          has_many: [posts]
+        posts:
+          name: 판매글
+          belongs_to: [users]
+      === dbs/main/schema.sql
+      CREATE TABLE users (
+          id BIGINT PRIMARY KEY
+      );
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY,
+          user_id BIGINT NOT NULL REFERENCES users(id)
+      );
+  fix: Make the column of B that points at A a foreign key (REFERENCES A(id)), or remove A from B's belongs_to.
+  why: "단순: B의 DDL 테이블 FK 중 대상 테이블이 A인 것이 있는지 본다(if 2단계 이내). 테이블이 없으면 FTPGV-001이 알리므로 건너뛴다"
+  basis: "구 yongol XFD-02(belongs_to 부모의 <부모>_id 열이 자식 테이블에 없음)를 옮겼다. 구 규칙은 열 이름만 보았으나 이름만 맞는 열은 참조 무결성을 지키지 않아 없는 부모를 가리키는 행·부모 삭제 뒤 고아 행이 생기고, 사람이 승인한 '이 행은 저 행에 속한다'가 DB에서 성립하지 않는다. 이름 관례(`<단수>_id`)로 짐작하지 않고 FK(REFERENCES)만 증거로 본다."
+
+- code: FTPGV-003
+  summary: initial (first) state of a features table is not the DEFAULT of its DDL state column
+  legacy: XDM-28
+  explain: |
+    The first state under tables.<table>.states is where a new row
+    starts, so the DDL state column must default to it: DEFAULT '<first
+    state>' (a cast such as ::text is allowed). The catalog names no
+    column, so the state column is told by its values only, never by its
+    name: the one column whose enum CHECK (col IN (...)) allows every
+    state of the table, or, when no column has such a CHECK, the one
+    column whose DEFAULT is a string literal naming a state. When no
+    column or more than one qualifies the table is not judged. A state
+    column without a DEFAULT is reported too. The diagnostic is at the
+    first state.
+  example:
+    bad: |
+      === features.yaml
+      tables:
+        posts:
+          name: 판매글
+          states:
+            draft: [published]
+            published: []
+      === dbs/main/posts.sql
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY,
+          status VARCHAR(20) NOT NULL DEFAULT 'published' CHECK (status IN ('draft', 'published'))
+      );
+    good: |
+      === features.yaml
+      tables:
+        posts:
+          name: 판매글
+          states:
+            draft: [published]
+            published: []
+      === dbs/main/posts.sql
+      CREATE TABLE posts (
+          id BIGINT PRIMARY KEY,
+          status VARCHAR(20) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published'))
+      );
+  fix: Give the state column DEFAULT '<first state>', or write the state new rows start in first under states.
+  except:
+    - the state column cannot be told from values (no column, or more than one, qualifies)
+    - the table has no states or no DDL table (FTPGV-001)
+  why: "단순: 값으로 상태 열 하나를 고른 뒤(CHECK 우선, 없으면 DEFAULT) DEFAULT 문자열을 첫 상태와 견준다(if 2단계 이내). 열을 못 정하면 판정하지 않는다"
+  basis: "구 yongol XDM-28(stateDiagram 시작 상태와 DDL 상태 열 DEFAULT 불일치)을 옮겼다. 새 구조에서 시작 상태는 features states의 첫 키이고 상태 열은 features·TANGDOWN 어디에도 이름으로 적히지 않으므로, 열 이름(status·state)으로 짐작하지 않고 상태 값을 담는 CHECK, 없으면 상태 이름인 DEFAULT를 증거로 고른다. DEFAULT가 첫 상태가 아니면 생성 서버가 상태를 적지 않고 만든 행이 사람이 승인한 시작 상태가 아닌 곳에서 시작해, 시작 상태에서 나가는 전이가 영영 판정되지 않거나 승인하지 않은 상태에서 업무가 시작된다."

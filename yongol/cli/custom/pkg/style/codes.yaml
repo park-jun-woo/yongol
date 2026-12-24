@@ -1,0 +1,484 @@
+# Diagnostic codes of style.css (Tailwind v4 subset), the single source of
+# the codes: codes_gen.go is generated from this file (diagnostic.GenerateCodes). Codes
+# are CS + P (parse, check), V (validate, check) or L (lint) + three digits,
+# in code order. legacy is the code before the <SSOT><P|V|L>-<nnn>
+# renumbering (CS-P01, CS-04, CS-B01, ...); a rule of the legacy DESIGN.md
+# (V-02) or a legacy cross rule (XVM-01) follows it. Examples that span
+# files name each file in a comment line.
+- code: CSP-001
+  name: CodeRead
+  summary: the app's style.css (yongol/<app>/style.css) does not exist or cannot be read
+  legacy: CS-P01
+  explain: |
+    Every app folder yongol/<app>/ has its own sheet style.css, next to features.yaml. It does not exist there, or reading it failed. The sheet location is fixed: a sheet kept elsewhere is not read (CSP-010).
+  example:
+    bad: |
+      /* yongol/web/: the sheet is at yongol/web/frontend/style.css, yongol/web/style.css does not exist */
+    good: |
+      /* yongol/web/style.css */
+  fix: Create style.css in the app folder (yongol/<app>/style.css), or move the app's sheet there; make it a readable UTF-8 text file.
+- code: CSP-002
+  name: CodeSyntax
+  summary: 'style.css is not well-formed CSS: unclosed block, string or comment, unpaired } ) ], NUL, or @import without ;'
+  legacy: CS-P02
+  explain: |
+    The sheet is not well-formed CSS: a block, string or comment is not
+    closed (at line end or end of input), a } ) ] has no partner, the input
+    has a NUL or a bad url(), or @import or @custom-variant is not closed by ;.
+  example:
+    bad: |
+      @import "tailwindcss";
+      @theme {
+        --color-primary: #ff6f0f;
+    good: |
+      @import "tailwindcss";
+      @theme {
+        --color-primary: #ff6f0f;
+      }
+  fix: Close every block, string and comment, end @import and @custom-variant with ;, and remove stray } ) ].
+- code: CSP-003
+  name: CodeStatement
+  summary: style.css has a top-level statement outside the subset (plain rule, @utility, @media, @keyframes, other @layer)
+  legacy: CS-P03
+  explain: |
+    Only @import, @theme, @layer components and @custom-variant dark may
+    stand at the top level. Plain rules (div {}, :root {}), @utility, @apply,
+    @media, @container, @supports, @variant, @keyframes, @font-face,
+    @tailwind, @config, @plugin, @source, @reference, @charset, other layers
+    and the layer order statement are reported and skipped.
+  example:
+    bad: |
+      @import "tailwindcss";
+      :root {
+        --brand: #ff6f0f;
+      }
+    good: |
+      @import "tailwindcss";
+      @theme {
+        --color-brand: #ff6f0f;
+      }
+  fix: Declare values as @theme tokens and styles as component classes; media queries and states are variants in @apply (md:, hover:, dark:).
+- code: CSP-004
+  name: CodeImport
+  summary: 'style.css @import is not one quoted path (has url(), media query, layer()/source() option or a block)'
+  legacy: CS-P04
+  explain: |
+    @import takes one quoted path and nothing else: url(), media queries,
+    the layer(), prefix(), source() and theme() options and a block are not
+    in the subset.
+  example:
+    bad: |
+      @import "tailwindcss" layer(base);
+    good: |
+      @import "tailwindcss";
+  fix: Write @import "<path>"; with one quoted path.
+- code: CSP-005
+  name: CodeTheme
+  summary: 'style.css @theme has an option (inline, static, ...) or an item that is not a --name: value; declaration'
+  legacy: CS-P05
+  explain: |
+    @theme is a plain block of custom property declarations. Options
+    (inline, static, default, reference), a missing block, plain CSS
+    properties, at-rules, nested rules, a declaration without ':', a block
+    value or an empty value are reported.
+  example:
+    bad: |
+      @import "tailwindcss";
+      @theme inline {
+        --color-primary: #ff6f0f;
+      }
+    good: |
+      @import "tailwindcss";
+      @theme {
+        --color-primary: #ff6f0f;
+      }
+  fix: 'Write a plain @theme { ... } block holding only --name: value; declarations (or --ns-*: initial; resets) with literal values.'
+- code: CSP-006
+  name: CodeSelector
+  summary: style.css component selector in @layer components is not exactly one class (.name)
+  legacy: CS-P06
+  explain: |
+    A component rule in @layer components is selected by one class (.name).
+    Descendants, pseudo-classes, lists, compound selectors, ids, elements
+    and & are not in the subset.
+  example:
+    bad: |
+      @import "tailwindcss";
+      @layer components {
+        .btn:hover { @apply px-4; }
+      }
+    good: |
+      @import "tailwindcss";
+      @layer components {
+        .btn { @apply hover:px-4; }
+      }
+  fix: Use one class selector (.name) per component; states, nesting and breakpoints are variants inside @apply (hover:, md:, dark:).
+- code: CSP-007
+  name: CodeComponent
+  summary: style.css component body in @layer components is not exactly one @apply (CSS property, nested rule, 2nd @apply)
+  legacy: CS-P07
+  explain: |
+    A component body is exactly one @apply. CSS properties, nested rules, a
+    second @apply, an @apply block, no @apply at all, and a statement in
+    @layer components that is not a component rule are reported.
+  example:
+    bad: |
+      @import "tailwindcss";
+      @layer components {
+        .btn { padding: 1rem; }
+      }
+    good: |
+      @import "tailwindcss";
+      @layer components {
+        .btn { @apply p-4; }
+      }
+  fix: Give each component one @apply listing all its utilities.
+- code: CSP-008
+  name: CodeVariant
+  summary: 'style.css @custom-variant is not one of the two official dark forms, or dark is declared twice'
+  legacy: CS-P08
+  explain: |
+    The dark variant has the two forms of the Tailwind v4 dark mode
+    documentation, compared ignoring spaces and quotes. The block form,
+    another name, another selector and a second declaration are reported.
+  example:
+    bad: |
+      @import "tailwindcss";
+      @custom-variant dark (&:is(.dark *));
+    good: |
+      @import "tailwindcss";
+      @custom-variant dark (&:where(.dark, .dark *));
+  fix: Use @custom-variant dark (&:where(.dark, .dark *)); or @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *)); once, or leave it out to follow prefers-color-scheme.
+- code: CSP-009
+  name: CodeEmptyApply
+  summary: 'style.css component has an @apply that lists no utility'
+  legacy: CS-P11
+  example:
+    bad: |
+      @import "tailwindcss";
+      @layer components {
+        .btn { @apply ; }
+      }
+    good: |
+      @import "tailwindcss";
+      @layer components {
+        .btn { @apply px-4; }
+      }
+  fix: List at least one utility after @apply, or remove the component.
+- code: CSP-010
+  name: CodeNotRead
+  summary: style.css found somewhere that is not the app's style.css (e.g. yongol/<app>/frontend/style.css), so it is not read
+  legacy: CS-P12
+  explain: |
+    Only the app's sheet yongol/<app>/style.css is read. A style.css in the app's frontend directory is not it and is reported instead of being ignored silently.
+  example:
+    bad: |
+      /* yongol/web/frontend/style.css */
+    good: |
+      /* yongol/web/style.css */
+  fix: Move its content into the app's style.css (yongol/<app>/style.css) and remove the stray file.
+- code: CSV-001
+  summary: the app's style.css does not start with @import "tailwindcss" or also imports another file
+  legacy: CS-01
+  example:
+    bad: |
+      @import "./base.css";
+      @theme {
+        --color-primary: #ff6f0f;
+      }
+    good: |
+      @import "tailwindcss";
+      @theme {
+        --color-primary: #ff6f0f;
+      }
+  fix: Start the app's sheet with @import "tailwindcss"; and import nothing else.
+- code: CSV-002
+  summary: style.css @theme token name is outside the Tailwind v4 namespaces, lacks a kebab-case key, or has an unread sub-property
+  legacy: CS-04
+  explain: |
+    Also reported: a key missing where the namespace needs one (--color), a
+    key that is not lowercase kebab-case, and a sub-property Tailwind does
+    not read (only --text-*--{line-height,letter-spacing,font-weight} and
+    --font-*--{font-feature-settings,font-variation-settings}).
+  example:
+    bad: |
+      @import "tailwindcss";
+      @theme {
+        --brand: #ff6f0f;
+      }
+    good: |
+      @import "tailwindcss";
+      @theme {
+        --color-brand: #ff6f0f;
+      }
+  fix: Name tokens --<namespace>-<key> with a Tailwind v4 namespace (color, font, text, font-weight, spacing, radius, breakpoint, ...) and a lowercase kebab-case key.
+- code: CSV-003
+  summary: style.css @theme token value does not fit its namespace (named color, unitless length, var(), theme(), ...)
+  legacy: CS-05 (V-02, V-04)
+  explain: |
+    Colors are hex or a CSS color function (named colors are rejected),
+    lengths are 0 or a number with a unit, font weights are numbers, aspect
+    ratios are 16 / 9; a namespace reset takes initial; var() and theme()
+    are rejected because token values are literal.
+  example:
+    bad: |
+      @import "tailwindcss";
+      @theme {
+        --color-primary: orange;
+      }
+    good: |
+      @import "tailwindcss";
+      @theme {
+        --color-primary: #ffa500;
+      }
+  fix: Give a literal value of the namespace's form.
+- code: CSV-004
+  summary: style.css @theme declares the same token twice in one sheet
+  legacy: CS-06
+  example:
+    bad: |
+      @import "tailwindcss";
+      @theme {
+        --radius-md: 0.5rem;
+        --radius-md: 0.375rem;
+      }
+    good: |
+      @import "tailwindcss";
+      @theme {
+        --radius-md: 0.375rem;
+      }
+  fix: Keep one declaration of the token.
+- code: CSV-005
+  summary: style.css @theme --breakpoint-* or --container-* tokens use more than one unit (px and rem mixed)
+  legacy: CS-08
+  example:
+    bad: |
+      @import "tailwindcss";
+      @theme {
+        --breakpoint-sm: 640px;
+        --breakpoint-md: 48rem;
+      }
+    good: |
+      @import "tailwindcss";
+      @theme {
+        --breakpoint-sm: 40rem;
+        --breakpoint-md: 48rem;
+      }
+  fix: Write every breakpoint, and every container size, in one unit (rem preferred).
+- code: CSV-006
+  summary: style.css @theme --breakpoint-* or --container-* values do not grow with the size names (xs < sm < md ...)
+  legacy: CS-09
+  example:
+    bad: |
+      @import "tailwindcss";
+      @theme {
+        --breakpoint-sm: 64rem;
+        --breakpoint-md: 48rem;
+      }
+    good: |
+      @import "tailwindcss";
+      @theme {
+        --breakpoint-sm: 40rem;
+        --breakpoint-md: 48rem;
+      }
+  fix: Make the values grow with the size names (xs < sm < md < lg < xl < 2xl).
+- code: CSV-007
+  summary: style.css component class name in @layer components is not lowercase kebab-case
+  legacy: CS-11
+  example:
+    bad: |
+      @import "tailwindcss";
+      @layer components {
+        .btnPrimary { @apply px-4; }
+      }
+    good: |
+      @import "tailwindcss";
+      @layer components {
+        .btn-primary { @apply px-4; }
+      }
+  fix: Name component classes in lowercase kebab-case starting with a letter; BEM -- is not allowed.
+- code: CSV-008
+  summary: style.css @layer components declares the same component class twice
+  legacy: CS-12
+  example:
+    bad: |
+      @import "tailwindcss";
+      @layer components {
+        .btn { @apply px-4; }
+        .btn { @apply py-2; }
+      }
+    good: |
+      @import "tailwindcss";
+      @layer components {
+        .btn { @apply px-4 py-2; }
+      }
+  fix: Declare each component class once with all its utilities in its one @apply.
+- code: CSV-009
+  summary: style.css @apply uses an arbitrary value, property or variant (p-[13px], [color:red], [&>*]:)
+  legacy: CS-13
+  example:
+    bad: |
+      @import "tailwindcss";
+      @layer components {
+        .btn { @apply p-[13px]; }
+      }
+    good: |
+      @import "tailwindcss";
+      @theme {
+        --spacing-btn: 13px;
+      }
+      @layer components {
+        .btn { @apply p-btn; }
+      }
+  fix: Declare the value as an @theme token and apply the utility it makes.
+- code: CSV-010
+  name: CodeBuildUtility
+  summary: Tailwind CLI rejects a utility in a style.css @apply (unknown utility, variant or token)
+  legacy: CS-B01
+  explain: |
+    Reported only when the Tailwind v4 CLI is given. The CLI's error names
+    the utility; it is reported at every place of that utility, and the
+    build is repeated without it so every rejected utility is reported.
+  example:
+    bad: |
+      @import "tailwindcss";
+      @layer components {
+        .btn { @apply bg-nosuch; }
+      }
+    good: |
+      @import "tailwindcss";
+      @theme {
+        --color-nosuch: #123456;
+      }
+      @layer components {
+        .btn { @apply bg-nosuch; }
+      }
+  fix: Use a built-in utility or one an @theme token makes (--color-brand makes bg-brand); check the spelling of the utility and its variants.
+- code: CSV-011
+  name: CodeBuildFailed
+  summary: Tailwind CLI build of style.css failed with an error that names no utility of @apply
+  legacy: CS-B03
+  example:
+    bad: |
+      /* the CLI cannot resolve @import "tailwindcss": NODE_PATH lacks the tailwindcss package */
+  fix: Read the CLI message in the diagnostic; install @tailwindcss/cli and tailwindcss in one node_modules and pass the CLI from its .bin.
+- code: CSV-012
+  name: CodeBuildRun
+  summary: 'Tailwind CLI could not run on style.css: binary not found, timeout, or temporary directory failure'
+  legacy: CS-B04
+  example:
+    bad: |
+      yongl style check --tailwind ./node_modules/.bin/tailwindcss yongol/   # no such file
+  fix: Install the CLI (npm install @tailwindcss/cli tailwindcss, Node 20+) and pass the path of node_modules/.bin/tailwindcss.
+- code: CSL-001
+  name: CodeLegacy
+  summary: frontend DESIGN.md is present but no longer read (style.css replaces it)
+  legacy: CS-P09
+  example:
+    bad: |
+      /* frontend/DESIGN.md */
+  fix: Move tokens to @theme and components to @layer components of the app's style.css (yongol/<app>/style.css), brand assets (name, logo) to manifest metadata, then delete DESIGN.md.
+- code: CSL-002
+  summary: style.css @theme radius, text, blur or spacing values do not grow with the size names (sm < md < lg)
+  legacy: CS-10
+  example:
+    bad: |
+      @import "tailwindcss";
+      @theme {
+        --radius-sm: 1rem;
+        --radius-lg: 0.5rem;
+      }
+    good: |
+      @import "tailwindcss";
+      @theme {
+        --radius-sm: 0.5rem;
+        --radius-lg: 1rem;
+      }
+  fix: Make radius, text, blur and spacing values grow with the size names (base ranks as md).
+- code: CSL-003
+  summary: style.css @apply lists the same utility twice in one component
+  legacy: CS-14
+  example:
+    bad: |
+      @import "tailwindcss";
+      @layer components {
+        .btn { @apply px-4 px-4; }
+      }
+    good: |
+      @import "tailwindcss";
+      @layer components {
+        .btn { @apply px-4; }
+      }
+  fix: Remove the repeated utility.
+- code: CSL-004
+  summary: style.css component's text-* on bg-* color tokens is below WCAG AA contrast (4.5:1, 3:1 for large text)
+  legacy: CS-15
+  explain: |
+    bg-<key> and text-<key> of one component whose keys are --color tokens
+    are compared per variant context (hover, dark, dark:hover, ...):
+    4.5:1, 3:1 for large text. Disabled
+    contexts, translucent colors and colors that cannot be computed are not
+    judged.
+  example:
+    bad: |
+      @import "tailwindcss";
+      @theme {
+        --color-primary: #ffff00;
+        --color-on-primary: #ffffff;
+      }
+      @layer components {
+        .btn { @apply bg-primary text-on-primary; }
+      }
+    good: |
+      @import "tailwindcss";
+      @theme {
+        --color-primary: #ffff00;
+        --color-on-primary: #1c1b17;
+      }
+      @layer components {
+        .btn { @apply bg-primary text-on-primary; }
+      }
+  fix: Change the text or background token so the pair reaches 4.5:1 (3:1 for large text) in every variant context.
+- code: CSL-005
+  summary: 'the app''s style.css @theme does not reset --color-*, so the default Tailwind palette stays usable'
+  legacy: CS-16 (XVM-01)
+  example:
+    bad: |
+      @import "tailwindcss";
+      @theme {
+        --color-primary: #ff6f0f;
+      }
+    good: |
+      @import "tailwindcss";
+      @theme {
+        --color-*: initial;
+        --color-primary: #ff6f0f;
+      }
+  fix: 'Add --color-*: initial; at the top of @theme so only your color tokens make color utilities.'
+- code: CSL-006
+  summary: 'style.css declares @custom-variant dark but no @apply utility has the dark: variant'
+  legacy: CS-18
+  example:
+    bad: |
+      @import "tailwindcss";
+      @custom-variant dark (&:where(.dark, .dark *));
+      @layer components {
+        .page { @apply px-4; }
+      }
+    good: |
+      @import "tailwindcss";
+      @custom-variant dark (&:where(.dark, .dark *));
+      @layer components {
+        .page { @apply px-4 dark:px-6; }
+      }
+  fix: 'Add dark: utilities to the components that change in dark mode, or remove the @custom-variant.'
+- code: CSL-007
+  name: CodeBuildSkipped
+  summary: 'no Tailwind CLI given (--tailwind or YONGOL_TAILWIND_CLI), so style.css @apply utilities were not verified'
+  legacy: CS-B02
+  example:
+    bad: |
+      yongl style check yongol/   # without --tailwind and without YONGOL_TAILWIND_CLI
+    good: |
+      yongl style check --tailwind ./node_modules/.bin/tailwindcss yongol/
+  fix: Pass the Tailwind v4 CLI (--tailwind <node_modules/.bin/tailwindcss> or env YONGOL_TAILWIND_CLI) to verify the @apply utilities.
