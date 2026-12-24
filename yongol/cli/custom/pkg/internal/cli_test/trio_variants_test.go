@@ -1,5 +1,5 @@
 //ff:type feature=cli type=test-helper
-//ff:what trioVariants — trioSpecs의 다섯 꼴: 평문과 토큰(그대로), HTTPS와 상호 TLS, 명령 없음(토큰 또는 인증서), 거기에 API 키와 DB, 메시지 계약뿐(인증 없음)
+//ff:what trioVariants — trioSpecs의 여러 꼴: 평문과 토큰(그대로), HTTPS와 상호 TLS, 스스로 정하는 문(trioDoor), 쓰기 트랜잭션(trioNotes), 명령 없음(토큰 또는 인증서), 거기에 API 키와 DB, 메시지 계약뿐(인증 없음)
 package cli_test
 
 import "slices"
@@ -27,18 +27,24 @@ var trioNoCommand = []string{
 	"hub/services/room/Join.md", `맥락["current-claim"]["id"]`, `맥락["client"]["ip"]`,
 }
 
+// trioMutual is the variant "mutual TLS", which trioDoor builds on.
+var trioMutual = []string{
+	"manifest.yaml", "  http: {port: 8080, body_limit", trioTLS,
+	"manifest.yaml", "  ws: {port: 8443}", trioWSS,
+	"manifest.yaml", "hub: {roles: [member]}\n", "", // a certificate has no role
+	"hub/api/asyncapi.yaml", "protocol: ws", "protocol: wss",
+	"hub/api/asyncapi.yaml", "securitySchemes/bearer", "securitySchemes/cert",
+	"hub/api/asyncapi.yaml", trioBearer, trioCert,
+	"hub/services/room/Join.md", `맥락["current-claim"]["id"]`, `맥락["client"]["cert-uri"]`,
+}
+
 // trioVariants are edits for trioTree (file, from, to; repeated).
 var trioVariants = map[string][]string{
-	"plain": nil,
-	"mutual TLS": {
-		"manifest.yaml", "  http: {port: 8080, body_limit", trioTLS,
-		"manifest.yaml", "  ws: {port: 8443}", trioWSS,
-		"manifest.yaml", "hub: {roles: [member]}\n", "", // a certificate has no role
-		"hub/api/asyncapi.yaml", "protocol: ws", "protocol: wss",
-		"hub/api/asyncapi.yaml", "securitySchemes/bearer", "securitySchemes/cert",
-		"hub/api/asyncapi.yaml", trioBearer, trioCert,
-		"hub/services/room/Join.md", `맥락["current-claim"]["id"]`, `맥락["client"]["cert-uri"]`,
-	},
+	"plain":      nil,
+	"mutual TLS": trioMutual,
+
+	"own door":   trioDoor,
+	"notes":      trioNotes,
 	"no command": trioNoCommand,
 	"API keys":   slices.Concat(trioNoCommand, trioKeys),
 	"messages only": {

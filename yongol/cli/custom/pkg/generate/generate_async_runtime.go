@@ -8,13 +8,14 @@ func generateAsyncRuntime(dir, module string, dials bool) error {
 	type file struct{ template, name string }
 	files := []file{
 		{"async.go.tmpl", "async.go"},
+		{"async_frame.go.tmpl", "frame.go"},
 		{"async_message.go.tmpl", "message.go"},
 		{"async_names.go.tmpl", "names.go"},
 	}
 	if dials {
 		files = append(files, file{"async_contract.go.tmpl", "contract.go"})
 	} else {
-		files = append(files, file{"async_hub.go.tmpl", "hub.go"}, file{"async_connection.go.tmpl", "connection.go"})
+		files = append(files, file{"async_hub.go.tmpl", "hub.go"}, file{"async_connection.go.tmpl", "connection.go"}, file{"async_outbox.go.tmpl", "outbox.go"})
 	}
 	for _, f := range files {
 		if err := renderTemplate(f.template, filepath.Join(dir, f.name), asyncData{Module: module, Dials: dials}); err != nil {

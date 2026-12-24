@@ -11,21 +11,21 @@ import (
 )
 
 func TestGenerateDB(t *testing.T) {
-	if db, err := generateDB(t.TempDir(), t.TempDir(), "m"); db || err != nil {
+	if db, err := generateDB(t.TempDir(), t.TempDir(), "m", false); db || err != nil {
 		t.Errorf("no sqlc.yaml: %v, %v", db, err)
 	}
-	if db, err := generateDB("", t.TempDir(), "m"); db || err != nil {
+	if db, err := generateDB("", t.TempDir(), "m", false); db || err != nil {
 		t.Errorf("no database: %v, %v", db, err)
 	}
 	dir := sqlcSpecs(t, nil)
 	specs, backend := filepath.Join(dir, "specs", "dbs", "main"), filepath.Join(dir, "arts", "backend")
-	if _, err := generateDB(specs, t.TempDir(), "m"); err == nil {
+	if _, err := generateDB(specs, t.TempDir(), "m", false); err == nil {
 		t.Error("output elsewhere: want an error")
 	}
 	if _, err := exec.LookPath("sqlc"); err != nil {
 		t.Skip("sqlc not on PATH")
 	}
-	db, err := generateDB(specs, backend, "m")
+	db, err := generateDB(specs, backend, "m", false)
 	if err != nil || !db {
 		t.Fatalf("%v, %v", db, err)
 	}
@@ -39,19 +39,19 @@ func TestGenerateDB(t *testing.T) {
 	// A query reading a table its database's DDL does not define (one
 	// only another database has) is caught by sqlc.
 	other := sqlcSpecs(t, map[string]string{"specs/dbs/main/models/user/logs.sql": "-- name: LogList :many\nSELECT id FROM logs;\n"})
-	if _, err := generateDB(filepath.Join(other, "specs", "dbs", "main"), filepath.Join(other, "arts", "backend"), "m"); err == nil || !strings.Contains(err.Error(), `relation "logs" does not exist`) {
+	if _, err := generateDB(filepath.Join(other, "specs", "dbs", "main"), filepath.Join(other, "arts", "backend"), "m", false); err == nil || !strings.Contains(err.Error(), `relation "logs" does not exist`) {
 		t.Errorf("table of another database: %v", err)
 	}
 	blocked := sqlcSpecs(t, map[string]string{"arts/backend/internal/model": "x"})
-	if _, err := generateDB(filepath.Join(blocked, "specs", "dbs", "main"), filepath.Join(blocked, "arts", "backend"), "m"); err == nil {
+	if _, err := generateDB(filepath.Join(blocked, "specs", "dbs", "main"), filepath.Join(blocked, "arts", "backend"), "m", false); err == nil {
 		t.Error("model is a file: want an error")
 	}
 	bad := sqlcSpecs(t, map[string]string{"arts/backend/internal/db/zz.go": "package"})
-	if _, err := generateDB(filepath.Join(bad, "specs", "dbs", "main"), filepath.Join(bad, "arts", "backend"), "m"); err == nil {
+	if _, err := generateDB(filepath.Join(bad, "specs", "dbs", "main"), filepath.Join(bad, "arts", "backend"), "m", false); err == nil {
 		t.Error("unparsable db package: want an error")
 	}
 	t.Setenv("PATH", "")
-	if _, err := generateDB(specs, backend, "m"); err == nil {
+	if _, err := generateDB(specs, backend, "m", false); err == nil {
 		t.Error("no sqlc: want an error")
 	}
 }

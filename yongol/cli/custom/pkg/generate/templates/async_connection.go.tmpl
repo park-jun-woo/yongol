@@ -13,30 +13,33 @@ import (
 	"net"
 	"net/http"
 	"runtime/debug"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
 )
 
-// writeWait is how long the client may take to accept one frame. After
-// that the connection is cut, so a client that stops reading does not hold
-// those who send to it.
-const writeWait = 30 * time.Second
-
-// connection is one client. Its messages run in the goroutine of Serve;
-// another goroutine reads one frame ahead, which keeps answering pings and
-// notices a client that leaves.
+// connection is one client. Its messages run in the goroutine of Serve.
+// Another goroutine reads one frame ahead, which keeps answering pings and
+// notices a client that leaves; one writes the frames in line, and one
+// pings.
 type connection struct {
-	client     Client
-	channel    *Channel
-	signatures map[*Operation]map[string]any
-	ctx        context.Context // of the running messages; canceled to cut the connection
-	cancel     context.CancelFunc
-	stop       chan closing  // holds the first request to close
-	writing    chan struct{} // held while a frame is written
+	hub     *Hub
+	client  Client
+	channel *Channel
+	ctx     context.Context // of the running messages; canceled to cut the connection
+	cancel  context.CancelFunc
+	stop    chan closing // holds the first request to close
 
-	conn *websocket.Conn
-	up   *upgrade
+	conn  *websocket.Conn
+	up    *upgrade
+	out   *outbox
+	wrote chan struct{} // closed when nothing more is written
+	gone  chan struct{} // closed by cut
+	once  sync.Once
+	busy  atomic.Bool // a frame waits for the running message, so nothing is read
+	sends atomic.Bool // a frame is being written
 }
 
 // closing is how a connection ends.
@@ -53,6 +56,15 @@ type frame struct {
 	tooBig bool
 }
 
+// misread is a frame that holds no message. code closes the connection
+// when the channel has no error message.
+type misread struct {
+	code   websocket.StatusCode
+	reason string
+}
+
+func (m *misread) Error() string { return m.reason }
+
 // end asks the connection to close after the running message. Only the
 // first request counts.
 func (c *connection) end(how closing) {
@@ -60,6 +72,15 @@ func (c *connection) end(how closing) {
 	case c.stop <- how:
 	default:
 	}
+}
+
+// cut ends the connection at once. A message that runs is carried out.
+func (c *connection) cut() {
+	c.once.Do(func() {
+		close(c.gone)
+		c.out.drop()
+		_ = c.up.conn.Close()
+	})
 }
 
 // read hands over frames until the connection ends or a frame is too big.
@@ -76,10 +97,70 @@ func (c *connection) read(limit int64, frames chan<- frame) {
 			return
 		}
 		tooBig := int64(len(data)) > limit
+		c.busy.Store(true)
 		frames <- frame{kind, data, tooBig}
+		c.up.conn.heard.Store(time.Now().UnixNano())
+		c.busy.Store(false)
 		if tooBig {
 			return
 		}
+	}
+}
+
+// writeAll writes the frames in line until the line ends or the client does
+// not take one in time.
+func (c *connection) writeAll() {
+	defer close(c.wrote)
+	for {
+		f, ok := c.out.take()
+		if !ok {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), c.hub.limits.write)
+		c.sends.Store(true)
+		err := c.conn.Write(ctx, websocket.MessageText, f.data)
+		c.sends.Store(false)
+		cancel()
+		if f.written != nil {
+			f.written <- err == nil
+		}
+		if err != nil {
+			c.cut()
+			return
+		}
+	}
+}
+
+// watch pings a silent client until ctx ends and cuts a connection that
+// stays silent. Silence says nothing while a frame waits for the running
+// message, since nothing is read then, nor while one is being written, which
+// has its own bound: a ping would wait behind it.
+func (c *connection) watch(ctx context.Context) {
+	tick := time.NewTicker(c.hub.limits.ping)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		if c.busy.Load() || c.sends.Load() {
+			c.up.conn.heard.Store(time.Now().UnixNano())
+			continue
+		}
+		silence := time.Since(time.Unix(0, c.up.conn.heard.Load()))
+		if silence < c.hub.limits.ping {
+			continue
+		}
+		if silence > c.hub.limits.silence {
+			slog.Warn("async: client is silent, connection cut", "channel", c.channel.Address, "connection", c.client.ID)
+			c.cut()
+			return
+		}
+		// What counts is whether anything comes by the next ticks, not the pong.
+		wait, cancel := context.WithTimeout(ctx, c.hub.limits.ping)
+		_ = c.conn.Ping(wait)
+		cancel()
 	}
 }
 
@@ -108,146 +189,130 @@ func (c *connection) run(frames <-chan frame, handle Handler) closing {
 // receive handles one frame. The result is not nil when the connection has
 // to close.
 func (c *connection) receive(f frame, handle Handler) *closing {
-	switch {
-	case f.tooBig:
+	if f.tooBig {
 		return &closing{websocket.StatusMessageTooBig, "Message too big"}
-	case f.kind != websocket.MessageText:
-		return &closing{websocket.StatusUnsupportedData, "Not a text frame"}
 	}
-	raw, err := object(f.data)
+	name, reply, id, err := c.process(f, handle)
 	if err != nil {
-		return &closing{websocket.StatusInvalidFramePayloadData, "Not a JSON object"}
+		var how *closing
+		if err, reply, how = c.refuse(err, id); how != nil {
+			return how
+		}
 	}
-	reply, id, err := c.process(raw, handle)
-	if err != nil {
-		return c.refuse(err, id)
+	if reply != nil && !c.answer(reply) {
+		return &closing{code: websocket.StatusInternalError}
 	}
-	if reply == nil {
-		return nil
-	}
-	return c.answer(reply)
+	return c.hub.answered(c, name, err)
 }
 
-// process runs the operation of a frame and returns the encoded reply, nil
-// when the operation has none, and the correlation id of the request as it
-// came, nil without one.
-func (c *connection) process(raw map[string]any, handle Handler) (reply []byte, id any, err error) {
-	name := ""
+// process runs the operation of a frame and returns its name, the encoded
+// reply, nil when the operation has none, and the correlation id of the
+// request as it came, nil without one.
+func (c *connection) process(f frame, handle Handler) (name string, reply []byte, id any, err error) {
 	defer func() {
 		if p := recover(); p != nil {
 			err = fmt.Errorf("%s: panic: %v\n%s", name, p, debug.Stack())
 		}
 	}()
-	value, err := plain(raw)
-	if err != nil {
-		return nil, c.correlation(raw), &Refusal{http.StatusBadRequest, "", "Invalid message: " + err.Error()}
+	if f.kind != websocket.MessageText {
+		return "", nil, nil, &misread{websocket.StatusUnsupportedData, "Not a text frame"}
 	}
-	body := value.(map[string]any)
-	op := c.match(body)
+	raw, err := object(f.data)
+	if err != nil {
+		return "", nil, nil, &misread{websocket.StatusInvalidFramePayloadData, "Not a JSON object"}
+	}
+	if !distinct(f.data) {
+		return "", nil, nil, &misread{websocket.StatusInvalidFramePayloadData, "Duplicate key"}
+	}
+	op := c.match(raw)
 	if op == nil {
-		return nil, nil, &Refusal{http.StatusBadRequest, "", "Unknown message"}
+		return "", nil, nil, &Refusal{http.StatusBadRequest, "", "Unknown message"}
 	}
 	name = op.Name
-	if op.Message.correlation != "" {
+	if _, err := plain(raw[op.Message.correlation]); err == nil && op.Message.correlation != "" {
 		id = raw[op.Message.correlation]
 	}
-	if err := op.Message.validate(raw); err != nil {
-		return nil, id, &Refusal{http.StatusBadRequest, "", "Invalid message: " + err.Error()}
+	if !bounded(raw) {
+		return name, nil, id, &Refusal{http.StatusBadRequest, "", "Invalid message: " + errNumber.Error()}
+	}
+	body, err := op.Message.numbers(raw)
+	if err == nil {
+		err = op.Message.validate(raw)
+	}
+	if err != nil {
+		return name, nil, id, &Refusal{http.StatusBadRequest, "", "Invalid message: " + err.Error()}
 	}
 	request := op.Message.rename(body, true).(map[string]any)
-	out, err := handle(c.ctx, Call{Operation: name, Request: request, Claim: maps.Clone(c.client.Claim), Client: maps.Clone(c.client.Facts)})
+	out, err := handle(context.WithValue(c.ctx, frameKey{}, f.data), Call{Operation: name, Request: request, Claim: maps.Clone(c.client.Claim), Client: maps.Clone(c.client.Facts)})
 	if err != nil {
-		return nil, id, fmt.Errorf("%s: %w", name, err)
+		return name, nil, id, fmt.Errorf("%s: %w", name, err)
 	}
 	if op.Reply == nil {
-		return nil, id, nil
+		return name, nil, id, nil
 	}
 	if reply, err = op.Reply.encode(out, id); err != nil {
-		return nil, id, fmt.Errorf("%s: reply: %w", name, err)
+		return name, nil, id, fmt.Errorf("%s: reply: %w", name, err)
 	}
-	return reply, id, nil
-}
-
-// correlation returns the correlation id of a frame with a number that
-// cannot be read, nil when the rest does not tell.
-func (c *connection) correlation(raw map[string]any) any {
-	body := map[string]any{}
-	for name, value := range raw {
-		if v, err := plain(value); err == nil {
-			body[name] = v
-		}
-	}
-	op := c.match(body)
-	if op == nil {
-		return nil
-	}
-	return body[op.Message.correlation]
+	return name, reply, id, nil
 }
 
 // match returns the operation whose signature the payload carries, nil when
 // there is none.
-func (c *connection) match(body map[string]any) *Operation {
+func (c *connection) match(raw map[string]any) *Operation {
 	for _, op := range c.channel.Operations {
-		if carries(body, c.signatures[op]) {
+		if carries(raw, c.hub.signatures[op]) {
 			return op
 		}
 	}
 	return nil
 }
 
-func carries(body, signature map[string]any) bool {
-	for name, want := range signature {
-		if got, ok := body[name]; !ok || got != want {
-			return false
-		}
-	}
-	return true
-}
-
-// refuse answers err with the channel's error message, or closes the
-// connection when the channel has none.
-func (c *connection) refuse(err error, id any) *closing {
+// refuse returns the refusal the client is told of for err and the
+// channel's error message that says so, or how the connection closes when
+// the channel has none.
+func (c *connection) refuse(err error, id any) (told error, reply []byte, how *closing) {
+	code := websocket.StatusPolicyViolation
 	var r *Refusal
-	if !errors.As(err, &r) || r == nil {
+	var m *misread
+	switch {
+	case errors.As(err, &m):
+		r, code = &Refusal{http.StatusBadRequest, "", m.reason}, m.code
+	case !errors.As(err, &r) || r == nil:
 		slog.Error("async: message failed", "channel", c.channel.Address, "connection", c.client.ID, "err", err)
 		r = &Refusal{http.StatusInternalServerError, "", "Internal error"}
 	}
-	if c.channel.Error != nil {
-		data, err := c.channel.Error.refusal(r, id)
-		if err == nil {
-			return c.answer(data)
+	end := func(r *Refusal) *closing {
+		if r.Status < http.StatusInternalServerError {
+			return &closing{code, r.Message}
 		}
+		return &closing{websocket.StatusInternalError, r.Message}
+	}
+	last := *r
+	if r = c.hub.refused(c, last); r == nil {
+		return nil, nil, end(&last)
+	}
+	if c.channel.Error == nil {
+		return nil, nil, end(r)
+	}
+	data, err := c.channel.Error.refusal(r, id)
+	if err != nil {
 		slog.Error("async: refusal failed", "channel", c.channel.Address, "connection", c.client.ID, "err", err)
+		return nil, nil, end(r)
 	}
-	if r.Status < http.StatusInternalServerError {
-		return &closing{websocket.StatusPolicyViolation, r.Message}
-	}
-	return &closing{websocket.StatusInternalError, r.Message}
+	return r, data, nil
 }
 
-func (c *connection) answer(data []byte) *closing {
-	if err := c.write(c.ctx, data); err != nil {
-		return &closing{code: websocket.StatusInternalError}
-	}
-	return nil
-}
-
-// write sends one text frame. ctx ends the wait for a turn, not a frame
-// that has begun: half a frame would cost the client its connection. Any
-// other error means that the connection is gone.
-func (c *connection) write(ctx context.Context, data []byte) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
+// answer writes the reply after what is in line and waits for it: a client
+// that does not read its answers gets no other message run.
+func (c *connection) answer(data []byte) bool {
+	written := make(chan bool, 1)
+	c.out.push(outgoing{data, written})
 	select {
-	case c.writing <- struct{}{}:
-	case <-ctx.Done():
-		return ctx.Err()
+	case ok := <-written:
+		return ok
+	case <-c.gone:
+		return false
 	}
-	defer func() { <-c.writing }()
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeWait)
-	defer cancel()
-	return c.conn.Write(ctx, websocket.MessageText, data)
 }
 
 // upgrade is the response writer given to websocket.Accept. It keeps the
@@ -255,13 +320,17 @@ func (c *connection) write(ctx context.Context, data []byte) error {
 // and to cut the connection.
 type upgrade struct {
 	http.ResponseWriter
-	conn net.Conn
+	conn *listened
 }
 
 func (u *upgrade) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	conn, rw, err := http.NewResponseController(u.ResponseWriter).Hijack()
-	u.conn = conn
-	return conn, rw, err
+	if err != nil {
+		return nil, nil, err
+	}
+	u.conn = &listened{Conn: conn}
+	u.conn.heard.Store(time.Now().UnixNano())
+	return u.conn, rw, nil
 }
 
 // WriteHeaderNow is what websocket.Accept calls to have Gin send the 101
@@ -270,4 +339,18 @@ func (u *upgrade) WriteHeaderNow() {
 	if w, ok := u.ResponseWriter.(interface{ WriteHeaderNow() }); ok {
 		w.WriteHeaderNow()
 	}
+}
+
+// listened is a network connection that knows when it last read something.
+type listened struct {
+	net.Conn
+	heard atomic.Int64 // Unix time in nanoseconds
+}
+
+func (l *listened) Read(p []byte) (int, error) {
+	n, err := l.Conn.Read(p)
+	if n > 0 {
+		l.heard.Store(time.Now().UnixNano())
+	}
+	return n, err
 }

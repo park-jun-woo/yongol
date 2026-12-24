@@ -27,6 +27,10 @@ func asyncModule(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	limits, err := os.ReadFile(filepath.Join("testdata", "async", "limits_test.go.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	own, err := os.ReadFile(filepath.Join("..", "..", "go.sum"))
 	if err != nil {
 		t.Fatal(err)
@@ -35,7 +39,7 @@ func asyncModule(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := writeTree(t, map[string]string{"go.mod": asyncGoMod, "go.sum": string(own) + string(sums), "internal/async/chat/runtime_test.go": string(test)})
+	dir := writeTree(t, map[string]string{"go.mod": asyncGoMod, "go.sum": string(own) + string(sums), "internal/async/chat/runtime_test.go": string(test), "internal/async/limits_test.go": string(limits)})
 	if err := renderTemplate("convert.go.tmpl", filepath.Join(dir, "internal", "convert", "convert.go"), nil); err != nil {
 		t.Fatal(err)
 	}

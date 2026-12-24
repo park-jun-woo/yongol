@@ -21,7 +21,8 @@ import (
 	"github.com/tangine/tanginfra/go/pkg/queue"
 	"github.com/tangine/tangine/go/pkg/tangine"
 
-	"{{.Module}}/internal/convert"
+{{if .WS}}	"{{.Module}}/internal/async"
+{{end}}	"{{.Module}}/internal/convert"
 	db "{{.Module}}/internal/db"
 )
 
@@ -40,7 +41,8 @@ func Init(p *pgxpool.Pool) {
 // transaction and that carries it for the queue (queue.WithTx: a queue
 // Publish do inside enqueues through Backend.PublishTx, so a rollback
 // also cancels the message); an error rolls back, success commits before
-// the response.
+// the response.{{if .WS}} The WebSocket messages fn sends (yongol/async) go out after
+// the commit, in order; without a commit none does.{{end}}
 func Tx(ctx context.Context, fn func(context.Context) error) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -51,10 +53,23 @@ func Tx(ctx context.Context, fn func(context.Context) error) error {
 			slog.Warn("rollback failed", "err", err)
 		}
 	}()
+{{- if .WS}}
+	held, release := async.Hold(ctx)
+	defer release(false)
+	if err := fn(queue.WithTx(WithQueries(held, defaultQueries.WithTx(tx)), tx)); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	release(true)
+	return nil
+{{- else}}
 	if err := fn(queue.WithTx(WithQueries(ctx, defaultQueries.WithTx(tx)), tx)); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
+{{- end}}
 }
 
 type queriesKey struct{}

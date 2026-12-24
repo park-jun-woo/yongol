@@ -18,7 +18,7 @@ metadata:
 
 - CLI 명령, HTTP 작업 또는 WebSocket 메시지를 변경하면 앱의 `features.yaml`, `api/opencli.yaml`, `api/openapi.yaml` 또는 `api/asyncapi.yaml`, `services/`의 TANGDOWN 문서에서 같은 작업을 찾아 이름, 입력과 출력을 대조한다.
 - 계약의 종류는 manifest의 `backend.controller`가 정한다. 문자열 하나 또는 `openapi`, `opencli`, `asyncapi` 가운데 둘 이상의 목록이다. 목록에 `opencli`와 서버 계약이 함께 있으면 명령 하나의 업무가 `yongol/serve`의 `Run`을 불러야 서버가 뜬다.
-- WebSocket으로 받는 op는 features의 `path`에 `RECEIVE <address>`로 적는다. 앱이 먼저 보내는 메시지는 op가 아니라 AsyncAPI의 `action: send`이고 TANGDOWN에서 `yongol/async`로 부른다. 서버의 보내기는 업무의 트랜잭션이 커밋되기 전에도 나가고 롤백해도 취소되지 않는다. features의 `publish`·`topics`는 이와 별개인 프로세스 안 메모리 큐다.
+- WebSocket으로 받는 op는 features의 `path`에 `RECEIVE <address>`로 적는다. 앱이 먼저 보내는 메시지는 op가 아니라 AsyncAPI의 `action: send`이고 TANGDOWN에서 `yongol/async`로 부른다. 서버의 보내기를 트랜잭션 안에서 부르면 커밋한 뒤에 부른 순서대로 나가고, 롤백하면 나가지 않는다. features의 `publish`·`topics`는 이와 별개인 프로세스 안 메모리 큐다.
 - AsyncAPI 코드는 protocol이 `ws`·`wss`일 때만 생성한다. `backend.controller`에 `asyncapi`가 있으면 서버이고, 없으면 바깥 서버에 접속하는 클라이언트다. 클라이언트의 protocol을 지어내지 않는다. 클라이언트는 메시지를 읽고 쓰는 코드만 생성하므로 접속은 `custom/pkg`에 두고, 명령의 업무가 `yongol/async`의 `Frames`를 넘긴다(`yongl asyncapi grammar` 9~11절). TLS 설정에는 경로나 키가 아니라 환경 변수의 이름을 적는다.
 - API 키, 외부 로그인, 2단계 인증은 manifest `backend.auth`의 `api_key`, `oidc`, `mfa`로 켜고 업무에서 `yongol/apikey`, `yongol/oidc`, `yongol/mfa`를 부른다. 비밀 값 대신 환경 변수의 이름을 적는다. 2단계 인증을 켜면 외부 로그인의 콜백을 포함한 모든 로그인 업무가 토큰을 내기 전에 `yongol/mfa`의 `Next`를 부른다. 쓰기 전에 `yongl manifest grammar`의 "남는 위험"을 읽는다.
 - TANGDOWN은 manifest의 언어 설정과 주변 문서 형식을 따른다. 초기화한 CLI는 한국어 `cli/services/app/Run.md`에서 시작한다. 용골 자체의 TANGDOWN 명세도 한국어로 작성한다.

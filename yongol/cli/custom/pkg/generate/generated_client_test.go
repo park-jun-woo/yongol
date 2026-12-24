@@ -24,7 +24,7 @@ func TestGeneratedClient(t *testing.T) {
 	}
 	backend := filepath.Join(arts, "backend")
 	files := readTree(t, filepath.Join(backend, "internal", "async"))
-	if got := slices.Sorted(maps.Keys(files)); !slices.Equal(got, []string{"async.go", "contract.go", "message.go", "names.go", "worker/worker.go"}) {
+	if got := slices.Sorted(maps.Keys(files)); !slices.Equal(got, []string{"async.go", "contract.go", "frame.go", "message.go", "names.go", "worker/worker.go"}) {
 		t.Errorf("internal/async: %v", got)
 	}
 	for name, src := range files {

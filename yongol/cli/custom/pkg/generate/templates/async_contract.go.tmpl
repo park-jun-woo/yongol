@@ -112,25 +112,30 @@ func (c *Contract) receive(ctx context.Context, ch *Channel, data []byte) (reply
 	if err != nil {
 		return nil, invalid("Not a JSON object")
 	}
-	value, err := plain(raw)
-	if err != nil {
-		return nil, invalid("Invalid message: " + err.Error())
+	if !distinct(data) {
+		return nil, invalid("Duplicate key")
 	}
-	body := value.(map[string]any)
-	i := slices.IndexFunc(ch.Operations, func(op *Operation) bool { return c.carries(body, op) })
+	i := slices.IndexFunc(ch.Operations, func(op *Operation) bool { return carries(raw, c.signatures[op]) })
 	if i < 0 {
 		return nil, invalid("Unknown message")
 	}
 	op := ch.Operations[i]
 	name = op.Name
-	if err := op.Message.validate(raw); err != nil {
+	if !bounded(raw) {
+		return nil, invalid("Invalid message: " + errNumber.Error())
+	}
+	body, err := op.Message.numbers(raw)
+	if err == nil {
+		err = op.Message.validate(raw)
+	}
+	if err != nil {
 		return nil, invalid("Invalid message: " + err.Error())
 	}
 	handle := c.handlers[name]
 	if handle == nil {
 		return nil, fmt.Errorf("async: %s: Init has not been called", name)
 	}
-	out, err := handle(ctx, Call{Operation: name, Request: op.Message.rename(body, true).(map[string]any)})
+	out, err := handle(context.WithValue(ctx, frameKey{}, data), Call{Operation: name, Request: op.Message.rename(body, true).(map[string]any)})
 	var refusal *Refusal
 	if errors.As(err, &refusal) {
 		return nil, &service.ServiceError{Status: refusal.Status, Code: refusal.Code, Message: refusal.Message}
@@ -149,16 +154,6 @@ func (c *Contract) receive(ctx context.Context, ch *Channel, data []byte) (reply
 		return nil, fmt.Errorf("async: %s: reply: %w", name, err)
 	}
 	return reply, nil
-}
-
-// carries reports whether the payload has the signature of op.
-func (c *Contract) carries(body map[string]any, op *Operation) bool {
-	for name, want := range c.signatures[op] {
-		if got, ok := body[name]; !ok || got != want {
-			return false
-		}
-	}
-	return true
 }
 
 func invalid(message string) error {

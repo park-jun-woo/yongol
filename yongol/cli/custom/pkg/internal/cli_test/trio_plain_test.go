@@ -47,25 +47,24 @@ func TestTrioPlain(t *testing.T) {
 		}
 	}
 
-	// Frames that are no message close the connection.
+	// Frames that hold no message are refused too; one too big closes the
+	// connection.
 	for _, c := range []struct {
-		opcode  byte
-		payload string
-		code    int
+		opcode           byte
+		payload, message string
 	}{
-		{wsBinary, `{"type":"greet","name":"kim"}`, 1003},
-		{wsText, `[1]`, 1007},
-		{wsText, `{"type":`, 1007},
-		{wsText, "{\"type\":\"greet\",\"name\":\"\xff\"}", 1007},
-		{wsText, `{"type":"greet","name":"` + strings.Repeat("k", 66_000) + `"}`, 1009},
+		{wsBinary, `{"type":"greet","name":"kim"}`, "Not a text frame"},
+		{wsText, `[1]`, "Not a JSON object"},
+		{wsText, `{"type":`, "Not a JSON object"},
+		{wsText, "{\"type\":\"greet\",\"name\":\"\xff\"}", "Not a JSON object"},
+		{wsText, `{"type":"greet","name":"kim","name":"lee"}`, "Duplicate key"},
 	} {
-		p, status, err := trioDial(t, s.ws, nil, s.member)
-		if p == nil {
-			t.Fatalf("ws: status %d, %v", status, err)
-		}
-		p.send(t, c.opcode, c.payload)
-		p.closed(t, c.code)
+		a.send(t, c.opcode, c.payload)
+		a.ask(t, "", `{"type":"rejected","status":400,"code":"","message":"`+c.message+`"}`)
 	}
+	huge, _ := trioJoin(t, s.ws, nil, s.member, float64(7))
+	huge.send(t, wsText, `{"type":"greet","name":"`+strings.Repeat("k", 66_000)+`"}`)
+	huge.closed(t, 1009)
 
 	// The queue topic news is not the ws message news: the handler runs and
 	// the next frame of a connection is the answer to its own question.

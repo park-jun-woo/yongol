@@ -519,7 +519,7 @@ AsyncAPI 서버 문서(`protocol: ws`/`wss`)의 WebSocket 리스너다. HTTP 서
 - 경로나 키를 manifest에 적지 않는다. 환경 변수 이름 꼴이 아니면 MFV-079이고, 메시지는 적힌 값을 되풀이하지 않는다.
 - `cert_env`나 `key_env`가 없거나, `client_ca_env`를 빈 값으로 적거나, 그 서버를 여는 계약을 선언하지 않았으면 MFV-078이다.
 - 최소 버전은 TLS 1.3이다. 바꾸는 키는 없다.
-- TLS를 적은 서버는 평문으로 내려가지 않는다. 실행할 때 환경 변수가 비었거나 파일을 읽지 못하면 시작하지 않고 실패한다.
+- TLS를 적은 서버는 평문으로 내려가지 않는다. 실행할 때 환경 변수가 비었거나 파일을 읽지 못하면 시작하지 않고 실패한다. 예외는 프로젝트가 `serve.OnListen`에서 직접 고른 루프백 `ws` 하나다(asyncapi GRAMMAR.md "프로젝트가 정하는 접속").
 - `http.tls.client_ca_env`를 적으면 모든 HTTP 요청에 클라이언트 인증서가 있어야 한다. WebSocket은 AsyncAPI 서버의 `security`를 따른다: `X509`뿐이면 인증서가 있어야 하고, `bearer`도 있으면 인증서 없이 토큰으로 접속할 수 있다.
 - 모든 app이 `ws.port` 하나와 그 TLS 설정을 함께 쓴다. `X509`를 쓰는 app이 하나도 없는데 `ws.tls.client_ca_env`를 적으면 모든 접속에 인증서를 요구한다. `X509` app이 하나라도 있으면 app마다 자기 `security`만 본다. 그래서 `bearer`만 쓰는 app에 `X509` app을 더하면 `bearer` app에는 인증서 없이도 토큰으로 접속할 수 있게 된다.
 
