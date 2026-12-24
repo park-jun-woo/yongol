@@ -5,8 +5,9 @@ package generate
 // goModData fills templates/go.mod.tmpl.
 type goModData struct {
 	Module   string        // manifest backend.module
-	Tangdown    bool          // generated code imports tangdown
+	Tangdown bool          // generated code imports tangdown
 	Replaces []replaceData // local checkouts yongl was built from (localModuleDir)
 	CLI      bool          // the project declares OpenCLI: Cobra
 	HTTP     bool          // the project declares OpenAPI: oapi-codegen
+	WS       bool          // an app is a WebSocket server: coder/websocket, jsonschema
 }

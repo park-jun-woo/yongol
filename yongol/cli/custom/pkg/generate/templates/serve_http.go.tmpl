@@ -7,6 +7,9 @@ import (
 {{- if .Policy.CSRF}}
 	"crypto/rand"
 {{- end}}
+{{- if .TLS}}
+	"crypto/tls"
+{{- end}}
 	"errors"
 	"fmt"
 	"io"

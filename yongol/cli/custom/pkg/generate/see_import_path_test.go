@@ -1,5 +1,5 @@
 //ff:func feature=generate type=test control=iteration dimension=1
-//ff:what seeImportPath 시험 — TANGDOWN 패키지 디렉터리(같은 이름 Go 경로보다 먼저), internal/…, yongol/model·yongol/serve, tangstd/·tangdown/ 접두사, 그 밖의 논리 경로(모듈 아래), TANGDOWN 패키지가 아닌 상대 경로
+//ff:what seeImportPath 시험 — TANGDOWN 패키지 디렉터리(같은 이름 Go 경로보다 먼저), internal/…, yongol/model·yongol/serve·yongol/async, tangstd/·tangdown/ 접두사, 그 밖의 논리 경로(모듈 아래), TANGDOWN 패키지가 아닌 상대 경로
 package generate
 
 import (
@@ -22,6 +22,7 @@ func TestSeeImportPath(t *testing.T) {
 		{"internal/account", "auth", "m/internal/account", true},
 		{"yongol/model", "auth", "m/internal/model", true},
 		{"yongol/serve", "auth", "m/internal/serve", true},
+		{"yongol/async", "auth", "m/internal/async/shop", true},
 		{"tangstd/errors", "auth", "", false},
 		{"tangdown/log", "auth", "github.com/tangine/tangcore/go/pkg/log", true},
 		{"pkg/pay", "auth", "m/pkg/pay", true},

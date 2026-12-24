@@ -8,6 +8,10 @@ import (
     "io"
     "mime"
     {{if .Policy.CSRF}}"crypto/rand"{{end}}
+{{- if .TLS}}
+	"crypto/tls"
+	"crypto/x509"
+{{- end}}
  {{- if .MemorySession}}
  "github.com/tangine/tangmodel/go/pkg/session"
  {{- end}}
@@ -95,7 +99,7 @@ func main() {
 {{template "http-server" .}}
 	go func() {
 		slog.Info("server starting", "addr", addr)
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := srv.{{if .TLS}}ListenAndServeTLS("", ""){{else}}ListenAndServe(){{end}}; err != nil && !errors.Is(err, http.ErrServerClosed) {
 			fail("server", err)
 		}
 	}()
@@ -116,5 +120,9 @@ func fail(stage string, err error) {
 }
 
 {{template "duration" .}}
+{{- if .TLS}}
+
+{{template "tls" .}}
+{{- end}}
 
 {{template "http-policy" .}}

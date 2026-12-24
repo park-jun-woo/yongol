@@ -709,10 +709,12 @@
 
 - code: AAV-008
   name: CodeOperationName
-  summary: 'AsyncAPI operation key is not PascalCase'
+  summary: 'AsyncAPI operation key is not PascalCase, or a send operation is named Funcs or Hub'
   explain: |
     The operation key is the name of the features op and of the TANGDOWN flow
     (receive), or of the send function, so it must match ^[A-Z][A-Za-z0-9]*$.
+    A send operation cannot be Funcs or Hub: the generated package that holds
+    the send functions uses these names itself.
   example:
     bad: |
       asyncapi: 3.1.0

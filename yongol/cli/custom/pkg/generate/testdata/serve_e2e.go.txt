@@ -1,0 +1,338 @@
+// Package e2e runs the generated entry point: TestGeneratedServers copies
+// this file into a generated backend. E2E is "<mode> <command package>
+// [argument]".
+package e2e
+
+import (
+	"bytes"
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"fmt"
+	"math/big"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/tangine/tangauth/go/pkg/auth"
+	"github.com/tangine/tangine/go/pkg/tangine"
+)
+
+const secret = "0123456789abcdef0123456789abcdef"
+
+type authority struct {
+	cert *x509.Certificate
+	key  *ecdsa.PrivateKey
+}
+
+func newAuthority(t *testing.T) authority {
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	tpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "test CA"}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign}
+	der, err := x509.CreateCertificate(rand.Reader, tpl, tpl, key.Public(), key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, _ := x509.ParseCertificate(der)
+	return authority{cert, key}
+}
+
+func (a authority) issue(t *testing.T, usage x509.ExtKeyUsage, uris ...string) tls.Certificate {
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	tpl := &x509.Certificate{SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: "leaf"}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), ExtKeyUsage: []x509.ExtKeyUsage{usage}, IPAddresses: []net.IP{net.IPv4(127, 0, 0, 1)}, DNSNames: []string{"localhost"}}
+	for _, s := range uris {
+		u, _ := url.Parse(s)
+		tpl.URIs = append(tpl.URIs, u)
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tpl, a.cert, key.Public(), a.key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
+}
+
+func write(t *testing.T, kind string, der []byte) string {
+	path := filepath.Join(t.TempDir(), "pem")
+	if err := os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: kind, Bytes: der}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func freePort(t *testing.T) string {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	return fmt.Sprint(l.Addr().(*net.TCPAddr).Port)
+}
+
+func token(t *testing.T, role string) string {
+	t.Setenv("JWT_SECRET", secret)
+	auth.Configure(auth.Config{SecretEnv: "JWT_SECRET", Issuer: "example.org/demo", Audience: "example.org/demo", AccessTTL: time.Hour, SessionTTL: time.Hour})
+	ctx := tangine.NewContext()
+	if err := auth.IssueToken(ctx, tangine.Backing{tangine.InSpec{Name: "claims", Value: map[string]any{"id": 7, "role": role}}, tangine.OutSpec{Name: "access-token", Path: []string{"token"}}}); err != nil {
+		t.Fatal(err)
+	}
+	v, _ := ctx.Get("token")
+	return v.(string)
+}
+
+// client is an HTTP client that trusts ca and shows certs.
+func client(ca authority, max uint16, certs ...tls.Certificate) *http.Client {
+	pool := x509.NewCertPool()
+	pool.AddCert(ca.cert)
+	config := &tls.Config{RootCAs: pool, MaxVersion: max}
+	if len(certs) > 0 {
+		// Always send it, even when the server names other authorities.
+		config.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) { return &certs[0], nil }
+	}
+	return &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{TLSClientConfig: config, DisableKeepAlives: true}}
+}
+
+// get is the status of a GET, 0 when there is no answer.
+func get(c *http.Client, target string) int {
+	resp, err := c.Get(target)
+	if err != nil {
+		return 0
+	}
+	resp.Body.Close()
+	return resp.StatusCode
+}
+
+// dial opens a WebSocket: the connection, or the HTTP status that refused
+// it (0 when there was none).
+func dial(c *http.Client, target, bearer string) (*websocket.Conn, int) {
+	ctx, stop := context.WithTimeout(context.Background(), 5*time.Second)
+	defer stop()
+	h := http.Header{}
+	if bearer != "" {
+		h.Set("Authorization", "Bearer "+bearer)
+	}
+	ws, resp, err := websocket.Dial(ctx, target, &websocket.DialOptions{HTTPClient: c, HTTPHeader: h})
+	if err == nil {
+		return ws, http.StatusSwitchingProtocols
+	}
+	if resp == nil {
+		return nil, 0
+	}
+	return nil, resp.StatusCode
+}
+
+func ask(t *testing.T, ws *websocket.Conn, op string) string {
+	ctx, stop := context.WithTimeout(context.Background(), 5*time.Second)
+	defer stop()
+	if err := ws.Write(ctx, websocket.MessageText, []byte(`{"op":"`+op+`"}`)); err != nil {
+		t.Fatal(err)
+	}
+	_, b, err := ws.Read(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+type process struct {
+	*exec.Cmd
+	log bytes.Buffer
+}
+
+func start(t *testing.T, args []string, env ...string) *process {
+	p := &process{Cmd: exec.CommandContext(t.Context(), args[0], args[1:]...)}
+	p.Env = append(os.Environ(), env...)
+	p.Stdout, p.Stderr = &p.log, &p.log
+	if err := p.Start(); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func waitPort(t *testing.T, port string) {
+	for range 200 {
+		if c, err := net.Dial("tcp", "127.0.0.1:"+port); err == nil {
+			c.Close()
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatalf("nothing listens on %s", port)
+}
+
+// fails starts the servers and wants them to end by themselves with a
+// failure whose output has want.
+func fails(t *testing.T, args []string, want string, env ...string) {
+	t.Helper()
+	p := start(t, args, env...)
+	done := make(chan error, 1)
+	go func() { done <- p.Wait() }()
+	select {
+	case err := <-done:
+		if err == nil || !strings.Contains(p.log.String(), want) {
+			t.Errorf("want a failure with %q, got %v\n%s", want, err, p.log.String())
+		}
+	case <-time.After(10 * time.Second):
+		p.Process.Kill()
+		<-done
+		t.Errorf("still running, want a failure with %q", want)
+	}
+}
+
+func TestServers(t *testing.T) {
+	spec := strings.Fields(os.Getenv("E2E"))
+	if len(spec) == 0 {
+		t.Skip("E2E is not set")
+	}
+	mode, bin := spec[0], filepath.Join(t.TempDir(), "server")
+	if out, err := exec.Command("go", "build", "-mod=mod", "-o", bin, "example.org/demo/"+spec[1]).CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	args := append([]string{bin}, spec[2:]...)
+
+	ca, other := newAuthority(t), newAuthority(t)
+	server := ca.issue(t, x509.ExtKeyUsageServerAuth)
+	keyDER, _ := x509.MarshalPKCS8PrivateKey(server.PrivateKey)
+	port, wsPort := freePort(t), freePort(t)
+	base := []string{"JWT_SECRET=" + secret, "BACKEND_HTTP_PORT=" + port, "BACKEND_WS_PORT=" + wsPort, "GIN_MODE=release"}
+	files := []string{"CERT=" + write(t, "CERTIFICATE", server.Certificate[0]), "KEY=" + write(t, "PRIVATE KEY", keyDER), "CA=" + write(t, "CERTIFICATE", ca.cert.Raw)}
+	env := append(append([]string{}, base...), files...)
+
+	fails(t, args, "CERT must be set", append(base, files[1:]...)...)
+	fails(t, args, "no such file", append(env, "KEY="+filepath.Join(t.TempDir(), "none"))...)
+	if mode != "command" {
+		fails(t, args, "JWT_SECRET", append(env, "JWT_SECRET=short")...)
+	}
+	if mode != "https" {
+		fails(t, args, "no PEM certificate", append(env, "CA="+strings.TrimPrefix(files[1], "KEY="))...)
+		busy, err := net.Listen("tcp", ":"+wsPort)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fails(t, args, "address already in use", env...)
+		busy.Close()
+	}
+
+	p := start(t, args, env...)
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Log(p.log.String())
+		}
+	})
+	const uri = "spiffe://demo/agent"
+	none, good, rogue := client(ca, 0), client(ca, 0, ca.issue(t, x509.ExtKeyUsageClientAuth, uri)), client(ca, 0, other.issue(t, x509.ExtKeyUsageClientAuth, uri))
+	old := client(ca, tls.VersionTLS12, ca.issue(t, x509.ExtKeyUsageClientAuth, uri))
+	check := func(what string, got, want int) {
+		t.Helper()
+		if got != want {
+			t.Errorf("%s: %d, want %d", what, got, want)
+		}
+	}
+
+	if mode != "command" {
+		waitPort(t, port)
+		health := "https://127.0.0.1:" + port + "/health"
+		open := 200
+		if mode == "sockets" { // http.tls has client_ca_env
+			open = 0
+		}
+		check("https without a certificate", get(none, health), open)
+		check("https with a foreign certificate", get(rogue, health), open)
+		check("https with a certificate", get(good, health), 200)
+		check("https over TLS 1.2", get(old, health), 0)
+		check("plain http", get(none, "http://127.0.0.1:"+port+"/health"), 400)
+	}
+	var live []*websocket.Conn
+	if mode != "https" {
+		waitPort(t, wsPort)
+		root := "wss://localhost:" + wsPort
+		open := func(what string, c *http.Client, path, bearer string, want int) *websocket.Conn {
+			t.Helper()
+			ws, status := dial(c, root+path, bearer)
+			check(what, status, want)
+			if ws != nil {
+				live = append(live, ws)
+			}
+			return ws
+		}
+		answers := func(ws *websocket.Conn, op string, wants ...string) {
+			t.Helper()
+			if ws == nil {
+				return
+			}
+			got := ask(t, ws, op)
+			for _, want := range wants {
+				if !strings.Contains(got, want) {
+					t.Errorf("%s: %s, want %s", op, got, want)
+				}
+			}
+		}
+		answers(open("agents: certificate", good, "/agents/ws", "", 101), "Agent", uri)
+		open("agents: foreign certificate", rogue, "/agents/ws", "", 0)
+		open("agents: TLS 1.2", old, "/agents/ws", "", 0)
+		if _, status := dial(none, "ws://localhost:"+wsPort+"/agents/ws", ""); status != 400 {
+			t.Errorf("plain ws: %d", status)
+		}
+		if mode == "command" {
+			open("agents: no certificate", none, "/agents/ws", "", 0)
+		} else {
+			staff, user := token(t, "staff"), token(t, "user")
+			open("agents: no certificate", none, "/agents/ws", "", 401)
+			open("agents: a token instead", none, "/agents/ws", staff, 401)
+			open("relay: nothing", none, "/relay/ws", "", 401)
+			open("relay: bad token", none, "/relay/ws", staff+"x", 401)
+			answers(open("relay: token", none, "/relay/ws", user, 101), "Relay", `"id":7`)
+			answers(open("relay: certificate", good, "/relay/ws", "", 101), "Relay", uri)
+			answers(open("relay: both", good, "/relay/ws", user, 101), "Relay", uri, `"id":7`)
+			open("staff: certificate alone", good, "/staff/ws", "", 401)
+			open("staff: other role", none, "/staff/ws", user, 403)
+			answers(open("staff: role", none, "/staff/ws", staff, 101), "Staff", `"id":7`)
+			if _, status := dial(none, "wss://127.0.0.1:"+wsPort+"/staff/ws", staff); status != 404 {
+				t.Errorf("staff: other host: %d, want 404", status)
+			}
+		}
+		pool := x509.NewCertPool()
+		pool.AddCert(ca.cert)
+		conn, err := tls.Dial("tcp", "127.0.0.1:"+wsPort, &tls.Config{RootCAs: pool, NextProtos: []string{"h2", "http/1.1"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := conn.ConnectionState().NegotiatedProtocol; got != "http/1.1" {
+			t.Errorf("ws listener negotiates %q", got)
+		}
+		conn.Close()
+	}
+
+	closed := make(chan websocket.StatusCode, len(live))
+	for _, ws := range live {
+		go func() {
+			ctx, stop := context.WithTimeout(context.Background(), 10*time.Second)
+			defer stop()
+			_, _, err := ws.Read(ctx)
+			closed <- websocket.CloseStatus(err)
+		}()
+	}
+	if err := p.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	for range live {
+		if code := <-closed; code != websocket.StatusGoingAway {
+			t.Errorf("close code %d, want 1001", code)
+		}
+	}
+	begin := time.Now()
+	if err := p.Wait(); err != nil || time.Since(begin) > 9*time.Second {
+		t.Errorf("after SIGTERM: %v in %s", err, time.Since(begin))
+	}
+}

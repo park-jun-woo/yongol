@@ -6,7 +6,9 @@ package generate
 // and auth exist, CORS, rate limits, the default port and trusted proxies
 // (a Go expression), whether the queue runs with which subscriptions (of
 // every app), the route group of every app in name order and whether any
-// group checks its host.
+// group checks its host. TLS is that of the HTTP listener (nil: plain text) and
+// WS the WebSocket listener (nil: none); Apps is empty without an HTTP
+// server.
 type mainData struct {
 	MemorySession bool
 	Policy        httpPolicy
@@ -23,4 +25,6 @@ type mainData struct {
 	Subscribes     []subscribeData
 	Apps           []mainApp
 	Hosts          bool
+	TLS            *tlsData
+	WS             *wsData
 }

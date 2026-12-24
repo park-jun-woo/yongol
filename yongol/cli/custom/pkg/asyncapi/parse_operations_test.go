@@ -1,5 +1,5 @@
 //ff:func feature=asyncapi type=test control=iteration dimension=1
-//ff:what parse — 오퍼레이션 이름, 메시지 개수(생략과 []의 구별), 참조 자리, 답, 쓰이지 않는 메시지
+//ff:what parse — 오퍼레이션 이름(send의 예약 이름 포함), 메시지 개수(생략과 []의 구별), 참조 자리, 답, 쓰이지 않는 메시지
 package asyncapi
 
 import "testing"
@@ -15,6 +15,9 @@ func TestParseOperations(t *testing.T) {
 	for _, tc := range []struct{ old, new, want string }{
 		{"  Leave:", "  leave:", "26:3 AAV-008"},
 		{"  Leave:", "  Leave_room:", "26:3 AAV-008"},
+		{"  News:", "  Funcs:", "30:3 AAV-008"},
+		{"  News:", "  Hub:", "30:3 AAV-008"},
+		{"  Leave:", "  Hub:", ""},
 		{leave, "", "26:3 AAV-009"},
 		{leave, "    messages: []\n", "29:5 AAV-009"},
 		{join, "messages: [{$ref: '#/channels/relay/messages/join'}, {$ref: '#/channels/relay/messages/news'}]", "22:5 AAV-009"},

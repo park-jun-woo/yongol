@@ -9,10 +9,16 @@ require (
 {{- if .HTTP}}
 {{- template "http" .}}
 {{- end}}
+{{- else if not .HTTP -}}
+require (
 {{- else -}}
 // oapi-codegen v2.9.0 output needs github.com/oapi-codegen/runtime v1.9 or later.
 require (
 {{- template "http" .}}
+{{- end}}
+{{- if .WS}}
+	github.com/coder/websocket v1.8.17
+	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 {{- end}}
 	github.com/tangine/tangine/go v1.0.2
 {{- if .Tangdown}}

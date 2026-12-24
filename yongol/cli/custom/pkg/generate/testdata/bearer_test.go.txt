@@ -1,0 +1,49 @@
+package middleware
+
+import (
+	"context"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"example.org/demo/internal/model"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/tangine/tangauth/go/pkg/auth"
+	"github.com/tangine/tangine/go/pkg/tangine"
+)
+
+func TestBearer(t *testing.T) {
+	t.Setenv("JWT_SECRET", "0123456789abcdef0123456789abcdef")
+	auth.Configure(auth.Config{SecretEnv: "JWT_SECRET", AccessTTL: time.Hour, SessionTTL: time.Hour})
+	pool, err := pgxpool.New(context.Background(), "postgres://u@127.0.0.1:1/none?connect_timeout=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	model.Init(pool)
+	for name, tc := range map[string]struct {
+		claims      map[string]any
+		scheme      string
+		signed, bad bool
+	}{
+		"no token":        {nil, "", false, false},
+		"no session":      {map[string]any{"id": 1}, "Bearer ", false, false},
+		"no scheme":       {map[string]any{"id": 1, "sid": "s", "role": "staff"}, "", false, false},
+		"store is not up": {map[string]any{"id": 1, "sid": "s", "role": "staff"}, "Bearer ", false, true},
+	} {
+		r := httptest.NewRequest("GET", "/ws", nil)
+		if tc.claims != nil {
+			ctx := tangine.NewContext()
+			if err := auth.IssueToken(ctx, tangine.Backing{tangine.InSpec{Name: "claims", Value: tc.claims}, tangine.OutSpec{Name: "access-token", Path: []string{"token"}}}); err != nil {
+				t.Fatal(err)
+			}
+			v, _ := ctx.Get("token")
+			r.Header.Set("Authorization", tc.scheme+v.(string))
+		}
+		if _, signed, err := Bearer(r, "Relay"); signed != tc.signed || (err != nil) != tc.bad {
+			t.Errorf("%s: %v, %v", name, signed, err)
+		}
+	}
+	if !Allowed(map[string]any{"role": "staff"}, []string{"admin", "staff"}) || Allowed(map[string]any{"role": "user"}, []string{"staff"}) || Allowed(nil, []string{"staff"}) {
+		t.Error("Allowed")
+	}
+}

@@ -20,7 +20,7 @@ import (
 // with its features catalog, OpenAPI or OpenCLI, STML, TANGDOWN, Hurl and style sheet at
 // their fixed places (parseApp). A manifest that does not parse is read as
 // empty (the defaults), as the single-SSOT checks do. When a command
-// starts the servers (manifest Effective.Serves), Custom also holds the
+// starts the servers (Fullstack.hasServer), Custom also holds the
 // built-in package yongol/serve. Style and STML are
 // read only when the frontend is on. Every parse diagnostic is kept in
 // ParseDiagnostics; the single-SSOT checks are not run here.
@@ -37,9 +37,6 @@ func ParseAll(specsDir string) *Fullstack {
 	pkgs, customDiags := custom.ParseDir(specsDir)
 	fs.Custom = pkgs
 	fs.ParseDiagnostics = append(fs.ParseDiagnostics, customDiags...)
-	if eff.Serves() {
-		fs.Custom = append(fs.Custom, serveHost())
-	}
 
 	if doc != nil {
 		fs.ParseDiagnostics = append(fs.ParseDiagnostics, misplacedTangdown(specsDir)...)
@@ -47,6 +44,7 @@ func ParseAll(specsDir string) *Fullstack {
 	fs.Apps = map[string]*App{}
 	if m.Extends != "" {
 		fs.parseExtension(m, eff)
+		fs.addServeHost(eff)
 		return fs
 	}
 	names := manifest.AppDirs(specsDir)
@@ -58,6 +56,7 @@ func ParseAll(specsDir string) *Fullstack {
 		fs.Apps[name] = parseApp(fs, name, m, eff)
 		fs.bindHosts(fs.Apps[name], nil, local)
 	}
+	fs.addServeHost(eff)
 	ctx := tangine.NewContext()
 	ctx.Set("controller", eff.Controller)
 	ctx.Set("apps", len(fs.Apps))

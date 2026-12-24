@@ -85,7 +85,49 @@ each template; it writes nothing by itself. */ -}}
 
 {{- /* makes addr and srv from r */ -}}
 {{define "http-server"}}	addr := fmt.Sprintf(":%d", envInt("BACKEND_HTTP_PORT", {{.Port}}))
-	srv := &http.Server{Addr: addr, Handler: r, MaxHeaderBytes:{{.Policy.Header}},ReadHeaderTimeout:10*time.Second,ReadTimeout:2*time.Minute,IdleTimeout:90*time.Second}{{end}}
+	srv := &http.Server{Addr: addr, Handler: r, MaxHeaderBytes:{{.Policy.Header}},ReadHeaderTimeout:10*time.Second,ReadTimeout:2*time.Minute,IdleTimeout:90*time.Second}
+{{- with .TLS}}
+	srv.TLSConfig = {{template "tls-call" .}}
+{{- end}}{{end}}
+
+{{- /* a call of tlsConfig; takes tlsData, needs crypto/tls */ -}}
+{{define "tls-call"}}tlsConfig({{printf "%q" .CertEnv}}, {{printf "%q" .KeyEnv}}, {{printf "%q" .ClientCAEnv}}, tls.{{.ClientAuth}}){{end}}
+
+{{- /* needs crypto/tls, crypto/x509, errors, os, fail */ -}}
+{{define "tls"}}// tlsConfig reads the settings of a TLS server from the PEM files whose
+// paths are in the environment variables certEnv, keyEnv and, unless its
+// name is empty, clientCAEnv (the CAs client certificates are verified
+// with, as clientAuth says). It takes TLS 1.3 or later. A variable that is
+// not set or a file that does not read stops the start: the server never
+// falls back to plain text.
+func tlsConfig(certEnv, keyEnv, clientCAEnv string, clientAuth tls.ClientAuthType) *tls.Config {
+	cert, err := tls.LoadX509KeyPair(tlsFile(certEnv), tlsFile(keyEnv))
+	if err != nil {
+		fail("tls "+certEnv+", "+keyEnv, err)
+	}
+	config := &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{cert}}
+	if clientCAEnv == "" {
+		return config
+	}
+	pem, err := os.ReadFile(tlsFile(clientCAEnv))
+	if err != nil {
+		fail("tls "+clientCAEnv, err)
+	}
+	config.ClientAuth, config.ClientCAs = clientAuth, x509.NewCertPool()
+	if !config.ClientCAs.AppendCertsFromPEM(pem) {
+		fail("tls "+clientCAEnv, errors.New("the file has no PEM certificate"))
+	}
+	return config
+}
+
+// tlsFile is the path in the environment variable env.
+func tlsFile(env string) string {
+	path := os.Getenv(env)
+	if path == "" {
+		fail("tls", errors.New(env+" must be set to the path of a PEM file"))
+	}
+	return path
+}{{end}}
 
 {{- /* needs time, fail */ -}}
 {{define "duration"}}// duration parses a manifest Go duration; empty is 0.
@@ -100,8 +142,8 @@ func duration(s string) time.Duration {
 	return d
 }{{end}}
 
-{{- /* the request limits and the browser policy of the engine */ -}}
-{{define "http-policy"}}func envInt(name string, def int) int {
+{{- /* the environment overrides of the manifest settings; needs os, strconv, strings */ -}}
+{{define "env"}}func envInt(name string, def int) int {
 	if v, err := strconv.Atoi(os.Getenv(name)); err == nil {
 		return v
 	}
@@ -113,7 +155,10 @@ func envList(name string, def []string) []string {
 		return strings.Split(v, ",")
 	}
 	return def
-}
+}{{end}}
+
+{{- /* the request limits and the browser policy of the engine */ -}}
+{{define "http-policy"}}{{template "env" .}}
 
 func browserPolicy(c *gin.Context){
  {{range $k,$v:=.Policy.Headers}}c.Header({{printf "%q" $k}},{{printf "%q" $v}})

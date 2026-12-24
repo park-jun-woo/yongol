@@ -1,0 +1,511 @@
+// The generated packages internal/async and internal/async/chat, driven
+// over real WebSocket connections. TestGenerateAsync copies this file into
+// the module it generates (asyncapi.yaml) and runs it there.
+package chat
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"runtime"
+	"strings"
+	"sync"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/gin-gonic/gin"
+	"github.com/tangine/tangine/go/pkg/tangine"
+
+	"m/internal/async"
+)
+
+const limit = 4096
+
+// serve starts a server with a hub of its own: the declarations of Hub, but
+// connections and a shutdown per test.
+func serve(t *testing.T, handle async.Handler) (*async.Hub, string) {
+	t.Helper()
+	before := runtime.NumGoroutine()
+	hub := async.NewHub([]*async.Channel{Hub.Channel("/ws"), Hub.Channel("/plain")}, map[string]*async.Message{
+		"Notice": async.NewMessage("notice", "", `{"type":"notice"}`, `{"type":"object","required":["type","topic_name"],"additionalProperties":false,"properties":{"type":{"const":"notice"},"topic_name":{"type":"string"},"body":{"type":"object"}}}`),
+	})
+	gin.SetMode(gin.ReleaseMode)
+	r := gin.New()
+	for _, address := range []string{"/ws", "/plain"} {
+		r.GET(address, func(c *gin.Context) {
+			hub.Serve(c.Writer, c.Request, hub.Channel(address), limit, map[string]any{"id": int64(7)}, map[string]any{"ip": "192.0.2.1"}, handle)
+		})
+	}
+	srv := httptest.NewServer(r)
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		hub.Shutdown(ctx)
+		srv.Close()
+		http.DefaultClient.CloseIdleConnections()
+		for range 100 {
+			if runtime.NumGoroutine() <= before {
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		buf := make([]byte, 1<<16)
+		t.Errorf("goroutines: %d before, %d after\n%s", before, runtime.NumGoroutine(), buf[:runtime.Stack(buf, true)])
+	})
+	return hub, "ws" + strings.TrimPrefix(srv.URL, "http")
+}
+
+func dial(t *testing.T, url string) *websocket.Conn {
+	t.Helper()
+	c, _, err := websocket.Dial(limited(t), url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { c.CloseNow() })
+	return c
+}
+
+func limited(t *testing.T) context.Context {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	t.Cleanup(cancel)
+	return ctx
+}
+
+func write(t *testing.T, c *websocket.Conn, text string) {
+	t.Helper()
+	if err := c.Write(limited(t), websocket.MessageText, []byte(text)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// expect reads the next frame and compares it with want as JSON.
+func expect(t *testing.T, c *websocket.Conn, want string) {
+	t.Helper()
+	_, data, err := c.Read(limited(t))
+	if err != nil {
+		t.Fatalf("want %s: %v", want, err)
+	}
+	var got, wanted any
+	if json.Unmarshal(data, &got) != nil || json.Unmarshal([]byte(want), &wanted) != nil || !reflect.DeepEqual(got, wanted) {
+		t.Fatalf("got  %s\nwant %s", data, want)
+	}
+}
+
+func expectClose(t *testing.T, c *websocket.Conn, code websocket.StatusCode, reason string) {
+	t.Helper()
+	_, data, err := c.Read(limited(t))
+	var end websocket.CloseError
+	if !errors.As(err, &end) || end.Code != code || !strings.Contains(end.Reason, reason) {
+		t.Fatalf("want close %d %q, got %s %v", code, reason, data, err)
+	}
+}
+
+func receive[T any](t *testing.T, ch <-chan T) T {
+	t.Helper()
+	select {
+	case v := <-ch:
+		return v
+	case <-time.After(10 * time.Second):
+		t.Fatal("timed out")
+		panic("unreachable")
+	}
+}
+
+func opened(hub *async.Hub) <-chan string {
+	ids := make(chan string, 100)
+	hub.OnOpen(func(c async.Client) { ids <- c.ID })
+	return ids
+}
+
+func TestReply(t *testing.T) {
+	calls := make(chan async.Call, 1)
+	_, url := serve(t, func(_ context.Context, call async.Call) (map[string]any, error) {
+		calls <- call
+		return map[string]any{"user-name": call.Request["user-name"], "profile": call.Request["profile"], "visits": call.Request["visits"], "body": call.Request["body"]}, nil
+	})
+	c := dial(t, url+"/ws")
+	write(t, c, `{"type":"join","version":1.0,"request_id":"r<1","user_name":"kim","user-name":"spoof","age":3.0,"other_key":1,
+		"profile":{"first_name":"a","tags":[{"tag_name":"x","subTags":[{"tag_name":"y","tag-name":"spoof","free_key":2}]}]},"visits":{"home_page":{"last_seen":5,"a_b":6}},
+		"body":{"user_name":"raw","first_name":[1.5]}}`)
+	call := receive(t, calls)
+	want := map[string]any{
+		"type": "join", "version": int64(1), "request-id": "r<1", "user-name": "kim", "age": int64(3), "other_key": int64(1),
+		"profile": map[string]any{
+			"first-name": "a",
+			"tags":       []any{map[string]any{"tag-name": "x", "sub-tags": []any{map[string]any{"tag-name": "y", "free_key": int64(2)}}}},
+		},
+		"visits": map[string]any{"home_page": map[string]any{"last-seen": int64(5), "a_b": int64(6)}},
+		"body":   map[string]any{"user_name": "raw", "first_name": []any{1.5}},
+	}
+	if call.Operation != "Join" || !reflect.DeepEqual(call.Request, want) {
+		t.Errorf("request\n got %#v\nwant %#v", call.Request, want)
+	}
+	if id, _ := call.Client["connection"].(string); id == "" || call.Client["ip"] != "192.0.2.1" || call.Claim["id"] != int64(7) {
+		t.Errorf("client %v, claim %v", call.Client, call.Claim)
+	}
+	expect(t, c, `{"type":"joined","requestId":"r<1","user_name":"kim",
+		"profile":{"first_name":"a","tags":[{"tag_name":"x","subTags":[{"tag_name":"y","free_key":2}]}]},"visits":{"home_page":{"last_seen":5,"a_b":6}},
+		"body":{"user_name":"raw","first_name":[1.5]}}`)
+}
+
+// A message without a reply is answered by nothing; order is kept.
+func TestNoReplyAndOrder(t *testing.T) {
+	var got []string
+	_, url := serve(t, func(_ context.Context, call async.Call) (map[string]any, error) {
+		if call.Operation == "Note" {
+			got = append(got, call.Request["text"].(string))
+			return map[string]any{"ignored": true}, nil
+		}
+		return map[string]any{"connection": strings.Join(got, "")}, nil
+	})
+	c := dial(t, url+"/ws")
+	for _, s := range []string{"a", "b", "c", "d"} {
+		write(t, c, `{"type":"note","text":"`+s+`"}`)
+	}
+	write(t, c, `{"type":"work"}`)
+	expect(t, c, `{"type":"worked","connection":"abcd"}`)
+}
+
+func TestRefusal(t *testing.T) {
+	_, url := serve(t, func(_ context.Context, call async.Call) (map[string]any, error) {
+		switch call.Request["user-name"] {
+		case "taken":
+			return nil, fmt.Errorf("wrapped: %w", &async.Refusal{Status: 409, Code: "taken", Message: "Name taken"})
+		case "broken":
+			return nil, errors.New("secret detail")
+		case "panics":
+			panic("secret detail")
+		}
+		return map[string]any{"user-name": int64(1)}, nil // does not fit the reply
+	})
+	c := dial(t, url+"/ws")
+	join := func(name string) string {
+		return `{"type":"join","version":1,"request_id":"r","user_name":"` + name + `"}`
+	}
+	internal := `{"type":"rejected","status":500,"code":"","message":"Internal error","request_id":"r"}`
+	for _, c1 := range []struct{ send, want string }{
+		{join("taken"), `{"type":"rejected","status":409,"code":"taken","message":"Name taken","request_id":"r"}`},
+		{join("broken"), internal},
+		{join("panics"), internal},
+		{join("misfit"), internal},
+		{`{"type":"what"}`, `{"type":"rejected","status":400,"code":"","message":"Unknown message"}`},
+		{`{}`, `{"type":"rejected","status":400,"code":"","message":"Unknown message"}`},
+		{`{"type":["join"]}`, `{"type":"rejected","status":400,"code":"","message":"Unknown message"}`},
+		{join("x"), `{"type":"rejected","status":400,"code":"","message":"Invalid message: at '/user_name': minLength: got 1, want 2","request_id":"r"}`},
+		{`{"type":"join","version":1,"request_id":5,"user_name":"kim"}`, `{"type":"rejected","status":400,"code":"","message":"Invalid message: at '/request_id': got number, want string"}`},
+		{`{"type":"join","n":1e999999999}`, `{"type":"rejected","status":400,"code":"","message":"Invalid message: number out of range"}`},
+		{`{"type":"join","n":1e-999999999}`, `{"type":"rejected","status":400,"code":"","message":"Invalid message: number out of range"}`},
+		{`{"type":"join","n":` + strings.Repeat("9", 1001) + `}`, `{"type":"rejected","status":400,"code":"","message":"Invalid message: number out of range"}`},
+	} {
+		write(t, c, c1.send)
+		expect(t, c, c1.want)
+	}
+}
+
+// Without x-yongol-error a refusal closes the connection.
+func TestRefusalCloses(t *testing.T) {
+	_, url := serve(t, func(_ context.Context, call async.Call) (map[string]any, error) {
+		if call.Request["n"] == int64(1) {
+			return nil, &async.Refusal{Status: 403, Message: strings.Repeat("가", 100)}
+		}
+		return nil, errors.New("secret detail")
+	})
+	for send, want := range map[string]websocket.CloseError{
+		`{"n":1}`:  {Code: websocket.StatusPolicyViolation, Reason: strings.Repeat("가", 41)},
+		`{"n":2}`:  {Code: websocket.StatusInternalError, Reason: "Internal error"},
+		`{"n":11}`: {Code: websocket.StatusPolicyViolation, Reason: "at '/n': maximum: got 11, want 10"},
+		`{"m":1}`:  {Code: websocket.StatusPolicyViolation, Reason: "missing property 'n'"},
+	} {
+		c := dial(t, url+"/plain")
+		write(t, c, send)
+		expectClose(t, c, want.Code, want.Reason)
+	}
+}
+
+func TestBadFrames(t *testing.T) {
+	started, release := make(chan bool, 1), make(chan bool)
+	_, url := serve(t, func(context.Context, async.Call) (map[string]any, error) {
+		started <- true
+		<-release
+		return nil, nil
+	})
+	for _, bad := range []struct {
+		kind websocket.MessageType
+		data string
+		code websocket.StatusCode
+	}{
+		{websocket.MessageBinary, `{"type":"work"}`, websocket.StatusUnsupportedData},
+		{websocket.MessageText, `[1]`, websocket.StatusInvalidFramePayloadData},
+		{websocket.MessageText, `null`, websocket.StatusInvalidFramePayloadData},
+		{websocket.MessageText, `{"type":"work"} {}`, websocket.StatusInvalidFramePayloadData},
+		{websocket.MessageText, "{\"type\":\"\xff\"}", websocket.StatusInvalidFramePayloadData},
+		{websocket.MessageText, `{"type":"` + strings.Repeat("x", 100*limit) + `"}`, websocket.StatusMessageTooBig},
+		{websocket.MessageText, strings.Repeat(" ", limit+1), websocket.StatusMessageTooBig},
+	} {
+		c := dial(t, url+"/ws")
+		if err := c.Write(limited(t), bad.kind, []byte(bad.data)); err != nil {
+			t.Fatal(err)
+		}
+		expectClose(t, c, bad.code, "")
+	}
+	// Exactly the limit passes, and the reply still due goes before 1009.
+	c := dial(t, url+"/ws")
+	text := `{"type":"work"}`
+	write(t, c, text+strings.Repeat(" ", limit-len(text)))
+	receive(t, started)
+	write(t, c, strings.Repeat(" ", limit+1))
+	close(release)
+	expect(t, c, `{"type":"worked"}`)
+	expectClose(t, c, websocket.StatusMessageTooBig, "")
+}
+
+func TestSend(t *testing.T) {
+	hub, url := serve(t, nil)
+	ids := opened(hub)
+	closed := make(chan async.Client, 1)
+	hub.OnClose(func(c async.Client) { closed <- c })
+	c := dial(t, url+"/ws")
+	id := receive(t, ids)
+	ctx := limited(t)
+	payload := map[string]any{"topic-name": "t", "body": map[string]any{"topic_name": "<raw>"}}
+	if sent, err := hub.Send(ctx, id, "Notice", payload); !sent || err != nil {
+		t.Fatal(sent, err)
+	}
+	expect(t, c, `{"type":"notice","topic_name":"t","body":{"topic_name":"<raw>"}}`)
+	if len(payload) != 2 {
+		t.Errorf("Send changed its payload: %v", payload)
+	}
+	if sent, err := hub.Send(ctx, "nobody", "Notice", payload); sent || err != nil {
+		t.Error("no connection:", sent, err)
+	}
+	for operation, p := range map[string]map[string]any{"Notice": {"other": 1, "topic-name": "t"}, "Nothing": payload} {
+		if sent, err := hub.Send(ctx, id, operation, p); sent || err == nil {
+			t.Error("want an error:", operation, sent, err)
+		}
+	}
+	ended, cancel := context.WithCancel(ctx)
+	cancel()
+	if sent, err := hub.Send(ended, id, "Notice", payload); sent || !errors.Is(err, context.Canceled) {
+		t.Error("canceled sender:", sent, err)
+	}
+	if !hub.Close(id, 4001, "revoked") || hub.Close(id, 4001, "again") {
+		t.Error("Close reports a wrong state")
+	}
+	if sent, err := hub.Send(ctx, id, "Notice", payload); sent || err != nil {
+		t.Error("closed connection:", sent, err)
+	}
+	expectClose(t, c, 4001, "revoked")
+	if gone := receive(t, closed); gone.ID != id || gone.Facts["connection"] != id || gone.Claim["id"] != int64(7) {
+		t.Errorf("OnClose: %+v", gone)
+	}
+}
+
+// The do of the generated package, on its own hub.
+func TestDo(t *testing.T) {
+	ids := opened(Hub)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		Hub.Serve(w, r, Hub.Channel("/ws"), limit, nil, nil, nil)
+	}))
+	defer srv.Close()
+	c := dial(t, "ws"+strings.TrimPrefix(srv.URL, "http"))
+	do := Funcs["Notice"].Fn.(func(tangine.Context, tangine.Backing) error)
+	for to, want := range map[string]bool{receive(t, ids): true, "nobody": false} {
+		ctx := tangine.NewContext()
+		if err := do(ctx, tangine.Backing{
+			tangine.InSpec{Name: "to", Value: to}, tangine.InSpec{Name: "payload", Value: map[string]any{"topic-name": "t"}},
+			tangine.OutSpec{Name: "sent", Path: []string{"sent"}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if sent, _ := ctx.Get("sent"); sent != want {
+			t.Errorf("sent to %s: %v", to, sent)
+		}
+	}
+	expect(t, c, `{"type":"notice","topic_name":"t"}`)
+	if len(Funcs) != 1 || Hub.Channel("/none") != nil {
+		t.Error("Funcs or Channel")
+	}
+	c.CloseNow() // no Shutdown: Hub is the package's, and -count runs this again
+}
+
+func TestConcurrentSend(t *testing.T) {
+	hub, url := serve(t, func(context.Context, async.Call) (map[string]any, error) { return nil, nil })
+	ids := opened(hub)
+	const clients, senders, each = 4, 8, 50
+	var conns []*websocket.Conn
+	var to []string
+	for range clients {
+		conns = append(conns, dial(t, url+"/ws"))
+		to = append(to, receive(t, ids))
+	}
+	shared := map[string]any{"topic-name": "t", "body": map[string]any{"n": 1}}
+	ctx := limited(t)
+	var wg sync.WaitGroup
+	for range senders {
+		wg.Go(func() {
+			for i := range each * clients {
+				if sent, err := hub.Send(ctx, to[i%clients], "Notice", shared); !sent || err != nil {
+					t.Error(sent, err)
+				}
+			}
+		})
+	}
+	for _, c := range conns {
+		wg.Go(func() {
+			if err := c.Write(ctx, websocket.MessageText, []byte(`{"type":"work"}`)); err != nil {
+				t.Error(err)
+			}
+			for range senders*each + 1 {
+				if _, data, err := c.Read(ctx); err != nil || !json.Valid(data) {
+					t.Errorf("%s %v", data, err)
+					return
+				}
+			}
+		})
+	}
+	wg.Wait()
+}
+
+func TestShutdown(t *testing.T) {
+	started, release := make(chan bool, 1), make(chan bool)
+	hub, url := serve(t, func(ctx context.Context, _ async.Call) (map[string]any, error) {
+		started <- true
+		<-release
+		return map[string]any{}, ctx.Err()
+	})
+	busy, idle := dial(t, url+"/ws"), dial(t, url+"/ws")
+	write(t, busy, `{"type":"work"}`)
+	receive(t, started)
+	write(t, busy, `{"type":"work"}`) // waits: it is not run any more
+	done := make(chan bool)
+	go func() {
+		hub.Shutdown(limited(t))
+		close(done)
+	}()
+	expectClose(t, idle, websocket.StatusGoingAway, "")
+	if _, res, err := websocket.Dial(limited(t), url+"/ws", nil); err == nil || res == nil || res.StatusCode != http.StatusServiceUnavailable {
+		t.Errorf("while shutting down: %v %v", res, err)
+	}
+	select {
+	case <-done:
+		t.Fatal("Shutdown did not wait for the running message")
+	default:
+	}
+	close(release)
+	expect(t, busy, `{"type":"worked"}`)
+	expectClose(t, busy, websocket.StatusGoingAway, "")
+	receive(t, done)
+	hub.Shutdown(limited(t)) // again: returns
+}
+
+func TestShutdownDeadline(t *testing.T) {
+	started, ended := make(chan bool, 1), make(chan error, 1)
+	hub, url := serve(t, func(ctx context.Context, _ async.Call) (map[string]any, error) {
+		started <- true
+		<-ctx.Done()
+		ended <- ctx.Err()
+		return nil, ctx.Err()
+	})
+	c := dial(t, url+"/ws")
+	write(t, c, `{"type":"work"}`)
+	receive(t, started)
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	begin := time.Now()
+	hub.Shutdown(ctx)
+	if took := time.Since(begin); took > 2*time.Second {
+		t.Errorf("Shutdown took %v", took)
+	}
+	if err := receive(t, ended); !errors.Is(err, context.Canceled) {
+		t.Error(err)
+	}
+	if _, _, err := c.Read(limited(t)); err == nil {
+		t.Error("the connection is still open")
+	}
+}
+
+// A message that was received is carried out though its client has left, and
+// a client that vanishes or never answers the close does not hold the hub.
+func TestClientLeaves(t *testing.T) {
+	started, release, ended := make(chan bool, 1), make(chan bool), make(chan error, 1)
+	hub, url := serve(t, func(ctx context.Context, _ async.Call) (map[string]any, error) {
+		started <- true
+		<-release
+		ended <- ctx.Err()
+		return nil, nil
+	})
+	closed := make(chan async.Client, 1)
+	hub.OnClose(func(c async.Client) { closed <- c })
+	c := dial(t, url+"/ws")
+	write(t, c, `{"type":"note"}`)
+	receive(t, started)
+	c.CloseNow()
+	close(release)
+	if err := receive(t, ended); err != nil {
+		t.Error(err)
+	}
+	receive(t, closed)
+}
+
+// A client that announces a huge frame, sends a part of it and then stands
+// still is told 1009 and cut off when the closing handshake runs out.
+func TestStalledFrame(t *testing.T) {
+	hub, url := serve(t, nil)
+	closed := make(chan async.Client, 1)
+	hub.OnClose(func(c async.Client) { closed <- c })
+	raw, err := net.Dial("tcp", strings.TrimPrefix(url, "ws://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer raw.Close()
+	fmt.Fprintf(raw, "GET /ws HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==\r\n\r\n")
+	raw.Write([]byte{0x81, 0xff, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0})
+	raw.Write(make([]byte, limit+1))
+	receive(t, closed)
+	_ = raw.SetReadDeadline(time.Now().Add(5 * time.Second))
+	if got, err := io.ReadAll(raw); err != nil && !errors.Is(err, syscall.ECONNRESET) || !strings.Contains(string(got), "\x03\xf1Message too big") {
+		t.Errorf("%q %v", got, err)
+	}
+}
+
+// The client's Ping is answered while a message runs.
+func TestPingWhileBusy(t *testing.T) {
+	started, release := make(chan bool, 1), make(chan bool)
+	_, url := serve(t, func(context.Context, async.Call) (map[string]any, error) {
+		started <- true
+		<-release
+		return nil, nil
+	})
+	c := dial(t, url+"/ws")
+	write(t, c, `{"type":"work"}`)
+	receive(t, started)
+	replied := make(chan error, 1)
+	go func() {
+		_, _, err := c.Read(limited(t))
+		replied <- err
+	}()
+	if err := c.Ping(limited(t)); err != nil {
+		t.Error(err)
+	}
+	close(release)
+	if err := receive(t, replied); err != nil {
+		t.Error(err)
+	}
+}
+
+// An origin other than the host is refused before the upgrade.
+func TestOrigin(t *testing.T) {
+	_, url := serve(t, nil)
+	_, res, err := websocket.Dial(limited(t), url+"/ws", &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {"https://evil.example"}}})
+	if err == nil || res == nil || res.StatusCode != http.StatusForbidden {
+		t.Errorf("%v %v", res, err)
+	}
+}

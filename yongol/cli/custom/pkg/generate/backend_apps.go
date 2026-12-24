@@ -17,13 +17,15 @@ import (
 // those with a document of a declared contract (an app without one is
 // left out), each with its Go package name (appPkg) and its effective
 // manifest settings eff.App. A declared contract no app has, or two apps
-// with the same Go package name (a-b and ab), is an error.
+// with the same Go package name (a-b and ab), is an error. So is a project
+// whose AsyncAPI documents all declare an outside broker and that has no
+// other contract: nothing would start its backend.
 func backendApps(fs *yongol.Fullstack, eff *manifest.Effective) ([]backendApp, error) {
 	var out []backendApp
 	owner := map[string]string{} // Go package name → app
 	for _, name := range slices.Sorted(maps.Keys(fs.Apps)) {
 		a := fs.Apps[name]
-		if a == nil || a.OpenCLI == nil && (a.OpenAPI == nil || a.OpenAPI.T == nil) {
+		if a == nil || a.OpenCLI == nil && a.AsyncAPI == nil && (a.OpenAPI == nil || a.OpenAPI.T == nil) {
 			continue
 		}
 		pkg := appPkg(name)
@@ -43,6 +45,12 @@ func backendApps(fs *yongol.Fullstack, eff *manifest.Effective) ([]backendApp, e
 	}
 	if eff.Has(manifest.ControllerOpenAPI) && len(httpApps(out)) == 0 {
 		return nil, fmt.Errorf("backend: no app with an OpenAPI document (<app>/api/openapi.yaml) to generate from")
+	}
+	if eff.Has(manifest.ControllerAsyncAPI) && !slices.ContainsFunc(out, func(a backendApp) bool { return a.App.AsyncAPI != nil }) {
+		return nil, fmt.Errorf("backend: no app with an AsyncAPI document (<app>/api/asyncapi.yaml) to generate from")
+	}
+	if len(cliApps(out))+len(httpApps(out))+len(wsApps(out)) == 0 {
+		return nil, fmt.Errorf("backend: no command and no server to generate: every AsyncAPI document declares an outside broker")
 	}
 	return out, nil
 }

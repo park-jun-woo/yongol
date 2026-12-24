@@ -26,7 +26,7 @@ func TestCheckAsync(t *testing.T) {
 		{"good", nil, "", ""},
 		{"op without operation", []string{feat, "op: Say, path: RECEIVE /ws", "op: Tell, path: RECEIVE /ws"}, "FTAAV-001 FTAAV-001 YGV-033", "has no receive operation of that name"},
 		{"other address", []string{feat, "op: Join, path: RECEIVE /ws", "op: Join, path: RECEIVE /chat"}, "FTAAV-001", "received at /ws"},
-		{"client document", []string{doc, "protocol: wss" + security, "protocol: kafka", say, "yongol/async", "tangstd/response", say, "{to: 맥락[\"request\"][\"to\"], payload: {body: 맥락[\"request\"][\"body\"]}} 로 `알림`.`News` 해서 {sent: 맥락[\"sent\"]} 에 쓴다", "`알림`.`NoContent` 한다"}, "FTAAV-001 FTAAV-001", "outside broker"},
+		{"client document", []string{doc, "protocol: wss" + security, "protocol: kafka", say, "yongol/async", "tangstd/response", say, "{to: 맥락[\"request\"][\"to\"], payload: {body: 맥락[\"request\"][\"body\"]}} 로 `알림`.`News` 해서 {sent: 맥락[\"sent\"]} 에 쓴다", "`알림`.`NoContent` 한다"}, "FTAAV-001 FTAAV-001 YGV-034", "outside broker"},
 		{"public op", []string{feat, "desc: 방에 들어간다", "desc: 방에 들어간다, public: true"}, "FTAAV-002", "public: true"},
 		{"no security", []string{doc, security, "", doc, "\n  securitySchemes:\n    cert: {type: X509}", ""}, "FTAAV-002 FTAAV-002", "has no security"},
 		{"no endpoint", []string{join, "- `Join` 을 한다면", "- `Enter` 를 한다면"}, "AATGV-001 YGV-033", "found 0"},

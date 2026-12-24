@@ -1,0 +1,144 @@
+asyncapi: 3.1.0
+info: {title: chat, version: "1"}
+servers:
+  main: {host: 127.0.0.1:8443, protocol: ws}
+channels:
+  relay:
+    address: /ws
+    x-yongol-error: rejected
+    messages:
+      join: {$ref: '#/components/messages/join'}
+      joined: {$ref: '#/components/messages/joined'}
+      work: {$ref: '#/components/messages/work'}
+      worked: {$ref: '#/components/messages/worked'}
+      note: {$ref: '#/components/messages/note'}
+      notice: {$ref: '#/components/messages/notice'}
+      rejected: {$ref: '#/components/messages/rejected'}
+  plain:
+    address: /plain
+    messages:
+      count: {$ref: '#/components/messages/count'}
+      counted: {$ref: '#/components/messages/counted'}
+operations:
+  Join:
+    action: receive
+    channel: {$ref: '#/channels/relay'}
+    messages: [{$ref: '#/channels/relay/messages/join'}]
+    reply:
+      channel: {$ref: '#/channels/relay'}
+      messages: [{$ref: '#/channels/relay/messages/joined'}]
+  Work:
+    action: receive
+    channel: {$ref: '#/channels/relay'}
+    messages: [{$ref: '#/channels/relay/messages/work'}]
+    reply:
+      channel: {$ref: '#/channels/relay'}
+      messages: [{$ref: '#/channels/relay/messages/worked'}]
+  Note:
+    action: receive
+    channel: {$ref: '#/channels/relay'}
+    messages: [{$ref: '#/channels/relay/messages/note'}]
+  Notice:
+    action: send
+    channel: {$ref: '#/channels/relay'}
+    messages: [{$ref: '#/channels/relay/messages/notice'}]
+  Count:
+    action: receive
+    channel: {$ref: '#/channels/plain'}
+    messages: [{$ref: '#/channels/plain/messages/count'}]
+    reply:
+      channel: {$ref: '#/channels/plain'}
+      messages: [{$ref: '#/channels/plain/messages/counted'}]
+components:
+  schemas:
+    tag:
+      type: object
+      required: [tag_name]
+      properties:
+        tag_name: {type: string}
+        subTags: {type: array, items: {$ref: '#/components/schemas/tag'}}
+    profile:
+      allOf:
+        - type: object
+          properties: {first_name: {type: string}}
+        - type: object
+          properties: {tags: {type: array, items: {$ref: '#/components/schemas/tag'}}}
+    visits:
+      type: object
+      additionalProperties:
+        type: object
+        properties: {last_seen: {type: integer}}
+  messages:
+    join:
+      correlationId: {location: $message.payload#/request_id}
+      payload:
+        type: object
+        required: [type, version, request_id, user_name]
+        properties:
+          type: {const: join}
+          version: {const: 1}
+          request_id: {type: string}
+          user_name: {type: string, minLength: 2}
+          age: {type: integer}
+          profile: {$ref: '#/components/schemas/profile'}
+          visits: {$ref: '#/components/schemas/visits'}
+          body: {type: object}
+    joined:
+      correlationId: {location: $message.payload#/requestId}
+      payload:
+        type: object
+        required: [type, requestId, user_name]
+        properties:
+          type: {const: joined}
+          requestId: {type: string}
+          user_name: {type: string}
+          profile: {$ref: '#/components/schemas/profile'}
+          visits: {$ref: '#/components/schemas/visits'}
+          body: {type: object}
+    work:
+      payload:
+        type: object
+        required: [type]
+        properties:
+          type: {const: work}
+    worked:
+      payload:
+        type: object
+        required: [type]
+        properties: {type: {const: worked}, connection: {type: string}}
+    note:
+      payload:
+        type: object
+        required: [type]
+        properties: {type: {const: note}, text: {type: string}}
+    notice:
+      payload:
+        type: object
+        required: [type, topic_name]
+        additionalProperties: false
+        properties:
+          type: {const: notice}
+          topic_name: {type: string}
+          body: {type: object}
+    rejected:
+      correlationId: {location: $message.payload#/request_id}
+      payload:
+        type: object
+        required: [type, status, code, message]
+        additionalProperties: false
+        properties:
+          type: {const: rejected}
+          status: {type: integer}
+          code: {type: string}
+          message: {type: string}
+          request_id: {type: string}
+    count:
+      payload:
+        type: object
+        required: [n]
+        properties: {n: {type: integer, maximum: 10}}
+    counted:
+      payload:
+        type: object
+        required: [n]
+        properties: {n: {type: integer}}
