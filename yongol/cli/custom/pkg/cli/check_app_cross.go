@@ -1,9 +1,10 @@
 //ff:func feature=cli type=command control=sequence
-//ff:what checkAppCross — app 하나 안의 짝 교차 검사(cs-st, st-oa, st-mf, hu-oa, ft-oa, ft-oc, oc-tg, ft-pg, oa-tg, oa-pg, tg-mo, tg-pg, tg-mf, TANGDOWN op·Funcs). 간선마다 양쪽이 있고 그 app 범위에 양쪽의 check 수준 진단이 없을 때만
+//ff:what checkAppCross — app 하나 안의 짝 교차 검사(cs-st, st-oa, st-mf, hu-oa, ft-oa, ft-oc, oc-tg, ft-aa, aa-tg, aa-mf, ft-pg, oa-tg, oa-pg, tg-mo, tg-pg, tg-mf, TANGDOWN op·Funcs). 간선마다 양쪽이 있고 그 app 범위에 양쪽의 check 수준 진단이 없을 때만
 package cli
 
 import (
 	"github.com/park-jun-woo/stml"
+	"github.com/park-jun-woo/yongol/pkg/asyncapi"
 	"github.com/park-jun-woo/yongol/pkg/cs-st"
 	"github.com/park-jun-woo/yongol/pkg/features"
 	"github.com/park-jun-woo/yongol/pkg/ft-oa"
@@ -48,7 +49,7 @@ import (
 // (YGV-033) and the TANGDOWN calls into specs/internal with their Funcs
 // registries (YGV-034).
 // In a project with several contracts the features catalog is compared
-// with the OpenAPI and the OpenCLI contract even when the app lacks that
+// with the OpenAPI, the OpenCLI and the AsyncAPI contract even when the app lacks that
 // file: an op whose path is for the missing one is then reported.
 func checkAppCross(fs *yongol.Fullstack, name string, scope []diagnostic.Diagnostic, tables map[string][]schema.Table, queries map[string][]schema.Query) []diagnostic.Diagnostic {
 	app := fs.Apps[name]
@@ -85,6 +86,21 @@ func checkAppCross(fs *yongol.Fullstack, name string, scope []diagnostic.Diagnos
 	}
 	actions["cli-features"] = func() error {
 		out = append(out, opencli.CheckFeatures(app.OpenCLI, app.Features)...)
+		return nil
+	}
+	messages := appMessages(fs)[name]
+	ctx.Set("async", messages != nil)
+	ctx.Set("blockedAA", !generableFor(scope, "AA"))
+	actions["async-services"] = func() error {
+		out = append(out, asyncapi.CheckServices(messages, app.Services, catalogs)...)
+		return nil
+	}
+	actions["async-features"] = func() error {
+		out = append(out, asyncapi.CheckFeatures(app.AsyncAPI, app.Features)...)
+		return nil
+	}
+	actions["async-auth"] = func() error {
+		out = append(out, asyncapi.CheckManifest(messages, fs.Manifest.Manifest)...)
 		return nil
 	}
 	ctx.Set("tables", tables != nil)
@@ -152,7 +168,7 @@ func checkAppCross(fs *yongol.Fullstack, name string, scope []diagnostic.Diagnos
 		return nil
 	}
 	actions["service-hosts"] = func() error {
-		out = append(out, tangdown.CheckFuncs(app.Services, fs.Custom)...)
+		out = append(out, tangdown.CheckFuncs(app.Services, app.Hosts(fs.Custom))...)
 		return nil
 	}
 	if err := check.InspectPairs(ctx, nil); err != nil {

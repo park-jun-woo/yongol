@@ -22,6 +22,19 @@ func CheckingApplywaiver(ctx tangine.Context, backing tangine.Backing) (float64,
 	return v, results
 }
 
+// Tangdown case "async-available"
+func CheckingAsyncavailable(ctx tangine.Context, backing tangine.Backing) (float64, any) {
+	v, results, err := tangdownCaseVerdict(asyncavailableGraph, ctx)
+	if err != nil {
+		collect, _ := tangine.GoContext(ctx).Value(tangdownCaseErrorKey{}).(func(tangine.Context, string, error) bool)
+		if collect != nil && collect(ctx, "async-available", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
 // Tangdown case "cli-available"
 func CheckingCliavailable(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(cliavailableGraph, ctx)
@@ -119,6 +132,58 @@ func CheckingInspectapiservices(ctx tangine.Context, backing tangine.Backing) (f
 	if err != nil {
 		collect, _ := tangine.GoContext(ctx).Value(tangdownCaseErrorKey{}).(func(tangine.Context, string, error) bool)
 		if collect != nil && collect(ctx, "inspect-api-services", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+// Tangdown case "inspect-async-auth"
+func CheckingInspectasyncauth(ctx tangine.Context, backing tangine.Backing) (float64, any) {
+	v, results, err := tangdownCaseVerdict(inspectasyncauthGraph, ctx)
+	if err != nil {
+		collect, _ := tangine.GoContext(ctx).Value(tangdownCaseErrorKey{}).(func(tangine.Context, string, error) bool)
+		if collect != nil && collect(ctx, "inspect-async-auth", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+// Tangdown case "inspect-async-features"
+func CheckingInspectasyncfeatures(ctx tangine.Context, backing tangine.Backing) (float64, any) {
+	v, results, err := tangdownCaseVerdict(inspectasyncfeaturesGraph, ctx)
+	if err != nil {
+		collect, _ := tangine.GoContext(ctx).Value(tangdownCaseErrorKey{}).(func(tangine.Context, string, error) bool)
+		if collect != nil && collect(ctx, "inspect-async-features", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+// Tangdown case "inspect-async-routes"
+func CheckingInspectasyncroutes(ctx tangine.Context, backing tangine.Backing) (float64, any) {
+	v, results, err := tangdownCaseVerdict(inspectasyncroutesGraph, ctx)
+	if err != nil {
+		collect, _ := tangine.GoContext(ctx).Value(tangdownCaseErrorKey{}).(func(tangine.Context, string, error) bool)
+		if collect != nil && collect(ctx, "inspect-async-routes", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+// Tangdown case "inspect-async-services"
+func CheckingInspectasyncservices(ctx tangine.Context, backing tangine.Backing) (float64, any) {
+	v, results, err := tangdownCaseVerdict(inspectasyncservicesGraph, ctx)
+	if err != nil {
+		collect, _ := tangine.GoContext(ctx).Value(tangdownCaseErrorKey{}).(func(tangine.Context, string, error) bool)
+		if collect != nil && collect(ctx, "inspect-async-services", err) {
 			return -1, err
 		}
 		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
@@ -585,12 +650,12 @@ var inspectclibinariesGraph = newInspectclibinariesGraph()
 func newInspectcliserverGraph() *tangine.Graph {
 	g := tangine.NewGraph("inspect-cli-server")
 	cliCountAbove0 := g.Rule(expression.IsGreaterThan).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"cliCount"}}}).With(tangine.InSpec{Name: "target", Value: int64(0)})
-	noApiContract := g.Except(expression.IsNotGreaterThan).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"apiCount"}}}).With(tangine.InSpec{Name: "target", Value: int64(0)})
+	noServerContract := g.Except(expression.IsNotGreaterThan).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"serverCount"}}}).With(tangine.InSpec{Name: "target", Value: int64(0)})
 	servicesAbsent := g.Except(expression.IsNotTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"serviceDocuments"}}})
 	blockedOCPresent := g.Except(expression.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"blockedOC"}}})
 	blockedTGPresent := g.Except(expression.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"blockedTG"}}})
 	blockedYGPresent := g.Except(expression.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"blockedYG"}}})
-	noApiContract.Attacks(cliCountAbove0)
+	noServerContract.Attacks(cliCountAbove0)
 	servicesAbsent.Attacks(cliCountAbove0)
 	blockedOCPresent.Attacks(cliCountAbove0)
 	blockedTGPresent.Attacks(cliCountAbove0)
@@ -600,6 +665,75 @@ func newInspectcliserverGraph() *tangine.Graph {
 }
 
 var inspectcliserverGraph = newInspectcliserverGraph()
+
+func newAsyncavailableGraph() *tangine.Graph {
+	g := tangine.NewGraph("async-available")
+	asyncPresent := g.Rule(expression.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"async"}}})
+	blockedAAPresent := g.Except(expression.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"blockedAA"}}})
+	blockedAAPresent.Attacks(asyncPresent)
+
+	return g
+}
+
+var asyncavailableGraph = newAsyncavailableGraph()
+
+func newInspectasyncservicesGraph() *tangine.Graph {
+	g := tangine.NewGraph("inspect-async-services")
+	asyncReady := g.Rule(CheckingAsyncavailable)
+	servicesAbsent := g.Except(expression.IsNotTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"serviceDocuments"}}})
+	blockedTGPresent := g.Except(expression.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"blockedTG"}}})
+	blockedYGPresent := g.Except(expression.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"blockedYG"}}})
+	servicesAbsent.Attacks(asyncReady)
+	blockedTGPresent.Attacks(asyncReady)
+	blockedYGPresent.Attacks(asyncReady)
+
+	return g
+}
+
+var inspectasyncservicesGraph = newInspectasyncservicesGraph()
+
+func newInspectasyncfeaturesGraph() *tangine.Graph {
+	g := tangine.NewGraph("inspect-async-features")
+	featuresPresent := g.Rule(expression.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"features"}}})
+	asyncAbsent := g.Except(expression.IsNotTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"async"}}})
+	contractsMixed := g.Except(expression.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"mixed"}}})
+	blockedAAPresent := g.Except(expression.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"blockedAA"}}})
+	blockedFTPresent := g.Except(expression.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"blockedFT"}}})
+	asyncAbsent.Attacks(featuresPresent)
+	contractsMixed.Attacks(asyncAbsent)
+	blockedAAPresent.Attacks(featuresPresent)
+	blockedFTPresent.Attacks(featuresPresent)
+
+	return g
+}
+
+var inspectasyncfeaturesGraph = newInspectasyncfeaturesGraph()
+
+func newInspectasyncauthGraph() *tangine.Graph {
+	g := tangine.NewGraph("inspect-async-auth")
+	asyncReady := g.Rule(CheckingAsyncavailable)
+	authAbsent := g.Except(expression.IsNotTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"auth"}}})
+	blockedMFPresent := g.Except(expression.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"blockedMF"}}})
+	authAbsent.Attacks(asyncReady)
+	blockedMFPresent.Attacks(asyncReady)
+
+	return g
+}
+
+var inspectasyncauthGraph = newInspectasyncauthGraph()
+
+func newInspectasyncroutesGraph() *tangine.Graph {
+	g := tangine.NewGraph("inspect-async-routes")
+	asyncCountAbove1 := g.Rule(expression.IsGreaterThan).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"asyncCount"}}}).With(tangine.InSpec{Name: "target", Value: int64(1)})
+	blockedAAPresent := g.Except(expression.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"blockedAA"}}})
+	blockedMFPresent := g.Except(expression.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"blockedMF"}}})
+	blockedAAPresent.Attacks(asyncCountAbove1)
+	blockedMFPresent.Attacks(asyncCountAbove1)
+
+	return g
+}
+
+var inspectasyncroutesGraph = newInspectasyncroutesGraph()
 
 func newUnboundcommandGraph() *tangine.Graph {
 	g := tangine.NewGraph("unbound-command")
@@ -1327,6 +1461,12 @@ func InspectPairs(ctx tangine.Context, backing tangine.Backing) error {
 	if err := tangdown.Required(ctx, "blockedOC"); err != nil {
 		return err
 	}
+	if err := tangdown.Required(ctx, "async"); err != nil {
+		return err
+	}
+	if err := tangdown.Required(ctx, "blockedAA"); err != nil {
+		return err
+	}
 	inspectstylesiteVerdict, _, err := tangdownCaseVerdict(inspectstylesiteGraph, ctx)
 	if err != nil {
 		return err
@@ -1462,6 +1602,33 @@ func InspectPairs(ctx tangine.Context, backing tangine.Backing) error {
 			return err
 		}
 	}
+	inspectasyncservicesVerdict, _, err := tangdownCaseVerdict(inspectasyncservicesGraph, ctx)
+	if err != nil {
+		return err
+	}
+	if inspectasyncservicesVerdict > 0 {
+		if err := ground.Apply(ctx, tangine.Backing{tangine.InSpec{Name: "action", Value: tangine.CtxRef{Path: []string{"actions", "async-services"}}}}); err != nil {
+			return err
+		}
+	}
+	inspectasyncfeaturesVerdict, _, err := tangdownCaseVerdict(inspectasyncfeaturesGraph, ctx)
+	if err != nil {
+		return err
+	}
+	if inspectasyncfeaturesVerdict > 0 {
+		if err := ground.Apply(ctx, tangine.Backing{tangine.InSpec{Name: "action", Value: tangine.CtxRef{Path: []string{"actions", "async-features"}}}}); err != nil {
+			return err
+		}
+	}
+	inspectasyncauthVerdict, _, err := tangdownCaseVerdict(inspectasyncauthGraph, ctx)
+	if err != nil {
+		return err
+	}
+	if inspectasyncauthVerdict > 0 {
+		if err := ground.Apply(ctx, tangine.Backing{tangine.InSpec{Name: "action", Value: tangine.CtxRef{Path: []string{"actions", "async-auth"}}}}); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -1516,6 +1683,15 @@ func InspectShared(ctx tangine.Context, backing tangine.Backing) error {
 		return err
 	}
 	if err := tangdown.Required(ctx, "blockedYG"); err != nil {
+		return err
+	}
+	if err := tangdown.Required(ctx, "asyncCount"); err != nil {
+		return err
+	}
+	if err := tangdown.Required(ctx, "serverCount"); err != nil {
+		return err
+	}
+	if err := tangdown.Required(ctx, "blockedAA"); err != nil {
 		return err
 	}
 	if err := tangdown.Each(ctx, "apps", "app", func(ctx tangine.Context) error {
@@ -1577,6 +1753,15 @@ func InspectShared(ctx tangine.Context, backing tangine.Backing) error {
 	}
 	if inspectcliserverVerdict > 0 {
 		if err := ground.Apply(ctx, tangine.Backing{tangine.InSpec{Name: "action", Value: tangine.CtxRef{Path: []string{"actions", "cli-server"}}}}); err != nil {
+			return err
+		}
+	}
+	inspectasyncroutesVerdict, _, err := tangdownCaseVerdict(inspectasyncroutesGraph, ctx)
+	if err != nil {
+		return err
+	}
+	if inspectasyncroutesVerdict > 0 {
+		if err := ground.Apply(ctx, tangine.Backing{tangine.InSpec{Name: "action", Value: tangine.CtxRef{Path: []string{"actions", "async-routes"}}}}); err != nil {
 			return err
 		}
 	}

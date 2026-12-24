@@ -13,3 +13,9 @@ const pathModel = "yongol/model"
 // process is asked to stop. Only a project whose commands start its
 // servers has it (manifest Effective.Serves).
 const PathServe = "yongol/serve"
+
+// PathAsync is the reference path of the yongol built-in host package of
+// an app's AsyncAPI WebSocket server: one do per send operation of its
+// document. Every app has its own; an app without a server document has
+// none.
+const PathAsync = "yongol/async"

@@ -1,11 +1,12 @@
 //ff:func feature=cli type=command control=iteration dimension=1
-//ff:what checkCross — 교차 검사: app마다 그 app 안 짝 간선(checkAppCross), app끼리 OpenCLI binary·operationId 중복(OAV-008), 서버를 띄우는 명령(OCTGV-002), 공용 DB의 mo-pg, 공용 DB ↔ manifest(pg-mf), 모든 app features ↔ 공용 manifest(ft-mf)
+//ff:what checkCross — 교차 검사: app마다 그 app 안 짝 간선(checkAppCross), app끼리 OpenCLI binary·operationId 중복(OAV-008)·WebSocket 경로 중복(AAV-014), 서버를 띄우는 명령(OCTGV-002), 공용 DB의 mo-pg, 공용 DB ↔ manifest(pg-mf), 모든 app features ↔ 공용 manifest(ft-mf)
 package cli
 
 import (
 	"maps"
 	"slices"
 
+	"github.com/park-jun-woo/yongol/pkg/asyncapi"
 	"github.com/park-jun-woo/yongol/pkg/ft-mf"
 	"github.com/park-jun-woo/yongol/pkg/internal/check"
 	"github.com/park-jun-woo/yongol/pkg/mo-pg"
@@ -25,8 +26,9 @@ import (
 // another app's, only with the shared SSOTs. Across apps only the
 // operationIds are compared (openapi.CheckApps, OAV-008: every operation
 // is one handler of the one backend), when no OpenAPI document has a
-// check-level diagnostic; and with commands beside an HTTP API a command of
-// some app starts the server (opencli.CheckServer, OCTGV-002). mo-pg compares the shared databases once,
+// check-level diagnostic, and the paths of the AsyncAPI servers (asyncapi.CheckApps,
+// AAV-014); and with commands beside an HTTP or WebSocket server a command of
+// some app starts the servers (opencli.CheckServer, OCTGV-002). mo-pg compares the shared databases once,
 // pg-mf the shared databases with the shared manifest auth, and
 // ft-mf the shared manifest with the features of every app at once (the
 // one backend serves them all, so a manifest op key must be an op of
@@ -56,7 +58,15 @@ func checkCross(fs *yongol.Fullstack, single []diagnostic.Diagnostic) []diagnost
 	actions["cli-binaries"] = func() error { out = append(out, opencli.CheckApps(clis)...); return nil }
 	ctx.Set("serviceDocuments", !slices.Contains(services, nil))
 	actions["cli-server"] = func() error { out = append(out, opencli.CheckServer(clis, services)...); return nil }
+	messages := appMessages(fs)
+	ctx.Set("asyncCount", len(messages))
+	ctx.Set("blockedAA", !generableFor(single, "AA"))
+	actions["async-routes"] = func() error {
+		out = append(out, asyncapi.CheckApps(messages, routePrefixes(fs))...)
+		return nil
+	}
 	apis := appAPIs(fs)
+	ctx.Set("serverCount", len(apis)+len(messages))
 	fts := appFeatures(fs)
 	ctx.Set("apiCount", len(apis))
 	ctx.Set("tables", tables != nil)

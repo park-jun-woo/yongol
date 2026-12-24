@@ -24,7 +24,7 @@ const (
 // step is no path.
 func pathClass(p string) string {
 	switch {
-	case p == pathModel, p == PathServe:
+	case p == pathModel, p == PathServe, p == PathAsync:
 		return classYongol
 	case p == pathServices || strings.HasPrefix(p, "../") || strings.HasPrefix(p, "./"):
 		return classDoc

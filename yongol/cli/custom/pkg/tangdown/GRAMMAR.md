@@ -13,20 +13,21 @@ OpenAPI와 OpenCLI 모두 앱의 `services/` 아래에 문서를 둔다. 하위 
 | 경로 | 함수 | 쓸 수 있는 프로젝트 |
 |---|---|---|
 | `yongol/model` | sqlc 쿼리마다 do 하나(이름은 쿼리 이름) | 모델 쿼리가 있을 때 |
-| `yongol/serve` | do `Run`(입력·출력 없음): 프로젝트의 서버를 띄우고 종료 신호까지 막는다 | `backend.controller`에 `opencli`와 서버 계약(`openapi`)이 함께 있을 때 |
+| `yongol/serve` | do `Run`(입력·출력 없음): 프로젝트의 서버를 띄우고 종료 신호까지 막는다 | `backend.controller`에 `opencli`와 서버 계약(`openapi`, `asyncapi`)이 함께 있을 때 |
+| `yongol/async` | send 오퍼레이션마다 do 하나(이름은 오퍼레이션 이름). `{to, payload}`를 받아 `sent`를 낸다 | app의 `api/asyncapi.yaml`이 `ws`·`wss` 서버일 때 |
 
-`yongol/serve`를 쓸 수 없는 프로젝트에서 참조하면 YGV-034다. 쓰는 법은 opencli GRAMMAR.md의 "서버를 띄우는 명령"에 있다.
+`yongol/serve`를 쓸 수 없는 프로젝트에서 참조하면 YGV-034다. 쓰는 법은 opencli GRAMMAR.md의 "서버를 띄우는 명령"에 있다. `yongol/async`는 app마다 다르며 서버 문서가 없는 app에서 참조하면 YGV-034다(asyncapi GRAMMAR.md 10절).
 
 ## 맥락 루트
 
-업무가 HTTP 요청으로 불리든 명령으로 불리든 루트의 이름과 뜻은 같다.
+업무가 HTTP 요청으로 불리든 명령이나 WebSocket 메시지로 불리든 루트의 이름과 뜻은 같다.
 
-| 루트 | HTTP | 명령 |
-|---|---|---|
-| `request` | 경로·본문 필드 | 위치 인자·플래그 |
-| `query` | 쿼리·헤더 | 플래그 |
-| `current-claim` | 토큰의 클레임 | 없음 |
-| `client` | `ip`, `user-agent` | 없음 |
+| 루트 | HTTP | 명령 | WebSocket 메시지 |
+|---|---|---|---|
+| `request` | 경로·본문 필드 | 위치 인자·플래그 | payload의 최상위 속성 |
+| `query` | 쿼리·헤더 | 플래그 | 없음 |
+| `current-claim` | 토큰의 클레임 | 없음 | 연결을 연 토큰의 클레임 |
+| `client` | `ip`, `user-agent` | 없음 | `ip`, `user-agent`, `connection`(연결 id). 클라이언트 인증서가 있으면 `cert-uri`(URI SAN이 정확히 하나일 때 그 값, 아니면 빈 문자열), `cert-sha256`(인증서 DER의 SHA-256, 소문자 16진수), `cert-subject` |
 
 `message`는 큐 처리기에만 있다. 두 길로 나가는 op의 문서는 하나이고 두 계약의 대조를 모두 통과해야 한다. 그래서 읽는 `request` 키는 양쪽에 다 있어야 한다.
 

@@ -1,6 +1,6 @@
 # AsyncAPI 문법서
 
-용골이 읽는 AsyncAPI 파일을 처음부터 바르게 쓰기 위한 안내다. AsyncAPI는 메시지로 주고받는 입구의 계약이다. 어떤 메시지를 받고(receive), 무엇으로 답하고(reply), 무엇을 먼저 보내는지(send)를 정한다. 이 문서가 다루는 것은 파일 하나의 단독 문법이다.
+용골이 읽는 AsyncAPI 파일을 처음부터 바르게 쓰기 위한 안내다. AsyncAPI는 메시지로 주고받는 입구의 계약이다. 어떤 메시지를 받고(receive), 무엇으로 답하고(reply), 무엇을 먼저 보내는지(send)를 정한다. 9절까지는 파일 하나의 문법이고, 10절은 다른 명세 문서와 맞춰야 하는 것이다.
 
 ## 1. 판과 출처
 
@@ -422,7 +422,37 @@ components:
         properties: {order_id: {type: string}}
 ```
 
-## 10. 자주 틀리는 것
+## 10. 다른 문서와의 대조
+
+`yongl check`가 app 안에서 맞춘다. 서버 문서만 대상이다. `yongl asyncapi check`는 이 파일만 본다.
+
+| 코드 | 맞춰야 하는 것 |
+|---|---|
+| FTAAV-001 | receive 오퍼레이션마다 같은 이름의 features op가 있고 `path`가 `RECEIVE <address>`다. 거꾸로도 같다. 여러 op가 한 주소를 함께 쓴다 |
+| FTAAV-002 | op의 `public: true`는 서버에 `security`가 없을 때만, 그리고 그때는 모든 op에 쓴다 |
+| AATGV-001 | receive 오퍼레이션마다 같은 이름의 TANGDOWN 업무가 정확히 하나 있다 |
+| AATGV-002 | 업무가 읽는 `맥락["request"]["<키>"]`는 메시지 payload의 최상위 속성이다(kebab-case). 메시지에는 `query`가 없다. features op가 `diagnostics`를 선언하면 키 `catalog`는 예약이다 |
+| AATGV-003 | `reply`가 있으면 업무가 `response`.`JSON`으로 답하고, 없으면 답하지 않는다. 인자는 답 메시지의 속성이고 required를 모두 적는다. `const` 속성과 `correlationId` 속성은 생성 코드가 채우므로 적지 않아도 된다 |
+| AATGV-004 | `yongol/async` do의 `payload`가 send 메시지의 속성과 맞는다 |
+| AAMFV-001 | manifest에 `backend.ws`가 있고, `wss`면 `tls`가, `ws`면 `tls` 없음이, `X509`면 `client_ca_env`가, `bearer`면 `backend.auth`가 맞는다 |
+| AAV-014 | app끼리 `route_prefix`와 `address`를 이은 경로가 겹치지 않는다 |
+
+업무에서 먼저 보내기:
+
+```markdown
+## tangdown:참조
+- `알림` 은 `yongol/async` 에서 참조한다
+
+## tangdown:업무
+- `Say` 를 한다면
+  1. {to: 맥락["request"]["to"], payload: {body: 맥락["request"]["body"]}} 로 `알림`.`News` 해서 {sent: 맥락["sent"]} 에 쓴다
+```
+
+`to`는 연결 id이고, 그 연결의 업무가 `맥락["client"]["connection"]`으로 얻는다. 연결이 이미 없으면 `sent`가 false다(오류가 아니다). `sent`를 받지 않으면 YGL-005다. send 오퍼레이션이 아닌 이름을 부르면 YGV-034다.
+
+features의 `publish`와 `topics`는 프로세스 안 메모리 큐다. 이 문서의 메시지와는 이름도 자리도 따로이고 서로 대조하지 않는다.
+
+## 11. 자주 틀리는 것
 
 | 잘못 | 바르게 | 코드 |
 |---|---|---|

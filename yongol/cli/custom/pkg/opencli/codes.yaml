@@ -47,11 +47,11 @@
   name: CodeServer
   summary: No command starts the servers of the project
   explain: |
-    When backend.controller lists opencli beside openapi, yongl gen writes
-    no cmd/main.go. The servers are the generated package internal/serve,
+    When backend.controller lists opencli beside openapi or asyncapi, yongl
+    gen writes no cmd/main.go. The servers are the generated package internal/serve,
     and a command runs them - its TANGDOWN flow calls Run of the built-in
     reference yongol/serve, directly or through another flow of the app. If
-    no command does, the HTTP API is generated but never served. Checked
+    no command does, the servers are generated but never started. Checked
     once per project by yongl check.
   example:
     bad: "tool serve: its flow only answers response.JSON"

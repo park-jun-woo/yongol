@@ -1240,3 +1240,97 @@
               properties:
                 type: {const: subscribe}
   fix: 'Change the channel address, or give the apps different route_prefix values in manifest.yaml.'
+
+- code: FTAAV-001
+  name: CodeFeature
+  summary: Features ops and AsyncAPI receive operations disagree
+  explain: |
+    A receive operation of a ws or wss server document is one features op of
+    the same name whose path is RECEIVE and the address of its channel, and
+    every op with such a path is a receive operation. Several ops may share
+    one address: messages of one channel arrive on one connection. An app
+    whose features have such a path needs a server document in
+    api/asyncapi.yaml; a document of an outside broker does not count. The
+    in-process queue (publish, topics) is not part of this comparison.
+  example:
+    bad: "{op: Join, path: RECEIVE /chat} with the channel address /ws"
+    good: "{op: Join, path: RECEIVE /ws} with the channel address /ws"
+  fix: Give the op and the operation the same name, and write RECEIVE and the channel address as the path.
+
+- code: FTAAV-002
+  name: CodeFeaturePublic
+  summary: Features op and AsyncAPI server disagree on whether authentication is required
+  explain: |
+    A WebSocket connection is authenticated once, when it opens, so the
+    security of the server holds for every message. An op with a message
+    path is public exactly when the server has no security.
+  example:
+    bad: "public: true on an op, and security with bearer on the server"
+    good: "no public key on the op, and security with bearer on the server"
+  fix: Remove public from the op, or change the security of the server.
+
+- code: AATGV-001
+  name: CodeEndpoint
+  summary: AsyncAPI receive operation does not have exactly one TANGDOWN endpoint
+  explain: The message of a receive operation is handled by the TANGDOWN endpoint of the same name in the same app, and there must be exactly one.
+  example:
+    bad: "operation Join, and no endpoint Join in services/"
+    good: "operation Join, and services/chat/Join.md provides Join"
+  fix: Write one flow document whose endpoint has the name of the operation.
+
+- code: AATGV-002
+  name: CodeRequest
+  summary: TANGDOWN document reads a request key its AsyncAPI message does not supply
+  explain: |
+    The document of a receive operation reads the top-level properties of
+    the message payload as request keys, in kebab-case. A message has no
+    query. The key catalog is reserved when the features op declares
+    diagnostics.
+  example:
+    bad: 'ctx["request"]["room-id"], and the message has only room'
+    good: 'ctx["request"]["room"], and the message has room'
+  fix: Read a property of the message, or add the property to its payload.
+
+- code: AATGV-003
+  name: CodeAnswer
+  summary: AsyncAPI reply and the response of the TANGDOWN endpoint disagree
+  explain: |
+    response.JSON makes the reply message: its arguments are the top-level
+    properties, in kebab-case. An operation with reply needs that statement
+    in its endpoint or in an endpoint it calls, and one without reply must
+    not have it. Every argument is a property of the reply and every
+    required property is written, except const properties and the
+    correlation id, which generated code fills. The other functions of
+    tangstd/response (JSONStatus, NoContent, Redirect, File, Cookie,
+    ClearCookie, Header) say things a message has no place for.
+  example:
+    bad: "operation Join has reply, and its endpoint makes no response"
+    good: "operation Join has reply {room}, and its endpoint calls response.JSON with room"
+  fix: Make the reply with response.JSON and the properties of the reply message, or change reply.
+
+- code: AATGV-004
+  name: CodeSend
+  summary: TANGDOWN yongol/async statement does not fit its AsyncAPI send message
+  explain: |
+    The built-in reference yongol/async has one do per send operation of the
+    app. It takes to (a connection id) and payload (the message, in
+    kebab-case). A payload written in place has only properties of the
+    message and every required one, except const properties, which generated
+    code fills. A name that is not a send operation is YGV-034.
+  example:
+    bad: "{to: …, payload: {text: …}} for a message with body"
+    good: "{to: …, payload: {body: …}} for a message with body"
+  fix: Write to and payload with the properties of the send message.
+
+- code: AAMFV-001
+  name: CodeListener
+  summary: AsyncAPI server needs a listener or an authentication manifest.yaml does not declare
+  explain: |
+    A ws or wss server document opens the listener backend.ws. With wss the
+    listener has tls, with ws it has none. X509 needs
+    backend.ws.tls.client_ca_env, the CA that client certificates are
+    verified with, and http bearer needs backend.auth.
+  example:
+    bad: "protocol: wss, and backend.ws {port: 8443}"
+    good: "protocol: wss, and backend.ws {port: 8443, tls: {cert_env: WS_CERT, key_env: WS_KEY}}"
+  fix: Declare in manifest.yaml what the server needs, or change the server.

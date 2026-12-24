@@ -31,7 +31,7 @@ alternativeSources에는 현재 $ENV만 사용할 수 있다.
 
 ## 서버를 띄우는 명령
 
-`backend.controller: [openapi, opencli]`인 프로젝트에서는 명령이 HTTP 서버를 띄운다. 내장 참조 `yongol/serve`의 `Run`을 부르는 업무를 명령에 잇는다. 이름은 자유다.
+`backend.controller`에 `opencli`와 함께 `openapi`나 `asyncapi`가 있는 프로젝트에서는 명령이 서버를 띄운다. 내장 참조 `yongol/serve`의 `Run`을 부르는 업무를 명령에 잇는다. 이름은 자유다.
 
 ```yaml
 commands:
@@ -47,7 +47,7 @@ commands:
   1. `서버`.`Run` 한다
 ```
 
-- 그런 명령이 어느 app에도 없으면 OCTGV-002다. 같은 앱의 다른 업무를 거쳐 불러도 된다. 프로젝트에 하나면 충분하고, `Run`은 모든 app의 HTTP API를 함께 띄운다.
+- 그런 명령이 어느 app에도 없으면 OCTGV-002다. 같은 앱의 다른 업무를 거쳐 불러도 된다. 프로젝트에 하나면 충분하고, `Run`은 모든 app의 HTTP API와 WebSocket 서버를 함께 띄운다.
 - `Run`은 SIGINT, SIGTERM 또는 리스너 오류까지 돌아오지 않는다. 신호를 받으면 새 요청을 받지 않고 처리 중인 요청을 10초까지 기다린 뒤 돌아온다. 이때 명령은 다음 단계로 이어지고 성공(0)으로 끝난다. 리스너 오류는 업무의 실패다.
 - `Run` 앞 단계에서 시작한 사용자 백그라운드 작업은 맥락의 Go context가 취소될 때 끝내면 된다. 같은 신호에 취소된다.
 - `Run`을 부르는 업무에는 트랜잭션을 열지 않는다. 서버가 도는 동안 열려 있게 되기 때문이다.

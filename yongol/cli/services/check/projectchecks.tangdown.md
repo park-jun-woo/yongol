@@ -68,7 +68,11 @@
 - `services absent` 는 {value: 맥락["serviceDocuments"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 - `cliCount above 1` 은 {value: 맥락["cliCount"], target: 1} 을 기준으로 하는 `expression`.`IsGreaterThan` 쓰는 규칙이다
 - `cliCount above 0` 은 {value: 맥락["cliCount"], target: 0} 을 기준으로 하는 `expression`.`IsGreaterThan` 쓰는 규칙이다
-- `no api contract` 는 {value: 맥락["apiCount"], target: 0} 을 기준으로 하는 `expression`.`IsNotGreaterThan` 쓰는 규칙이다
+- `no server contract` 는 {value: 맥락["serverCount"], target: 0} 을 기준으로 하는 `expression`.`IsNotGreaterThan` 쓰는 규칙이다
+- `async present` 는 {value: 맥락["async"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `async absent` 는 {value: 맥락["async"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+- `blockedAA present` 는 {value: 맥락["blockedAA"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `asyncCount above 1` 은 {value: 맥락["asyncCount"], target: 1} 을 기준으로 하는 `expression`.`IsGreaterThan` 쓰는 규칙이다
 - `not one endpoint` 는 {value: 맥락["matches"], target: 1} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
 - `command path differs` 는 {value: 맥락["commandPath"], target: 맥락["featurePath"]} 을 기준으로 하는 `expression`.`NotEquals` 쓰는 규칙이다
 
@@ -104,16 +108,55 @@
 
 - `inspect-cli-server` 의 경우에
   1. `cliCount above 0` 은 일반 규칙이다
-  2. `no api contract` 는 예외 규칙이다
+  2. `no server contract` 는 예외 규칙이다
   3. `services absent` 는 예외 규칙이다
   4. `blockedOC present` 는 예외 규칙이다
   5. `blockedTG present` 는 예외 규칙이다
   6. `blockedYG present` 는 예외 규칙이다
-  7. `no api contract` 면 `cliCount above 0` 무효다
+  7. `no server contract` 면 `cliCount above 0` 무효다
   8. `services absent` 면 `cliCount above 0` 무효다
   9. `blockedOC present` 면 `cliCount above 0` 무효다
   10. `blockedTG present` 면 `cliCount above 0` 무효다
   11. `blockedYG present` 면 `cliCount above 0` 무효다
+
+- `async-available` 의 경우에
+  1. `async present` 는 일반 규칙이다
+  2. `blockedAA present` 는 예외 규칙이다
+  3. `blockedAA present` 면 `async present` 무효다
+
+- `inspect-async-services` 의 경우에
+  1. `async ready` 는 `async-available` 판정 쓰는 일반 규칙이다
+  2. `services absent` 는 예외 규칙이다
+  3. `blockedTG present` 는 예외 규칙이다
+  4. `blockedYG present` 는 예외 규칙이다
+  5. `services absent` 면 `async ready` 무효다
+  6. `blockedTG present` 면 `async ready` 무효다
+  7. `blockedYG present` 면 `async ready` 무효다
+
+- `inspect-async-features` 의 경우에
+  1. `features present` 는 일반 규칙이다
+  2. `async absent` 는 예외 규칙이다
+  3. `contracts mixed` 는 예외 규칙이다
+  4. `blockedAA present` 는 예외 규칙이다
+  5. `blockedFT present` 는 예외 규칙이다
+  6. `async absent` 면 `features present` 무효다
+  7. `contracts mixed` 면 `async absent` 무효다
+  8. `blockedAA present` 면 `features present` 무효다
+  9. `blockedFT present` 면 `features present` 무효다
+
+- `inspect-async-auth` 의 경우에
+  1. `async ready` 는 `async-available` 판정 쓰는 일반 규칙이다
+  2. `auth absent` 는 예외 규칙이다
+  3. `blockedMF present` 는 예외 규칙이다
+  4. `auth absent` 면 `async ready` 무효다
+  5. `blockedMF present` 면 `async ready` 무효다
+
+- `inspect-async-routes` 의 경우에
+  1. `asyncCount above 1` 은 일반 규칙이다
+  2. `blockedAA present` 는 예외 규칙이다
+  3. `blockedMF present` 는 예외 규칙이다
+  4. `blockedAA present` 면 `asyncCount above 1` 무효다
+  5. `blockedMF present` 면 `asyncCount above 1` 무효다
 
 - `unbound-command` 의 경우에
   1. `not one endpoint` 는 일반 규칙이다
@@ -447,22 +490,27 @@
   24. `blockedTS` 는 필수다
   25. `cli` 는 필수다
   26. `blockedOC` 는 필수다
-  27. `inspect-style-site` 면 {action: 맥락["actions"]["style-site"]} 로 `ground`.`Apply` 한다
-  28. `inspect-site-api` 면 {action: 맥락["actions"]["site-api"]} 로 `ground`.`Apply` 한다
-  29. `inspect-hurl-api` 면 {action: 맥락["actions"]["hurl-api"]} 로 `ground`.`Apply` 한다
-  30. `inspect-features-api` 면 {action: 맥락["actions"]["features-api"]} 로 `ground`.`Apply` 한다
-  31. `inspect-features-schema` 면 {action: 맥락["actions"]["features-schema"]} 로 `ground`.`Apply` 한다
-  32. `inspect-site-auth` 면 {action: 맥락["actions"]["site-auth"]} 로 `ground`.`Apply` 한다
-  33. `inspect-api-services` 면 {action: 맥락["actions"]["api-services"]} 로 `ground`.`Apply` 한다
-  34. `inspect-api-schema` 면 {action: 맥락["actions"]["api-schema"]} 로 `ground`.`Apply` 한다
-  35. `inspect-services-models` 면 {action: 맥락["actions"]["services-models"]} 로 `ground`.`Apply` 한다
-  36. `inspect-services-schema` 면 {action: 맥락["actions"]["services-schema"]} 로 `ground`.`Apply` 한다
-  37. `inspect-services-auth` 면 {action: 맥락["actions"]["services-auth"]} 로 `ground`.`Apply` 한다
-  38. `inspect-service-operations` 면 {action: 맥락["actions"]["service-operations"]} 로 `ground`.`Apply` 한다
-  39. `inspect-service-hosts` 면 {action: 맥락["actions"]["service-hosts"]} 로 `ground`.`Apply` 한다
+  27. `async` 는 필수다
+  28. `blockedAA` 는 필수다
+  29. `inspect-style-site` 면 {action: 맥락["actions"]["style-site"]} 로 `ground`.`Apply` 한다
+  30. `inspect-site-api` 면 {action: 맥락["actions"]["site-api"]} 로 `ground`.`Apply` 한다
+  31. `inspect-hurl-api` 면 {action: 맥락["actions"]["hurl-api"]} 로 `ground`.`Apply` 한다
+  32. `inspect-features-api` 면 {action: 맥락["actions"]["features-api"]} 로 `ground`.`Apply` 한다
+  33. `inspect-features-schema` 면 {action: 맥락["actions"]["features-schema"]} 로 `ground`.`Apply` 한다
+  34. `inspect-site-auth` 면 {action: 맥락["actions"]["site-auth"]} 로 `ground`.`Apply` 한다
+  35. `inspect-api-services` 면 {action: 맥락["actions"]["api-services"]} 로 `ground`.`Apply` 한다
+  36. `inspect-api-schema` 면 {action: 맥락["actions"]["api-schema"]} 로 `ground`.`Apply` 한다
+  37. `inspect-services-models` 면 {action: 맥락["actions"]["services-models"]} 로 `ground`.`Apply` 한다
+  38. `inspect-services-schema` 면 {action: 맥락["actions"]["services-schema"]} 로 `ground`.`Apply` 한다
+  39. `inspect-services-auth` 면 {action: 맥락["actions"]["services-auth"]} 로 `ground`.`Apply` 한다
+  40. `inspect-service-operations` 면 {action: 맥락["actions"]["service-operations"]} 로 `ground`.`Apply` 한다
+  41. `inspect-service-hosts` 면 {action: 맥락["actions"]["service-hosts"]} 로 `ground`.`Apply` 한다
 
-  40. `inspect-cli-services` 면 {action: 맥락["actions"]["cli-services"]} 로 `ground`.`Apply` 한다
-  41. `inspect-cli-features` 면 {action: 맥락["actions"]["cli-features"]} 로 `ground`.`Apply` 한다
+  42. `inspect-cli-services` 면 {action: 맥락["actions"]["cli-services"]} 로 `ground`.`Apply` 한다
+  43. `inspect-cli-features` 면 {action: 맥락["actions"]["cli-features"]} 로 `ground`.`Apply` 한다
+  44. `inspect-async-services` 면 {action: 맥락["actions"]["async-services"]} 로 `ground`.`Apply` 한다
+  45. `inspect-async-features` 면 {action: 맥락["actions"]["async-features"]} 로 `ground`.`Apply` 한다
+  46. `inspect-async-auth` 면 {action: 맥락["actions"]["async-auth"]} 로 `ground`.`Apply` 한다
 
 - `inspect shared` 를 한다면
   1. `apps` 는 필수다
@@ -482,15 +530,19 @@
   15. `blockedOC` 는 필수다
   16. `blockedTG` 는 필수다
   17. `blockedYG` 는 필수다
-  18. 맥락["apps"] 의 각 `app` 에 대하여
+  18. `asyncCount` 는 필수다
+  19. `serverCount` 는 필수다
+  20. `blockedAA` 는 필수다
+  21. 맥락["apps"] 의 각 `app` 에 대하여
     1. {action: 맥락["app"]} 로 `ground`.`Apply` 한다
-  19. `inspect-across-apps` 면 {action: 맥락["actions"]["across-apps"]} 로 `ground`.`Apply` 한다
-  20. `inspect-models-schema` 면 {action: 맥락["actions"]["models-schema"]} 로 `ground`.`Apply` 한다
-  21. `inspect-schema-auth` 면 {action: 맥락["actions"]["schema-auth"]} 로 `ground`.`Apply` 한다
-  22. `inspect-feature-auth` 면 {action: 맥락["actions"]["feature-auth"]} 로 `ground`.`Apply` 한다
+  22. `inspect-across-apps` 면 {action: 맥락["actions"]["across-apps"]} 로 `ground`.`Apply` 한다
+  23. `inspect-models-schema` 면 {action: 맥락["actions"]["models-schema"]} 로 `ground`.`Apply` 한다
+  24. `inspect-schema-auth` 면 {action: 맥락["actions"]["schema-auth"]} 로 `ground`.`Apply` 한다
+  25. `inspect-feature-auth` 면 {action: 맥락["actions"]["feature-auth"]} 로 `ground`.`Apply` 한다
 
-  23. `inspect-cli-binaries` 면 {action: 맥락["actions"]["cli-binaries"]} 로 `ground`.`Apply` 한다
-  24. `inspect-cli-server` 면 {action: 맥락["actions"]["cli-server"]} 로 `ground`.`Apply` 한다
+  26. `inspect-cli-binaries` 면 {action: 맥락["actions"]["cli-binaries"]} 로 `ground`.`Apply` 한다
+  27. `inspect-cli-server` 면 {action: 맥락["actions"]["cli-server"]} 로 `ground`.`Apply` 한다
+  28. `inspect-async-routes` 면 {action: 맥락["actions"]["async-routes"]} 로 `ground`.`Apply` 한다
 
 - `inspect rules` 를 한다면
   1. `detectors` 는 필수다

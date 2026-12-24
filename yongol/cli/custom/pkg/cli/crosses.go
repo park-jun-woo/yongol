@@ -3,6 +3,7 @@
 package cli
 
 import (
+	"github.com/park-jun-woo/yongol/pkg/asyncapi"
 	"github.com/park-jun-woo/yongol/pkg/cs-st"
 	"github.com/park-jun-woo/yongol/pkg/ft-mf"
 	"github.com/park-jun-woo/yongol/pkg/ft-oa"
@@ -28,6 +29,9 @@ import (
 var crosses = []ssot{
 	{Name: "oc-tg", Title: "OpenCLI ↔ TANGDOWN 교차 검사", Prefixes: []string{"OCTG"}, Codes: opencli.CodeInfos},
 	{Name: "ft-oc", Title: "Features ↔ OpenCLI 교차 검사", Prefixes: []string{"FTOC"}, Codes: opencli.CodeInfos},
+	{Name: "ft-aa", Title: "Features ↔ AsyncAPI 교차 검사", Prefixes: []string{"FTAA"}, Codes: asyncapi.CodeInfos},
+	{Name: "aa-tg", Title: "AsyncAPI ↔ TANGDOWN 교차 검사", Prefixes: []string{"AATG"}, Codes: asyncapi.CodeInfos},
+	{Name: "aa-mf", Title: "AsyncAPI ↔ Manifest 교차 검사", Prefixes: []string{"AAMF"}, Codes: asyncapi.CodeInfos},
 	{Name: "cs-st", Title: "Style ↔ STML 교차 검사", Prefixes: []string{"CSST"}, Codes: csst.CodeInfos},
 	{Name: "st-oa", Title: "STML ↔ OpenAPI 교차 검사", Prefixes: []string{"STOA"}, Codes: stoa.CodeInfos},
 	{Name: "hu-oa", Title: "Hurl ↔ OpenAPI 교차 검사", Prefixes: []string{"HUOA"}, Codes: huoa.CodeInfos},

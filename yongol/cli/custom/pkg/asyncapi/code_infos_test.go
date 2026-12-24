@@ -19,7 +19,11 @@ func TestCodeInfos(t *testing.T) {
 	if errs := diagnostic.CheckCodeUse(infos, "."); len(errs) != 0 {
 		t.Errorf("code use: %v", errs)
 	}
-	for i, c := range infos {
+	const own = 20 // the cross codes follow; their tests are beside their rules
+	if len(infos) != own+7 {
+		t.Errorf("%d codes", len(infos))
+	}
+	for i, c := range infos[:own] {
 		want := fmt.Sprintf("AAP-%03d", i+1)
 		if i >= 6 {
 			want = fmt.Sprintf("AAV-%03d", i-5)
