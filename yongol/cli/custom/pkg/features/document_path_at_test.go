@@ -17,6 +17,13 @@ func TestDocumentPathAt(t *testing.T) {
 	if p, ok := d.PathAt(cli, DoorHTTP); ok || p != "" {
 		t.Errorf("no route: %q %v", p, ok)
 	}
+	ws := Op{Path: "RECEIVE /ws", PathList: []string{"RECEIVE /ws", "tool c"}}
+	if p, ok := d.PathAt(ws, DoorWS); !ok || p != "RECEIVE /ws" {
+		t.Errorf("ws: %q %v", p, ok)
+	}
+	if p, ok := d.PathAt(ws, DoorHTTP); ok || p != "" {
+		t.Errorf("a message is not a route: %q %v", p, ok)
+	}
 	d.Mode = ModeCLI
 	if _, ok := d.PathAt(cli, DoorHTTP); ok {
 		t.Error("opencli alone has no route")

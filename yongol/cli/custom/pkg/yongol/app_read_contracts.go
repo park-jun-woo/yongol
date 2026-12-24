@@ -24,6 +24,9 @@ func (a *App) readContracts(specs, name string, eff *manifest.Effective) []diagn
 		a.OpenAPI = docs[name]
 		out = append(out, ds...)
 	}
+	if eff.Has(manifest.ControllerAsyncAPI) {
+		out = append(out, a.readAsyncAPI(dir)...)
+	}
 	if !eff.Has(manifest.ControllerOpenCLI) {
 		return out
 	}

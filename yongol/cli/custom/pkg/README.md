@@ -27,7 +27,7 @@ yongol이 읽는 SSOT(Single Source of Truth)와 그 패키지를 정리한다. 
 | `yongol/` (공용) | `manifest.yaml`, `dbs/`(DDL·Models), `internal/`(TS), 브랜드 파일(manifest `metadata.logo`·`metadata.images`) |
 | `yongol/<app>/` (app마다) | `features.yaml`(또는 manifest `features`가 정한 자리), `api/openapi.yaml`, `services/`, `frontend/`, `style.css`, `tests/`, 승인 잠금 `.yongol` |
 
-app의 계약은 manifest `backend.controller`가 정한다. `openapi`(기본)면 `api/openapi.yaml`, `opencli`면 `api/opencli.yaml`(패키지 `opencli`)이고, 목록이면(복합) app마다 그 가운데 하나 이상을 둔다(MFV-077). 복합에서는 op `path`의 꼴이 어느 계약으로 나가는지 정하고(한 op가 여러 계약으로 나가면 `path`를 목록으로), 교차 검사는 자기 계약의 path를 가진 op만 맞춘다. Hurl은 OpenAPI 계약이 있는 app에만 있다. 서버는 명령이 띄운다: `yongol/serve`.`Run`을 부르는 명령이 하나도 없으면 OCTGV-002.
+app의 계약은 manifest `backend.controller`가 정한다. `openapi`(기본)면 `api/openapi.yaml`, `opencli`면 `api/opencli.yaml`(패키지 `opencli`), `asyncapi`면 `api/asyncapi.yaml`(패키지 `asyncapi`)이고, 목록이거나 `asyncapi`가 있으면(복합) app마다 그 가운데 하나 이상을 둔다(MFV-077). 복합에서는 op `path`의 꼴이 어느 계약으로 나가는지 정하고(한 op가 여러 계약으로 나가면 `path`를 목록으로), 교차 검사는 자기 계약의 path를 가진 op만 맞춘다. Hurl은 OpenAPI 계약이 있는 app에만 있다. 서버는 명령이 띄운다: `yongol/serve`.`Run`을 부르는 명령이 하나도 없으면 OCTGV-002.
 
 app 이름은 kebab-case이고 manifest 최상위 키·공용 폴더 이름과 겹치지 않는다. manifest에 app 이름의 최상위 키가 있으면 그 app의 `route_prefix`·`auth_mode`·`cors`·`domains`·`roles`를 덮어쓰고, 키가 없는 app 폴더는 최상위 값을 물려받는다. 폴더 없는 app 키는 오류다. `route_prefix`는 app끼리 겹치지 않는다. 교차 검사는 한 app 안에서만 짝을 맞추고(공용 SSOT와는 맞춘다), app끼리는 operationId 중복만 본다(OAV-008).
 

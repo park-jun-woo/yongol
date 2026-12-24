@@ -1,10 +1,11 @@
 //ff:type feature=orchestrator type=model
-//ff:what App — app 하나(specs/<app>/)의 SSOT 파싱 결과(features, OpenAPI/OpenCLI, STML, TANGDOWN, Hurl, Style)
+//ff:what App — app 하나(specs/<app>/)의 SSOT 파싱 결과(features, OpenAPI/OpenCLI/AsyncAPI, STML, TANGDOWN, Hurl, Style)
 package yongol
 
 import (
 	"github.com/park-jun-woo/stml"
 
+	"github.com/park-jun-woo/yongol/pkg/asyncapi"
 	"github.com/park-jun-woo/yongol/pkg/features"
 	"github.com/park-jun-woo/yongol/pkg/hurl"
 	"github.com/park-jun-woo/yongol/pkg/openapi"
@@ -26,8 +27,9 @@ type App struct {
 	// OpenAPI is the app's parsed <app>/api/openapi.yaml (kin-openapi model
 	// with the source position of every element in its Origin); nil when
 	// the app has no OpenAPI file.
-	OpenAPI *openapi.Document
-	OpenCLI *opencli.Document // <app>/api/opencli.yaml when backend.controller declares opencli; nil otherwise or when absent
+	OpenAPI  *openapi.Document
+	AsyncAPI *asyncapi.Document // <app>/api/asyncapi.yaml when backend.controller declares asyncapi; nil otherwise or when absent
+	OpenCLI  *opencli.Document  // <app>/api/opencli.yaml when backend.controller declares opencli; nil otherwise or when absent
 
 	// Frontend is the app's parsed STML folder <app>/frontend/, read by the
 	// stml module: pages, layouts, the sitemap and the component contracts,

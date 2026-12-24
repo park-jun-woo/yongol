@@ -9,5 +9,6 @@ type HTTP struct {
 	MultipartLimit string                   `yaml:"multipart_limit"`
 	HeaderLimit    string                   `yaml:"header_limit"`
 	TrustedProxies []string                 `yaml:"trusted_proxies"`
+	TLS            *TLS                     `yaml:"tls"`
 	Overrides      map[string]*HTTPOverride `yaml:"overrides"` // key = operationId
 }

@@ -17,6 +17,7 @@ type Backend struct {
 	RateLimit       map[string]*RateLimit `yaml:"rate_limit"` // key = OpenAPI operationId
 	CORS            *CORS                 `yaml:"cors"`
 	HTTP            *HTTP                 `yaml:"http"`
+	WS              *WS                   `yaml:"ws"`
 	Observability   *Observability        `yaml:"observability"`
 	SecurityHeaders *SecurityHeaders      `yaml:"security_headers"`
 	Error           *ErrorEnvelope        `yaml:"error"`

@@ -17,7 +17,8 @@ const (
 	KindSTML     SSOTKind = "STML"
 	KindOpenCLI  SSOTKind = "OpenCLI"
 	KindOpenAPI  SSOTKind = "OpenAPI"
-	KindTANGDOWN    SSOTKind = "TANGDOWN"
+	KindAsyncAPI SSOTKind = "AsyncAPI"
+	KindTANGDOWN SSOTKind = "TANGDOWN"
 	KindDDL      SSOTKind = "DDL"
 	KindModels   SSOTKind = "Models"
 )

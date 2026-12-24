@@ -123,13 +123,13 @@ roles:                           # 필수(빈 목록 가능), 사용자가 가�
 
 ## backend
 
-`backend.controller`로 프로젝트 전체의 진입점을 고른다. 생략한 기존 프로젝트는 OpenAPI를 쓴다. 이 키는 빈 문자열이나 null로 두면 MFV-075다. OpenCLI에서는 각 app의 `api/opencli.yaml`을 읽는다. [opencli.dev](https://opencli.dev/specification)의 `1.0.0-alpha.16`을 사용한다.
+`backend.controller`로 프로젝트 전체의 진입점을 고른다. 생략한 기존 프로젝트는 OpenAPI를 쓴다. 이 키는 빈 문자열이나 null로 두면 MFV-075다. AsyncAPI에서는 각 app의 `api/asyncapi.yaml`을 읽는다(asyncapi GRAMMAR.md). OpenCLI에서는 각 app의 `api/opencli.yaml`을 읽는다. [opencli.dev](https://opencli.dev/specification)의 `1.0.0-alpha.16`을 사용한다.
 
 OpenCLI를 선택하면 현재는 `frontend.enabled: false`가 필요하다. `true`이면 MFV-076, `enabled`를 생략하면 MFV-058이다. HTTP 인증과 Login 요청 제한은 생략할 수 있다.
 
 ### 여러 계약(복합)
 
-HTTP API와 명령을 한 프로젝트에 함께 두려면 `controller`를 목록으로 적는다. 하나면 문자열, 둘 이상이면 목록이다.
+HTTP API, 명령, WebSocket 메시지를 한 프로젝트에 함께 두려면 `controller`를 `openapi`, `opencli`, `asyncapi` 가운데 둘 이상의 목록으로 적는다. 하나면 문자열, 둘 이상이면 목록이다. `asyncapi`는 혼자 선언해도 아래의 복합 규칙을 따른다.
 
 ```yaml
 backend:
@@ -140,7 +140,7 @@ backend:
 
 - app 폴더마다 선언한 계약 가운데 하나 이상을 둔다(한 app이 둘 다 가져도 된다). 선언한 계약마다 그것을 가진 app이 하나 이상 있어야 한다. 어기면 MFV-077이다(명세 폴더를 함께 검사할 때).
 - `framework`는 적지 않는다(계약마다 다르다). 적으면 MFV-005다.
-- `frontend.enabled: false`가 필요하다(MFV-076). `auth`와 `rate_limit.Login`은 `openapi`가 있으므로 필수다. `rate_limit`의 키는 HTTP path를 가진 op여야 한다(FTMFV-001).
+- `frontend.enabled: false`가 필요하다(MFV-076). `auth`와 `rate_limit.Login`은 `openapi`가 있을 때 필수다. `rate_limit`의 키는 HTTP path를 가진 op여야 한다(FTMFV-001).
 - `extends`와 함께 쓰지 않는다. 상속은 `opencli` 하나일 때만 된다.
 - 어느 op가 어느 계약으로 나가는지는 features의 `path`가 정한다(features GRAMMAR.md "복합에서의 path").
 - `yongl gen`은 백엔드 하나에 다음을 만든다. `cmd/main.go`는 만들지 않는다.
@@ -172,13 +172,14 @@ frontend:
 | `module` | 문자열, 필수 | 생성 백엔드의 Go import 경로(`github.com/acme/shop` 또는 `local/generated`). 공백·제어 문자·상위 경로는 허용하지 않는다 |
 | `tangdown` | `ko` / `en`, 필수 | TANGDOWN 문서(`services/**/*.md`)를 쓴 표면 언어. 문서마다 판별하지 않고 이 값 하나로 모두 읽는다. 없거나 다른 값(대소문자 그대로)이면 MFV-060. 기본값은 없다: 이 키가 없거나 manifest.yaml이 없으면(MFP-001) yongl은 TANGDOWN 문서를 읽지 않는다 |
 | `lang` | `go` | 기본 `go`. 다른 값은 지원하지 않는다 |
-| `controller` | `openapi` / `opencli` / 둘의 목록 | 기본 `openapi`. 목록은 서로 다른 둘 이상(MFV-075) |
-| `framework` | `gin` / `cobra` | OpenAPI는 `gin`, OpenCLI는 `cobra`. 생략하면 자동 선택한다. 계약이 여럿이면 적지 않는다(MFV-005) |
+| `controller` | `openapi` / `opencli` / `asyncapi` / 이들의 목록 | 기본 `openapi`. 목록은 서로 다른 둘 이상(MFV-075) |
+| `framework` | `gin` / `cobra` | OpenAPI는 `gin`, OpenCLI는 `cobra`. 생략하면 자동 선택한다. 계약이 여럿이거나 `asyncapi`가 있으면 적지 않는다(MFV-005) |
 | `middleware` | 문자열 목록 | 미들웨어 이름(예: OpenAPI securitySchemes 키 `bearerAuth`) |
 | `auth` | 맵, OpenAPI에서 필수 | 아래 "인증" |
 | `rate_limit` | 맵: operationId → 항목, OpenAPI에서 필수 | 아래 "rate_limit" |
 | `cors` | 맵 | 아래 "CORS" |
 | `http` | 맵 | 아래 "HTTP" |
+| `ws` | 맵 | 아래 "WebSocket" |
 | `observability` | 맵 | 아래 "관측" |
 | `security_headers` | 맵 | 아래 "보안 헤더" |
 | `error` | 맵 | 아래 "오류 응답" |
@@ -274,10 +275,42 @@ OpenAPI에서 키는 operationId다(어느 app의 features op여야 한다, 대�
 | `body_limit`, `multipart_limit`, `header_limit` | 크기 문자열 | 바이트 수 또는 수+`B`/`KB`/`MB`/`GB`/`TB`/`KiB`/`MiB`/`GiB`/`TiB`(대소문자 무관) |
 | `trusted_proxies` | 문자열 목록 | IP 또는 CIDR |
 | `overrides` | 맵: operationId → `{body_limit, multipart_limit}` | 작업별 크기 한도 |
+| `tls` | 맵 | 있으면 HTTPS로만 연다. 아래 "TLS" |
 
 생성된 Gin 서버는 본문 8 MiB, 멀티파트 요청 전체 32 MiB, 헤더 1 MiB를 기본으로 한다. 본문 한도만 지정하면 멀티파트에도 적용한다. 작업별로 지정한 값이 우선이다. 길이를 알 수 없는 본문은 한도까지 메모리에서 확인하고 처리한다. 초과 시 본문은 413, 헤더는 431이다. 헤더 읽기 10초, 요청 읽기 2분, 유휴 90초 제한을 둔다. 요청 제한 저장소가 오류를 반환하면 503으로 중단한다.
 
 `backend.auth.mode`가 cookie·hybrid이고 CSRF가 활성화된 경우 HTTPS로 GET 또는 HEAD를 먼저 요청한다. 브라우저는 발급된 `__Host-csrf` 쿠키의 값을 `X-CSRF-Token` 헤더에도 넣는다. GET·HEAD·OPTIONS 및 `exempt_paths`에 지정한 전체 경로와 정확히 일치하는 요청 외에는 쿠키와 헤더가 모두 있어야 하며 값이 다르면 403이다. hybrid에서는 Bearer 요청에도 적용한다. 이름은 `cookie_name`과 `header_name`으로 바꿀 수 있으며 쿠키에는 Secure와 Path=/가 적용된다. `max_age`는 브라우저 쿠키의 수명이다. 서로 다른 출처에서 호출하면 CORS 허용 헤더도 확인한다.
+
+### WebSocket (`backend.ws`)
+
+AsyncAPI 서버 문서(`protocol: ws`/`wss`)의 WebSocket 리스너다. HTTP 서버와 따로 연다.
+
+| 키 | 값 | 기본값·뜻 |
+|---|---|---|
+| `port` | 정수 1..65535, 필수 | 기본값이 없다. HTTP 서버의 포트와 다르다(MFV-080) |
+| `tls` | 맵 | 있으면 `wss`로만 연다. 아래 "TLS" |
+
+`asyncapi`를 선언하지 않고 `ws`를 적으면 MFV-080이다. 프레임 크기의 상한은 `http.body_limit`을 함께 쓴다.
+
+### TLS (`backend.http.tls`, `backend.ws.tls`)
+
+| 키 | 값 |
+|---|---|
+| `cert_env` | 서버 인증서(PEM) 파일의 경로를 담은 환경 변수의 이름. 필수 |
+| `key_env` | 그 개인 키(PEM) 파일의 경로를 담은 환경 변수의 이름. 필수 |
+| `client_ca_env` | 클라이언트 인증서를 발급한 CA(PEM) 파일의 경로를 담은 환경 변수의 이름. 적으면 상호 TLS다 |
+
+- 경로나 키를 manifest에 적지 않는다. 환경 변수 이름 꼴이 아니면 MFV-079이고, 메시지는 적힌 값을 되풀이하지 않는다.
+- `cert_env`나 `key_env`가 없거나, `client_ca_env`를 빈 값으로 적거나, 그 서버를 여는 계약을 선언하지 않았으면 MFV-078이다.
+- TLS를 적은 서버는 평문으로 내려가지 않는다.
+
+```yaml
+backend:
+  controller: [opencli, asyncapi]
+  ws:
+    port: 8443
+    tls: {cert_env: WS_TLS_CERT, key_env: WS_TLS_KEY, client_ca_env: WS_CLIENT_CA}
+```
 
 ### 관측 (`backend.observability`)
 
@@ -390,6 +423,7 @@ TANGDOWN 문서가 `tangstd/session`·`tangstd/cache`·`tangstd/file`을 참조�
 | `metrics.enabled` / `path` | 켜짐 / `/metrics` |
 | `tracing.enabled` | 꺼짐 |
 | `http.port` | 8080 |
+| `ws.port` | 없음(적어야 한다) |
 | 블록 없는 app | `route_prefix` 빈 값, `auth_mode`·`cors`는 백엔드 값, `domains` 없음(호스트를 가리지 않음) |
 
 ## 예

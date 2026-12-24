@@ -18,13 +18,17 @@ func TestEffectiveHas(t *testing.T) {
 		{"{controller: typo}", "typo", "gin", []string{"openapi"}},
 		{"{controller: [opencli]}", "opencli", "cobra", []string{"opencli"}},
 		{"{controller: [opencli, openapi]}", "", "", []string{"openapi", "opencli"}},
+		{"{controller: asyncapi}", "", "", []string{"asyncapi"}},
+		{"{controller: [asyncapi, openapi]}", "", "", []string{"openapi", "asyncapi"}},
+		{"{controller: [asyncapi, opencli]}", "", "", []string{"opencli", "asyncapi"}},
 	} {
 		e := testInput(t, "backend: "+tc.src+"\n").e
 		if e.Controller != tc.controller || e.Framework != tc.framework || !slices.Equal(e.Controllers, tc.kinds) {
 			t.Errorf("%s: %q %q %v", tc.src, e.Controller, e.Framework, e.Controllers)
 		}
-		mixed := len(tc.kinds) > 1
-		if e.Serves() != mixed || e.Mixed() != mixed || !e.Has(tc.kinds[0]) || e.Only(tc.kinds[0]) == mixed || e.Has("asyncapi") {
+		mixed := tc.framework == ""
+		serves := mixed && slices.Contains(tc.kinds, "opencli")
+		if e.Serves() != serves || e.Mixed() != mixed || !e.Has(tc.kinds[0]) || e.Only(tc.kinds[0]) == mixed || e.Has("asyncapi") != slices.Contains(tc.kinds, "asyncapi") {
 			t.Errorf("%s: mixed %v", tc.src, e.Mixed())
 		}
 	}

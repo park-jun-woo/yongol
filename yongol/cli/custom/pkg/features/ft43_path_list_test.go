@@ -37,6 +37,19 @@ func TestFt43PathList(t *testing.T) {
 	expectFindings(t, ft05PathFormat(doc), "features[0].ops[6].path[0]")
 	expectFindings(t, ft02DuplicateRoute(doc), "features[0].ops[5].path[1]")
 	expectFindings(t, ft25GetWrites(doc), "features[0].ops[0].data.t")
+	three := mustParse(t, `features:
+  - id: a
+    name: A
+    desc: a
+    ops:
+      - {op: All, path: [GET /a, tool a, RECEIVE /ws], desc: a}
+      - {op: Shared, path: RECEIVE /ws, desc: a}
+      - {op: Two, path: [RECEIVE /ws, RECEIVE /other], desc: a}
+`)
+	three.Mode = ModeMixed
+	expectFindings(t, ft43PathList(three), "features[0].ops[2].path[1]")
+	expectFindings(t, ft02DuplicateRoute(three))
+	expectFindings(t, ft05PathFormat(three))
 	if ds := Check(doc); !slices.ContainsFunc(ds, func(d diagnostic.Diagnostic) bool { return d.Code == CodeFTV008 && d.Line == 10 }) {
 		t.Errorf("an empty path of a list must be FTV-008: %v", ds)
 	}

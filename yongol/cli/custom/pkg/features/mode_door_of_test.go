@@ -8,6 +8,7 @@ func TestModeDoorOf(t *testing.T) {
 	for path, want := range map[string]Door{
 		"GET /posts": DoorHTTP, "POST  /posts": DoorHTTP, "FETCH /posts": DoorHTTP, "GET /": DoorHTTP,
 		"tool post create": DoorCLI, "get /posts": DoorCLI, "GET posts": DoorCLI, "/posts": DoorCLI, "tool GET /x": DoorCLI, "": DoorCLI,
+		"RECEIVE /ws": DoorWS, "RECEIVE  /": DoorWS, "receive /ws": DoorCLI, "RECEIVE ws": DoorCLI,
 	} {
 		if got := ModeMixed.doorOf(path); got != want {
 			t.Errorf("mixed %q: %s, want %s", path, got, want)

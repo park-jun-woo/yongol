@@ -18,7 +18,7 @@ const (
 	CodeMFV002     = "MFV-002" // manifest.yaml kind is missing or not Project
 	CodeMFV003     = "MFV-003" // manifest.yaml metadata.name or metadata.version is missing or blank
 	CodeMFV004     = "MFV-004" // manifest.yaml backend.module (Go module path) is missing or blank
-	CodeMFV005     = "MFV-005" // manifest.yaml backend stack does not match the selected controller (openapi: go/gin, opencli: go/cobra, several contracts: go with no framework key)
+	CodeMFV005     = "MFV-005" // manifest.yaml backend stack does not match the selected controller (openapi: go/gin, opencli: go/cobra, several contracts or asyncapi: go with no framework key)
 	CodeMFV006     = "MFV-006" // manifest.yaml backend.auth is missing for OpenAPI
 	CodeMFV007     = "MFV-007" // manifest.yaml backend.auth.type is missing or not jwt
 	CodeMFV008     = "MFV-008" // manifest.yaml backend.auth.secret holds a literal signing key instead of naming an env var with secret_env
@@ -84,9 +84,12 @@ const (
 	CodeMFV072     = "MFV-072" // manifest.yaml roles entry has an id that is empty or not snake_case, or an empty desc
 	CodeMFV073     = "MFV-073" // manifest.yaml roles declares the same role id twice
 	CodeMFV074     = "MFV-074" // manifest.yaml <app>.roles is an empty list, repeats a role, or names a role that is neither declared under roles nor guest, signed or admin
-	CodeMFV075     = "MFV-075" // manifest.yaml backend.controller is declared but is neither openapi, opencli nor a list of two or more different ones
+	CodeMFV075     = "MFV-075" // manifest.yaml backend.controller is declared but is neither openapi, opencli, asyncapi nor a list of two or more different ones
 	CodeMFV076     = "MFV-076" // manifest.yaml frontend.enabled is true with the OpenCLI controller, or without the OpenAPI one
 	CodeMFV077     = "MFV-077" // an app folder has none of the contracts backend.controller declares, or a declared contract is in no app
+	CodeMFV078     = "MFV-078" // manifest.yaml tls block names no certificate or key, writes an empty client_ca_env, or belongs to a server no declared contract opens
+	CodeMFV079     = "MFV-079" // manifest.yaml tls value is not an environment variable name ([A-Za-z_][A-Za-z0-9_]*)
+	CodeMFV080     = "MFV-080" // manifest.yaml backend.ws has no usable port of its own, or there is no asyncapi contract
 	CodeMFL001     = "MFL-001" // manifest.yaml backend.auth.claims declares no ID claim (2FA and audit logs read the user key from ID)
 	CodeMFL004     = "MFL-004" // manifest.yaml backend.auth.cookie access_name/refresh_name lacks the __Host- or __Secure- prefix
 	CodeMFL005     = "MFL-005" // manifest.yaml backend.auth.access_token_ttl is longer than the recommended 30m

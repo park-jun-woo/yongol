@@ -100,7 +100,7 @@ ID는 `MF<P|V|L>-<세 자리 번호>`다(MF = manifest). 글자는 수준을 따
 | CSRF | I-CSRF | `MF-S` | MFV-022, MFL-007 |
 | rate limit | I-ABUSE | `MF-R` | MFV-023..027, MFL-008 |
 | MFA(2단계 인증) | I-MFA | `MF-M` | MFV-028..032, MFL-009..010 |
-| HTTP 서버 | I-HTTP | `MF-X` | MFV-033..035 |
+| HTTP 서버 | I-HTTP | `MF-X` | MFV-033..035, MFV-078..080 |
 | CORS | I-ORIGIN | `MF-C` | MFV-036..037, MFL-011 |
 | 보안 헤더 | I-HEADER | `MF-SH` | MFV-038..039, MFL-012..013 |
 | 관측 | I-OBS | `MF-O` | MFV-040..043 |
@@ -112,8 +112,10 @@ ID는 `MF<P|V|L>-<세 자리 번호>`다(MF = manifest). 글자는 수준을 따
 
 레거시 `MFA-03`(계획)은 옛 ID일 뿐 이 체계가 아니다.
 
-### 여러 계약 (MFV-005, 075..077)
+### 여러 계약 (MFV-005, 075..080)
 
+- `asyncapi`는 혼자 선언해도 복합이다(`Effective.Mixed`). 계약이 하나인 옛 방식의 path 읽기와 생성물에 셋째 방식을 더하지 않으려는 것이다.
+- MFV-078..080은 리스너의 표(`listeners`) 하나를 읽는다. `client_ca_env`나 `tls`를 빈 값으로 적은 것은 안 적은 것과 다르게 본다(`input.written`): 조용히 상호 TLS나 TLS가 꺼지지 않게 한다. MFV-079는 MFV-009의 사안을 함께 쓰고, 붙여 넣은 개인 키일 수 있어 값을 메시지에 싣지 않는다.
 - `backend.controller`는 문자열 또는 목록이다. 같은 뜻을 두 꼴로 적지 않도록 하나짜리 목록은 받지 않는다. 파서는 `list` 태그가 붙은 키만 두 꼴을 받고(`decoder.listed`), 그 밖의 형은 전처럼 MFP-004다.
 - MFV-075가 거절한 목록은 아는 이름만 남겨 읽는다. 하나만 남으면 계약 하나인 프로젝트로 보아, 원인 하나에 진단이 줄지어 나오지 않는다.
 - MFV-077은 `Options.Dir`를 알 때만, 복합이고 `extends`가 없을 때만 본다. 계약이 하나인 프로젝트는 전의 규칙 그대로다(OCP-001, OpenAPI는 없어도 된다).
@@ -121,7 +123,7 @@ ID는 `MF<P|V|L>-<세 자리 번호>`다(MF = manifest). 글자는 수준을 따
 
 ### app — 폴더가 app이다 (`domains` 블록 없앰)
 
-사용자 결정(2026-12-12): app은 `yongol/<app>/` 폴더이고, app이 하나여도 폴더다. 공용은 specs 루트의 `manifest.yaml`·`dbs/`·`internal/`, app 몫은 `<app>/features.yaml`·`api/openapi.yaml`(OpenCLI는 `api/opencli.yaml`)·`services/`·`frontend/`·`style.css`·`tests/`(고정 위치, 공용 시트 없음). 예전 이름은 "도메인"이었고 불변식 I-DOMAIN을 I-APP으로 바꿨다.
+사용자 결정(2026-12-12): app은 `yongol/<app>/` 폴더이고, app이 하나여도 폴더다. 공용은 specs 루트의 `manifest.yaml`·`dbs/`·`internal/`, app 몫은 `<app>/features.yaml`·`api/openapi.yaml`(OpenCLI는 `api/opencli.yaml`, AsyncAPI는 `api/asyncapi.yaml`)·`services/`·`frontend/`·`style.css`·`tests/`(고정 위치, 공용 시트 없음). 예전 이름은 "도메인"이었고 불변식 I-DOMAIN을 I-APP으로 바꿨다.
 
 - features 카탈로그도 app마다다(사용자 정정 2026-12-12). `features` 키는 각 app 폴더 기준 경로이고(MFV-057), 교차 검사는 같은 app 안의 문서끼리 대조한다. `tables`는 지금 문법 그대로 각 app의 features 안에 둔다. app이 둘 이상이면 같은 테이블을 app마다 다시 선언해야 하는 문제는 미결이다. 역할은 manifest 루트 `roles`로 옮겼다(아래 "역할 어휘").
 
@@ -196,10 +198,10 @@ waiver만으로 그래프가 된 8개를 빼면 22개(26%)다. MFV-040·MFV-043�
 | `Grammar string` | `GRAMMAR.md`(manifest.yaml 문법서). `yongl manifest grammar` |
 | `Options.Dir string` | 브랜드 이미지 규칙(MFV-062..065, MFL-015)과 app 배치 규칙(MFV-066..068, MFV-045의 폴더 비교, MFV-077)이 파일을 읽는 명세 폴더. 비면 그 규칙들(MFV-045는 폴더 비교만)은 아무것도 내지 않는다(문서만 보는 검사). `yongl check`·`yongl manifest check`가 채운다 |
 | `AppDirs(specs) []string` | 명세 폴더의 app 폴더 이름(바로 아래 폴더 중 `api`·`services`·`frontend`·`style.css`·`tests` 하나라도 가진 것, 숨은 폴더·`dbs`·`internal` 제외, 이름 순). 검사(MFV-066..067)와 yongl 판독·생성이 같은 판정을 읽는다 |
-| `ControllerOpenAPI`, `ControllerOpenCLI` | 계약 종류의 이름. 종류와 app 폴더 안 파일의 표는 `contracts` 한 곳이다 |
-| `Effective.Controllers`, `Effective.Has(kind)`, `Effective.Only(kind)`, `Effective.Mixed()` | 선언한 계약 종류(정해진 순서), 그 종류가 있는지, 그 하나뿐인지, 여럿인지. 계약에 따라 갈리는 곳은 문자열을 견주지 않고 이것을 부른다 |
+| `ControllerOpenAPI`, `ControllerOpenCLI`, `ControllerAsyncAPI` | 계약 종류의 이름. 종류와 app 폴더 안 파일의 표는 `contracts` 한 곳이다 |
+| `Effective.Controllers`, `Effective.Has(kind)`, `Effective.Only(kind)`, `Effective.Mixed()` | 선언한 계약 종류(정해진 순서), 그 종류가 있는지, 그 하나뿐인지, 복합인지(여럿이거나 `asyncapi`가 있음). 계약에 따라 갈리는 곳은 문자열을 견주지 않고 이것을 부른다 |
 | `AppName(name) string` | app 이름이 될 수 없는 이유(소문자 kebab 아님, manifest 루트 키, 공용 폴더). 되면 빈 문자열 |
 | `Effective.App(name) EffectiveApp` | app 하나의 실효 값(블록이 없으면 루트 값을 물려받는다) |
-| `AppOpenAPI`, `AppOpenCLI`, `AppServicesDir`, `AppFrontendDir`, `AppStyle`, `AppTestsDir`, `SharedDBsDir`, `SharedInternalDir` | app 폴더 안 고정 위치와 공용 폴더 이름 |
+| `AppOpenAPI`, `AppOpenCLI`, `AppAsyncAPI`, `AppServicesDir`, `AppFrontendDir`, `AppStyle`, `AppTestsDir`, `SharedDBsDir`, `SharedInternalDir` | app 폴더 안 고정 위치와 공용 폴더 이름 |
 | `BrandImages() []BrandImage` | 브랜드 이미지 세트(파일 이름과 크기, 순서 고정). 검사(MFV-063·064)와 생성기(`pkg/generate`)가 같은 표를 읽는다 |
 | `Check(doc, opt) Report` | 규칙 표 전체로 검사한다. 결과는 모두 진단이다: 판정 그래프를 만들거나 평가하지 못하면(tangine이 노드를 거부해 패닉, 우선순위 순환, 규칙 패닉) tangine 원문을 메시지에 담은 MFV-056(내부 오류, 규칙이 아니라 규칙 표에 없다) 하나가 `Diagnostics`에 들어가 생성을 막는다. 맨 `error`는 돌려주지 않는다 |

@@ -10,5 +10,5 @@ type Mode int
 const (
 	ModeHTTP  Mode = iota // openapi alone (the default): every path is an HTTP route
 	ModeCLI               // opencli alone: every path is a command line
-	ModeMixed             // several contracts: the form of each path says its door (doorOf)
+	ModeMixed             // several contracts, or asyncapi: the form of each path says its door (doorOf)
 )

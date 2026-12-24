@@ -3,7 +3,7 @@
 package features
 
 // PathAt returns the path op has at door: the route for DoorHTTP, the
-// command line for DoorCLI. ok is false when op does not go out by door,
+// command line for DoorCLI, "RECEIVE <address>" for DoorWS. ok is false when op does not go out by door,
 // so a cross check against the contract of that door leaves op alone.
 func (d *Document) PathAt(op Op, door Door) (path string, ok bool) {
 	for _, r := range d.pathRefs("", op) {

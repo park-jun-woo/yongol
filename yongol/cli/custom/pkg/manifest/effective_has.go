@@ -5,7 +5,7 @@ package manifest
 import "slices"
 
 // Has reports whether the project declares contracts of kind
-// (ControllerOpenAPI, ControllerOpenCLI).
+// (ControllerOpenAPI, ControllerOpenCLI, ControllerAsyncAPI).
 func (e *Effective) Has(kind string) bool {
 	return slices.Contains(e.Controllers, kind)
 }

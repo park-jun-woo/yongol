@@ -13,7 +13,8 @@ import (
 func checkWith(rs []rule, doc *Document, opt Options) Report {
 	in := &input{m: doc.Manifest, e: Resolve(doc.Manifest), dir: opt.Dir}
 	if doc.Source != nil {
-		_, in.controllerWritten = doc.Source.Positions["backend.controller"]
+		in.keys = doc.Source.Positions
+		in.controllerWritten = in.written("backend.controller")
 	}
 	var facts *Facts
 	j := newJudgment(rs, doc.Source)

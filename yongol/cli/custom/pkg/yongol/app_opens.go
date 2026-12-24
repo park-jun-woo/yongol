@@ -8,6 +8,7 @@ import "github.com/park-jun-woo/yongol/pkg/features"
 var doorContracts = map[features.Door]SSOTKind{
 	features.DoorHTTP: KindOpenAPI,
 	features.DoorCLI:  KindOpenCLI,
+	features.DoorWS:   KindAsyncAPI,
 }
 
 // Opens reports whether a has the contract of door: backend.controller

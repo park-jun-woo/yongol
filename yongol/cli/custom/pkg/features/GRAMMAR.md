@@ -188,18 +188,23 @@ op 하나는 OpenAPI operation 하나다. 키는 아래뿐이다.
 
 #### 복합에서의 path
 
-manifest `backend.controller`가 목록(`[openapi, opencli]`)일 때만 해당한다.
+manifest `backend.controller`가 목록(`[openapi, opencli]` 등)이거나 `asyncapi`일 때만 해당한다.
 
 | 꼴 | 계약 | 적용 규칙 |
 |---|---|---|
 | `메서드 /경로`(대문자 낱말, 공백, `/`로 시작) | OpenAPI operation | FTV-002, FTV-004, FTL-005 |
+| `RECEIVE /주소`(채널의 `address`, app의 `route_prefix`는 붙이지 않는다) | AsyncAPI의 `action: receive` 오퍼레이션 | 없음(오퍼레이션과의 대조는 FTAAV-001) |
 | 그 밖(명령 전체, 예: `tool post create`) | OpenCLI action | 없음(명령과의 대조는 FTOCV-001) |
 
 ```yaml
 - {op: ListPosts, path: GET /posts, desc: 목록을 본다}                          # HTTP만
 - {op: RebuildIndex, path: tool index rebuild, desc: 색인을 다시 만든다}          # 명령만
 - {op: CreatePost, path: [POST /posts, tool post create], desc: 판매글을 올린다}  # 둘 다
+- {op: Subscribe, path: RECEIVE /ws, desc: 주제를 구독한다}                      # 메시지만
 ```
+
+- 서버가 먼저 보내는 메시지(AsyncAPI의 `action: send`)는 들어오는 입구가 아니므로 op로 적지 않는다.
+- `RECEIVE`는 바깥과 주고받는 WebSocket 프레임이다. 아래 `publish`·`topics`는 프로세스 안 큐의 주제다. 둘은 이름이 같아도 이어지지 않는다. 받은 메시지를 큐에 넣거나 큐의 메시지를 내보내려면 업무에 적는다.
 
 - 목록은 서로 다른 계약의 path 둘 이상이다. 계약이 하나인 프로젝트의 목록, 하나짜리 목록, 같은 계약의 path 둘은 FTV-031.
 - 목록의 순서는 뜻이 없고 승인 해시에 들어가지 않는다. 문자열로 적은 op의 해시는 목록이 생기기 전과 같다.

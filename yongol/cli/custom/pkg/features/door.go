@@ -8,4 +8,5 @@ type Door string
 const (
 	DoorHTTP Door = "http" // an OpenAPI operation
 	DoorCLI  Door = "cli"  // an OpenCLI command
+	DoorWS   Door = "ws"   // a receive operation of an AsyncAPI WebSocket server
 )

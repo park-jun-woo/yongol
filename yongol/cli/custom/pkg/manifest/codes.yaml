@@ -164,9 +164,9 @@
   why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
   basis: "go.mod 모듈 경로"
 - code: MFV-005
-  summary: "manifest.yaml backend stack does not match the selected controller (openapi: go/gin, opencli: go/cobra, several contracts: go with no framework key)"
+  summary: "manifest.yaml backend stack does not match the selected controller (openapi: go/gin, opencli: go/cobra, several contracts or asyncapi: go with no framework key)"
   legacy: "MF-H05, C-9"
-  explain: "The controller selects the Go framework. OpenAPI uses Gin and OpenCLI uses Cobra. A project whose backend.controller lists several contracts needs more than one, so backend.framework is left out there."
+  explain: "The controller selects the Go framework. OpenAPI uses Gin and OpenCLI uses Cobra. A project whose backend.controller lists several contracts needs more than one, and asyncapi has no framework to choose, so backend.framework is left out there."
   example:
     bad: |
       backend:
@@ -176,7 +176,7 @@
       backend:
         lang: go
         framework: gin
-  fix: "Use lang: go and omit framework: it is gin for openapi, cobra for opencli, and never written with several contracts."
+  fix: "Use lang: go and omit framework: it is gin for openapi, cobra for opencli, and never written with several contracts or asyncapi."
   invariant: I-DOC
   why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
   basis: "OpenAPI는 Go Gin, OpenCLI는 Go Cobra로 생성한다"
@@ -1190,12 +1190,12 @@
   why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
   basis: "app마다 들어올 수 있는 역할 제한(사용자 결정 2026-12-12). 없으면 제한 없음"
 - code: MFV-075
-  summary: "manifest.yaml backend.controller is declared but is neither openapi, opencli nor a list of two or more different ones"
+  summary: "manifest.yaml backend.controller is declared but is neither openapi, opencli, asyncapi nor a list of two or more different ones"
   explain: "backend.controller names the kind of interface contract the apps have: one name for the whole project, or a list of different names when the project has several kinds (each app then holds one or more of them). A list of one is not taken, because one contract is written as a string. Only omission defaults to openapi."
   example:
     bad: "backend: {controller: cli}"
     good: "backend: {controller: opencli}"
-  fix: "Use backend.controller: openapi, backend.controller: opencli, or a list of both: backend.controller: [openapi, opencli]."
+  fix: "Use backend.controller: openapi, opencli or asyncapi, or a list of the ones the project has: backend.controller: [openapi, opencli]."
   invariant: I-DOC
   why: "단순: 선언한 컨트롤러의 허용값을 검사한다"
   basis: "컨트롤러 종류에 따라 app의 명세 파일과 생성 프레임워크가 결정된다. 여러 계약은 목록으로 적고, 같은 뜻을 두 꼴로 적지 않으므로 하나짜리 목록은 받지 않는다"
@@ -1215,14 +1215,62 @@
   basis: "현재 프런트엔드 생성기는 OpenAPI를 입력으로 사용한다"
 - code: MFV-077
   summary: "an app folder has none of the contracts backend.controller declares, or a declared contract is in no app"
-  explain: "With several contracts in backend.controller each app folder holds one or more of them (<app>/api/openapi.yaml, <app>/api/opencli.yaml), and every declared kind is held by at least one app: an app with none has no way in, and a kind nobody holds is a declaration without effect. Judged only when the specs folder is known. A project with one contract keeps its own rule (OCP-001 for opencli; an openapi app may have no document). The example is checked in a specs folder without app folders."
+  explain: "With several contracts in backend.controller, or asyncapi, each app folder holds one or more of them (<app>/api/openapi.yaml, <app>/api/opencli.yaml, <app>/api/asyncapi.yaml), and every declared kind is held by at least one app: an app with none has no way in, and a kind nobody holds is a declaration without effect. Judged only when the specs folder is known. A project with one contract keeps its own rule (OCP-001 for opencli; an openapi app may have no document), but asyncapi alone is judged here. The example is checked in a specs folder without app folders."
   example:
     bad: "backend: {controller: [openapi, opencli]}"
     good: "backend: {controller: opencli}"
-  fix: "Add the missing api/openapi.yaml or api/opencli.yaml to an app, move the app's work into an app that has a contract, or drop the kind from backend.controller."
+  fix: "Add the missing api/openapi.yaml, api/opencli.yaml or api/asyncapi.yaml to an app, move the app's work into an app that has a contract, or drop the kind from backend.controller."
   invariant: I-APP
   why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
   basis: "복합에서는 app마다 계약이 다를 수 있어 파일이 없다는 사실만으로는 빠뜨린 것인지 알 수 없다. app마다 하나 이상, 종류마다 하나 이상을 요구해 빠진 계약을 잡는다"
+- code: MFV-078
+  summary: "manifest.yaml tls block names no certificate or key, writes an empty client_ca_env, or belongs to a server no declared contract opens"
+  explain: "backend.http.tls and backend.ws.tls make the listener TLS only. cert_env and key_env are both needed. client_ca_env is optional, but once written it must hold a name: an empty value would leave mutual TLS off without a word. http.tls needs openapi in backend.controller, ws.tls needs asyncapi. A tls key holding null counts as written."
+  example:
+    bad: |
+      backend:
+        http:
+          tls: {cert_env: TLS_CERT_FILE}
+    good: |
+      backend:
+        http:
+          tls: {cert_env: TLS_CERT_FILE, key_env: TLS_KEY_FILE}
+  fix: "Write both cert_env and key_env, give client_ca_env a name or remove it, or remove the tls block of a server the project does not have."
+  invariant: I-HTTP
+  why: "단순: 적은 tls 블록이 그대로 TLS 리스너가 되는지만 본다"
+  basis: "생성 서버는 tls를 적으면 평문으로 내려가지 않는다. 반쯤 적은 블록을 받으면 시작할 때까지 드러나지 않거나 상호 TLS가 조용히 꺼진다"
+- code: MFV-079
+  summary: "manifest.yaml tls value is not an environment variable name ([A-Za-z_][A-Za-z0-9_]*)"
+  explain: "cert_env, key_env and client_ca_env are names of environment variables, like auth.secret_env. Each variable holds the path of a PEM file when the server starts. Neither a path nor the PEM text is written in manifest.yaml; the message does not repeat the value."
+  example:
+    bad: |
+      backend:
+        http:
+          tls: {cert_env: /etc/tls/server.pem, key_env: TLS_KEY_FILE}
+    good: |
+      backend:
+        http:
+          tls: {cert_env: TLS_CERT_FILE, key_env: TLS_KEY_FILE}
+  fix: "Write the name of an environment variable and put the path of the PEM file in that variable at run time."
+  invariant: I-HTTP
+  why: "단순: MFV-009의 사안(환경 변수 이름 꼴)을 그대로 쓴다"
+  basis: "경로는 배포마다 다르고 키는 비밀이다. 명세에는 이름만 둔다(auth.secret_env와 같은 방침)"
+- code: MFV-080
+  summary: "manifest.yaml backend.ws has no usable port of its own, or there is no asyncapi contract"
+  explain: "backend.ws is the listener of the AsyncAPI WebSocket server. Its port is written, between 1 and 65535, and differs from the port of the HTTP server (backend.http.port, default 8080) when the project also has openapi. BACKEND_WS_PORT overrides it at run time."
+  example:
+    bad: |
+      backend:
+        controller: [openapi, asyncapi]
+        ws: {port: 8080}
+    good: |
+      backend:
+        controller: [openapi, asyncapi]
+        ws: {port: 8443}
+  fix: "Give backend.ws.port a port of its own, or remove backend.ws when backend.controller has no asyncapi."
+  invariant: I-HTTP
+  why: "단순: 포트 하나의 범위와 겹침을 본다"
+  basis: "HTTP와 WebSocket은 리스너가 다르다(TLS와 인증서 요구가 따로다). 기본값을 두면 겹친 포트가 시작할 때에야 드러난다"
 - code: MFL-001
   summary: "manifest.yaml backend.auth.claims declares no ID claim (2FA and audit logs read the user key from ID)"
   legacy: "MF-A13"

@@ -28,7 +28,7 @@ func TestAppOpens(t *testing.T) {
 	fs := ParseAll(writeTree(t, files))
 	for name, want := range map[string][2]bool{"both": {true, true}, "tool": {false, true}, "web": {true, false}} {
 		a := fs.Apps[name]
-		if a.Opens(features.DoorHTTP) != want[0] || a.Opens(features.DoorCLI) != want[1] || a.Opens("ws") {
+		if a.Opens(features.DoorHTTP) != want[0] || a.Opens(features.DoorCLI) != want[1] || a.Opens(features.DoorWS) {
 			t.Errorf("%s doors: %v", name, a.Presences)
 		}
 		if a.Features.Mode != features.ModeMixed || (a.OpenCLI != nil) != want[1] {

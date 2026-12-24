@@ -975,7 +975,8 @@
     path is one string. Only when backend.controller of manifest.yaml
     lists several contracts may an op go out by more than one of them, and
     then path is the list: at most one HTTP route ("METHOD /route",
-    OpenAPI) and one command line (OpenCLI). The form of each path says
+    OpenAPI), one command line (OpenCLI) and one message ("RECEIVE
+    /address", AsyncAPI). The form of each path says
     which it is. One path is always written as a string, so the same thing
     has one spelling. A catalog checked without its manifest.yaml counts
     as one contract.
