@@ -41,6 +41,9 @@ func ParseAll(specsDir string) *Fullstack {
 	if m.APIKeys() != nil && !eff.Only(manifest.ControllerOpenCLI) {
 		fs.Custom = append(fs.Custom, apiKeyHost())
 	}
+	if m.Backend.Auth != nil && m.Backend.Auth.OIDC != nil {
+		fs.Custom = append(fs.Custom, oidcHost())
+	}
 
 	if doc != nil {
 		fs.ParseDiagnostics = append(fs.ParseDiagnostics, misplacedTangdown(specsDir)...)

@@ -11,7 +11,8 @@ import (
 // missingPackage is the finding of a reference to a package that does not
 // exist: a folder of specs/internal, yongol/serve in a project without
 // servers for a command to start, yongol/async in an app without an
-// AsyncAPI WebSocket server, or yongol/apikey in a project without API keys.
+// AsyncAPI WebSocket server, yongol/apikey in a project without API keys, or
+// yongol/oidc without backend.auth.oidc.
 func missingPackage(see ast.See) finding {
 	at := orLine(see.PackageSpan, see.Line)
 	if see.Package == PathServe {
@@ -22,6 +23,9 @@ func missingPackage(see ast.See) finding {
 	}
 	if see.Package == PathAPIKey {
 		return finding{At: at, Message: fmt.Sprintf("built-in package %s of %q does not exist in this project: it has no backend.auth.api_key or no server", see.Package, see.Alias), Advice: "Declare backend.auth.api_key in manifest.yaml, or remove the reference"}
+	}
+	if see.Package == PathOIDC {
+		return finding{At: at, Message: fmt.Sprintf("built-in package %s of %q does not exist in this project: manifest.yaml has no backend.auth.oidc", see.Package, see.Alias), Advice: "Declare backend.auth.oidc in manifest.yaml, or remove the reference"}
 	}
 	return finding{At: at, Message: fmt.Sprintf("user code package %s of %q does not exist under specs/internal", see.Package, see.Alias), Advice: "Add the package folder under specs/internal or fix the path"}
 }

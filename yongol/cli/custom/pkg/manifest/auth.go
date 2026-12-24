@@ -23,4 +23,5 @@ type Auth struct {
 	CSRF   *CSRF   `yaml:"csrf"`
 	MFA    *MFA    `yaml:"mfa"`
 	APIKey *APIKey `yaml:"api_key"`
+	OIDC   *OIDC   `yaml:"oidc"`
 }

@@ -23,4 +23,5 @@ type authData struct {
 	PublicOps     []string
 	Detached      bool
 	APIKey        *apiKeyData
+	OIDC          bool // manifest backend.auth.oidc: the servers check its settings
 }

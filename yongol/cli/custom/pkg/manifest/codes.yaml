@@ -1337,6 +1337,56 @@
   invariant: I-AUTH
   why: "단순: 클레임 이름을 하나씩 본다"
   basis: "주인을 찾지 못하는 키는 쓸 수 없고, 이름이 겹치면 업무가 사람의 값과 키의 값을 구분하지 못한다"
+- code: MFV-084
+  summary: "manifest.yaml backend.auth.oidc misses a required key, or its issuer is not an absolute https URL"
+  explain: "backend.auth.oidc signs users in with one OpenID Connect provider. issuer, client_id_env, client_secret_env, redirect_url_env and allowed_emails_env are all required and none has a default. issuer is compared with the iss of the ID token, so it is written exactly as the provider states it, without a user, query or fragment. Plain http is accepted on a loopback host only (a local test provider). The message does not repeat the value."
+  example:
+    bad: |
+      backend:
+        auth:
+          oidc: {issuer: "http://login.example.com", client_id_env: OIDC_CLIENT_ID, client_secret_env: OIDC_CLIENT_SECRET, redirect_url_env: OIDC_REDIRECT_URL, allowed_emails_env: OIDC_ALLOWED_EMAILS}
+    good: |
+      backend:
+        auth:
+          oidc: {issuer: "https://accounts.google.com", client_id_env: OIDC_CLIENT_ID, client_secret_env: OIDC_CLIENT_SECRET, redirect_url_env: OIDC_REDIRECT_URL, allowed_emails_env: OIDC_ALLOWED_EMAILS}
+  fix: "Write all five keys, and the issuer as the https URL in the provider's discovery document."
+  invariant: I-AUTH
+  why: "단순: 블록 하나의 빠진 키와 주소의 꼴을 본다"
+  basis: "빠진 값에 기본값을 두면 다른 환경 변수를 조용히 읽는다. http 발급자는 경로 위의 누구나 키와 토큰을 바꿀 수 있다"
+- code: MFV-085
+  summary: "manifest.yaml backend.auth.oidc value is not an environment variable name ([A-Za-z_][A-Za-z0-9_]*)"
+  explain: "client_id_env, client_secret_env, redirect_url_env and allowed_emails_env are names of environment variables, like auth.secret_env. Neither the client secret nor an email is written in manifest.yaml; the message does not repeat the value."
+  example:
+    bad: |
+      backend:
+        auth:
+          oidc: {issuer: "https://accounts.google.com", client_id_env: my-client-id, client_secret_env: OIDC_CLIENT_SECRET, redirect_url_env: OIDC_REDIRECT_URL, allowed_emails_env: OIDC_ALLOWED_EMAILS}
+    good: |
+      backend:
+        auth:
+          oidc: {issuer: "https://accounts.google.com", client_id_env: OIDC_CLIENT_ID, client_secret_env: OIDC_CLIENT_SECRET, redirect_url_env: OIDC_REDIRECT_URL, allowed_emails_env: OIDC_ALLOWED_EMAILS}
+  fix: "Write the name of an environment variable and put the value in that variable at run time."
+  invariant: I-AUTH
+  why: "단순: MFV-009의 사안을 값마다 쓴다"
+  basis: "비밀과 개인 정보(이메일)는 명세에 적지 않는다. 직접 적은 값은 이름의 꼴이 아니어서 드러난다"
+- code: MFV-086
+  summary: "manifest.yaml backend.auth.oidc is declared, but backend.controller does not declare openapi"
+  explain: "The provider sends the browser back to an operation of the HTTP server, so OpenID Connect sign-in needs an OpenAPI contract. A project of commands or WebSocket messages alone has no such operation."
+  example:
+    bad: |
+      backend:
+        controller: opencli
+        auth:
+          oidc: {issuer: "https://accounts.google.com", client_id_env: OIDC_CLIENT_ID, client_secret_env: OIDC_CLIENT_SECRET, redirect_url_env: OIDC_REDIRECT_URL, allowed_emails_env: OIDC_ALLOWED_EMAILS}
+    good: |
+      backend:
+        controller: [openapi, opencli]
+        auth:
+          oidc: {issuer: "https://accounts.google.com", client_id_env: OIDC_CLIENT_ID, client_secret_env: OIDC_CLIENT_SECRET, redirect_url_env: OIDC_REDIRECT_URL, allowed_emails_env: OIDC_ALLOWED_EMAILS}
+  fix: "Declare openapi in backend.controller, or remove backend.auth.oidc."
+  invariant: I-AUTH
+  why: "단순: 블록이 있는지와 선언한 계약을 본다"
+  basis: "받을 서버가 없는 로그인 설정은 동작하지 않는데 조용히 통과하면 켜진 줄 안다"
 - code: MFL-001
   summary: "manifest.yaml backend.auth.claims declares no ID claim (2FA and audit logs read the user key from ID)"
   legacy: "MF-A13"

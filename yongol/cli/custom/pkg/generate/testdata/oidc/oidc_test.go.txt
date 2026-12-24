@@ -1,0 +1,469 @@
+package oidc
+
+import (
+	"bytes"
+	"context"
+	"crypto"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"maps"
+	"math/big"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/tangine/tangine/go/pkg/tangine"
+	tangineerrors "github.com/tangine/tangstd/go/pkg/errors"
+)
+
+var b64 = base64.RawURLEncoding
+
+type fields = map[string]any
+
+// idp is a provider on 127.0.0.1. The generated issuer is fixed, so the
+// test's transport sends its host here.
+type idp struct {
+	*httptest.Server
+	kid       string
+	key       *rsa.PrivateKey
+	challenge string // of the sign-in that was started last
+	nonce     string
+	header    fields // over the header of a good token
+	claims    fields // over the claims of a good token; nil removes one
+	sign      func(input string) []byte
+	override  map[string]http.HandlerFunc // path → answer instead of the good one
+	jwks      atomic.Int32
+}
+
+func (p *idp) newKey(t *testing.T, kid string) {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.kid, p.key = kid, key
+}
+
+func (p *idp) rs256(input string) []byte {
+	sum := sha256.Sum256([]byte(input))
+	out, _ := rsa.SignPKCS1v15(rand.Reader, p.key, crypto.SHA256, sum[:])
+	return out
+}
+
+func merge(base, over fields) string {
+	maps.Copy(base, over)
+	maps.DeleteFunc(base, func(_ string, v any) bool { return v == nil })
+	raw, _ := json.Marshal(base)
+	return b64.EncodeToString(raw)
+}
+
+func (p *idp) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if h := p.override[r.URL.Path]; h != nil {
+		h(w, r)
+		return
+	}
+	p.answer(w, r)
+}
+
+func (p *idp) answer(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	switch r.URL.Path {
+	case "/.well-known/openid-configuration":
+		json.NewEncoder(w).Encode(fields{"issuer": issuer, "authorization_endpoint": issuer + "/auth", "token_endpoint": issuer + "/token", "jwks_uri": issuer + "/jwks",
+			"id_token_signing_alg_values_supported": []string{"RS256", "HS256", "none"}})
+	case "/jwks":
+		p.jwks.Add(1)
+		json.NewEncoder(w).Encode(fields{"keys": []any{fields{"kty": "RSA", "use": "sig", "alg": "RS256", "kid": p.kid,
+			"n": b64.EncodeToString(p.key.N.Bytes()), "e": b64.EncodeToString(big.NewInt(int64(p.key.E)).Bytes())}}})
+	case "/token":
+		sum := sha256.Sum256([]byte(r.PostFormValue("code_verifier")))
+		if r.PostFormValue("code") != "good-code" || b64.EncodeToString(sum[:]) != p.challenge || r.PostFormValue("redirect_uri") != "https://app.example/callback" {
+			w.WriteHeader(http.StatusBadRequest)
+			json.NewEncoder(w).Encode(fields{"error": "invalid_grant", "error_description": "good-code secret-answer"})
+			return
+		}
+		now := time.Now()
+		input := merge(fields{"alg": "RS256", "typ": "JWT", "kid": p.kid}, p.header) + "." +
+			merge(fields{"iss": issuer, "aud": "client-id", "sub": "subject-1", "nonce": p.nonce, "iat": now.Unix(), "exp": now.Add(time.Hour).Unix(),
+				"email": "Me@Example.com", "email_verified": true, "name": "Kim"}, p.claims)
+		sign := p.sign
+		if sign == nil {
+			sign = p.rs256
+		}
+		json.NewEncoder(w).Encode(fields{"access_token": "access-1", "token_type": "Bearer", "id_token": input + "." + b64.EncodeToString(sign(input))})
+	default:
+		w.WriteHeader(http.StatusNotFound)
+	}
+}
+
+type reroute struct{ to string }
+
+func (r reroute) RoundTrip(req *http.Request) (*http.Response, error) {
+	req = req.Clone(req.Context())
+	req.URL.Scheme, req.URL.Host = "http", r.to
+	return (&http.Transport{DisableKeepAlives: true}).RoundTrip(req)
+}
+
+// setup starts a provider and forgets the one before; logs is what the
+// package logs.
+func setup(t *testing.T) (p *idp, logs *bytes.Buffer) {
+	gin.SetMode(gin.TestMode)
+	t.Setenv("OIDC_CLIENT_ID", "client-id")
+	t.Setenv("OIDC_CLIENT_SECRET", "client-secret")
+	t.Setenv("OIDC_REDIRECT_URL", "https://app.example/callback")
+	t.Setenv("OIDC_ALLOWED_EMAILS", "other@example.com, ME@example.com")
+	t.Setenv("JWT_SECRET", "0123456789012345678901234567890123")
+	p = &idp{override: map[string]http.HandlerFunc{}}
+	p.newKey(t, "k1")
+	p.Server = httptest.NewServer(p)
+	t.Cleanup(p.Close)
+	before, logger := http.DefaultTransport, slog.Default()
+	http.DefaultTransport = reroute{strings.TrimPrefix(p.URL, "http://")}
+	logs = &bytes.Buffer{}
+	slog.SetDefault(slog.New(slog.NewTextHandler(logs, nil)))
+	connected.Store(nil)
+	t.Cleanup(func() { http.DefaultTransport = before; slog.SetDefault(logger) })
+	return p, logs
+}
+
+type flow struct {
+	context.Context
+	*tangine.MapContext
+}
+
+// call runs a do as an operation's flow does, in a context derived from
+// the gin request as model.Tx derives one.
+func call(do func(tangine.Context, tangine.Backing) error, cookie string, in fields, out string) (*httptest.ResponseRecorder, any, error) {
+	w := httptest.NewRecorder()
+	gc, _ := gin.CreateTestContext(w)
+	gc.Request = httptest.NewRequest("GET", "/", nil)
+	if cookie != "" {
+		gc.Request.AddCookie(&http.Cookie{Name: loginCookie, Value: cookie})
+	}
+	type txKey struct{}
+	fc := &flow{context.WithValue(gc, txKey{}, "tx"), tangine.NewContext()}
+	backing := tangine.Backing{tangine.OutSpec{Name: out, Path: []string{"out"}}}
+	for name, v := range in {
+		backing = append(backing, tangine.InSpec{Name: name, Value: v})
+	}
+	err := do(fc, backing)
+	v, _ := fc.Get("out")
+	return w, v, err
+}
+
+func start(t *testing.T, p *idp) (state, cookie string) {
+	t.Helper()
+	w, location, err := call(Start, "", nil, "location")
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := url.Parse(location.(string))
+	if err != nil || !strings.HasPrefix(location.(string), issuer+"/auth?") {
+		t.Fatalf("location %v (%v)", location, err)
+	}
+	q := u.Query()
+	if q.Get("code_challenge_method") != "S256" || q.Get("response_type") != "code" || q.Get("client_id") != "client-id" || q.Get("scope") != "openid email profile" || q.Get("redirect_uri") != "https://app.example/callback" {
+		t.Errorf("location query %v", q)
+	}
+	c := w.Result().Cookies()
+	if len(c) != 1 || c[0].Name != "__Host-oidc" || !c[0].HttpOnly || !c[0].Secure || c[0].Path != "/" || c[0].Domain != "" || c[0].SameSite != http.SameSiteLaxMode || c[0].MaxAge != 600 {
+		t.Fatalf("login cookie %v", c)
+	}
+	p.challenge, p.nonce = q.Get("code_challenge"), q.Get("nonce")
+	for _, open := range []string{q.Get("state"), p.nonce} {
+		if open == "" || strings.Contains(c[0].Value, open) {
+			t.Error("the login cookie shows its content")
+		}
+	}
+	return q.Get("state"), c[0].Value
+}
+
+func finish(cookie string, in fields) (fields, error) {
+	w, v, err := call(Finish, cookie, in, "identity")
+	if c := w.Result().Cookies(); len(c) != 1 || c[0].Name != "__Host-oidc" || c[0].MaxAge >= 0 {
+		return nil, errors.New("the login cookie stays")
+	}
+	identity, _ := v.(fields)
+	return identity, err
+}
+
+// status is what the generated server answers.
+func status(err error) int {
+	var se *tangineerrors.ServiceError
+	switch {
+	case err == nil:
+		return 200
+	case !errors.As(err, &se):
+		return 500
+	case se.Status == 0 && se.Code == "unauthorized":
+		return 401
+	}
+	return se.Status
+}
+
+// clean fails when a log or an error shows what it must not.
+func clean(t *testing.T, logs *bytes.Buffer, err error) {
+	t.Helper()
+	text := logs.String()
+	for ; err != nil; err = errors.Unwrap(err) {
+		text += err.Error()
+	}
+	for _, s := range []string{"good-code", "bad-code", "secret-answer", "client-id", "client-secret", "xample.com", "app.example", "access-1", "eyJ", "subject-1"} {
+		if strings.Contains(text, s) {
+			t.Errorf("%q leaks: %s", s, text)
+		}
+	}
+}
+
+func TestSignIn(t *testing.T) {
+	p, logs := setup(t)
+	state, cookie := start(t, p)
+	got, err := finish(cookie, fields{"code": "good-code", "state": state})
+	if err != nil || got["issuer"] != issuer || got["subject"] != "subject-1" || got["email"] != "me@example.com" || got["name"] != "Kim" || len(got) != 4 {
+		t.Fatalf("identity %v (%v)", got, err)
+	}
+	clean(t, logs, nil)
+
+	// The provider changes its key: read again once, then sign in.
+	before := p.jwks.Load()
+	p.newKey(t, "k2")
+	state, cookie = start(t, p)
+	if _, err := finish(cookie, fields{"code": "good-code", "state": state}); err != nil || p.jwks.Load() != before+1 {
+		t.Errorf("after key rotation: %v, %d reads of the keys", err, p.jwks.Load()-before)
+	}
+}
+
+func TestClaims(t *testing.T) {
+	const kelvin = "\u212A"
+	hour := time.Now().Add(-time.Minute).Unix()
+	for _, tc := range []struct {
+		name    string
+		allowed string // "" is the list of setup, "-" an empty one
+		header  fields
+		claims  fields
+		want    string // reason; "" signs in
+	}{
+		{name: "azp is the client", claims: fields{"aud": []string{"client-id", "x"}, "azp": "client-id"}},
+		{name: "nonce", claims: fields{"nonce": "x"}, want: "nonce does not match"},
+		{name: "no nonce", claims: fields{"nonce": nil}, want: "nonce does not match"},
+		{name: "iss", claims: fields{"iss": "https://evil.example"}, want: "ID token rejected"},
+		{name: "aud", claims: fields{"aud": "x"}, want: "ID token rejected"},
+		{name: "two aud without azp", claims: fields{"aud": []string{"client-id", "x"}}, want: "issued to another party"},
+		{name: "azp", claims: fields{"azp": "x"}, want: "issued to another party"},
+		{name: "azp of another type", claims: fields{"azp": 1}, want: "issued to another party"},
+		{name: "expired", claims: fields{"exp": hour}, want: "ID token rejected"},
+		{name: "no exp", claims: fields{"exp": nil}, want: "ID token rejected"},
+		{name: "no subject", claims: fields{"sub": nil}, want: "no subject"},
+		{name: "not verified", claims: fields{"email_verified": false}, want: "email not verified"},
+		{name: "verified missing", claims: fields{"email_verified": nil}, want: "email not verified"},
+		{name: "verified as text", claims: fields{"email_verified": "true"}, want: "email not verified"},
+		{name: "verified in another case", claims: fields{"email_verified": nil, "Email_Verified": true}, want: "email not verified"},
+		{name: "no email", claims: fields{"email": nil}, want: "email not allowed"},
+		{name: "email as list", claims: fields{"email": []string{"me@example.com"}}, want: "email not allowed"},
+		{name: "not in the list", claims: fields{"email": "you@example.com"}, want: "email not allowed"},
+		{name: "empty list", allowed: "-", want: "email not allowed"},
+		{name: "empty list, empty email", allowed: "-", claims: fields{"email": ""}, want: "email not allowed"},
+		{name: "list of commas, empty email", allowed: " , ,", claims: fields{"email": ""}, want: "email not allowed"},
+		{name: "list with spaces and lines", allowed: "a@example.com,\n\tme@EXAMPLE.com ,", claims: nil},
+		{name: "kim", allowed: "kim@example.com", claims: fields{"email": "KIM@example.com"}},
+		{name: "kelvin sign for k", allowed: "kim@example.com", claims: fields{"email": kelvin + "im@example.com"}, want: "email not allowed"},
+		{name: "kelvin sign in the list", allowed: kelvin + "im@example.com", claims: fields{"email": "kim@example.com"}, want: "email not allowed"},
+		{name: "unknown kid", header: fields{"kid": "x"}, want: "ID token rejected"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p, logs := setup(t)
+			if tc.allowed != "" {
+				t.Setenv("OIDC_ALLOWED_EMAILS", strings.TrimPrefix(tc.allowed, "-"))
+			}
+			state, cookie := start(t, p)
+			p.header, p.claims = tc.header, tc.claims
+			_, err := finish(cookie, fields{"code": "good-code", "state": state})
+			if tc.want == "" && err != nil || tc.want != "" && (status(err) != 401 || !strings.Contains(logs.String(), `reason="`+tc.want+`"`)) {
+				t.Errorf("want %q, got %v\n%s", tc.want, err, logs)
+			}
+			clean(t, logs, err)
+		})
+	}
+}
+
+func TestSignature(t *testing.T) {
+	for name, set := range map[string]func(p *idp){
+		"none": func(p *idp) { p.header, p.sign = fields{"alg": "none"}, func(string) []byte { return nil } },
+		"HS256 with the client secret": func(p *idp) {
+			p.header, p.sign = fields{"alg": "HS256"}, func(input string) []byte {
+				m := hmac.New(sha256.New, []byte("client-secret"))
+				m.Write([]byte(input))
+				return m.Sum(nil)
+			}
+		},
+		"another text": func(p *idp) { p.sign = func(input string) []byte { return p.rs256(input + "x") } },
+	} {
+		p, logs := setup(t)
+		state, cookie := start(t, p)
+		set(p)
+		if _, err := finish(cookie, fields{"code": "good-code", "state": state}); status(err) != 401 || !strings.Contains(logs.String(), "ID token rejected") {
+			t.Errorf("%s: %v\n%s", name, err, logs)
+		}
+	}
+}
+
+func TestLoginCookie(t *testing.T) {
+	p, _ := setup(t)
+	_, other := start(t, p)
+	state, cookie := start(t, p)
+	old, err := seal(login{State: state, Nonce: "n", Verifier: "v", Until: time.Now().Add(-time.Second).Unix()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	flipped := []byte(cookie)
+	flipped[20] ^= 1
+	good := fields{"code": "good-code", "state": state}
+	for _, tc := range []struct {
+		name, cookie string
+		in           fields
+		want         string
+	}{
+		{"none", "", good, "login cookie missing or invalid"},
+		{"changed", string(flipped), good, "login cookie missing or invalid"},
+		{"not sealed", b64.EncodeToString([]byte(`{"s":"` + state + `"}`)), good, "login cookie missing or invalid"},
+		{"of another sign-in", other, good, "state does not match"},
+		{"expired", old, good, "login expired"},
+		{"other state", cookie, fields{"code": "good-code", "state": state + "x"}, "state does not match"},
+		{"no state", cookie, fields{"code": "good-code"}, "state does not match"},
+		{"no code", cookie, fields{"code": nil, "state": state}, "no code"},
+		{"bad code", cookie, fields{"code": "bad-code", "state": state}, "code exchange answered 400"},
+	} {
+		var logs bytes.Buffer
+		slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+		_, err := finish(tc.cookie, tc.in)
+		if status(err) != 401 || !strings.Contains(logs.String(), tc.want) {
+			t.Errorf("%s: want %q, got %v\n%s", tc.name, tc.want, err, &logs)
+		}
+		clean(t, &logs, err)
+	}
+	t.Setenv("JWT_SECRET", "another secret of the server, long enough")
+	if _, err := unseal(cookie); err == nil {
+		t.Error("a cookie sealed with another secret opens")
+	}
+	// None of the refusals above used the sign-in up; PKCE holds it to its own challenge.
+	t.Setenv("JWT_SECRET", "0123456789012345678901234567890123")
+	p.challenge = "x"
+	if _, err := finish(cookie, good); status(err) != 401 {
+		t.Errorf("another PKCE challenge: %v", err)
+	}
+}
+
+func TestProvider(t *testing.T) {
+	const discovery = "/.well-known/openid-configuration"
+	p, logs := setup(t)
+	fail := func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(503); w.Write([]byte("secret-answer")) }
+
+	// Down at first: 502 and no login cookie, then it comes back.
+	p.override[discovery] = fail
+	w, _, err := call(Start, "", nil, "location")
+	if status(err) != 502 || len(w.Result().Cookies()) != 0 {
+		t.Errorf("provider down: %v, cookies %v", err, w.Result().Cookies())
+	}
+	clean(t, logs, err)
+	p.override[discovery] = func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"issuer":"https://evil.example"}`))
+	}
+	if _, _, err := call(Start, "", nil, "location"); status(err) != 502 {
+		t.Errorf("another issuer: %v", err)
+	}
+	p.override[discovery] = func(w http.ResponseWriter, r *http.Request) {
+		p.answer(w, r)
+		w.Write(bytes.Repeat([]byte(" "), maxAnswer))
+	}
+	if _, _, err := call(Start, "", nil, "location"); status(err) != 502 {
+		t.Errorf("answer over the limit: %v", err)
+	}
+	delete(p.override, discovery)
+	state, cookie := start(t, p)
+	good := fields{"code": "good-code", "state": state}
+
+	followed := false
+	elsewhere := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { followed = true }))
+	defer elsewhere.Close()
+	for name, h := range map[string]http.HandlerFunc{
+		"503": fail,
+		"redirect": func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, elsewhere.URL, http.StatusTemporaryRedirect)
+		},
+		"no JSON": func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("secret-answer")) },
+	} {
+		p.override["/token"] = h
+		_, err := finish(cookie, good)
+		if status(err) != 502 {
+			t.Errorf("token endpoint, %s: %v", name, err)
+		}
+		clean(t, logs, err)
+	}
+	if followed {
+		t.Error("the code and the secret followed a redirect to another origin")
+	}
+	if client.Timeout != 10*time.Second || maxAnswer != 1<<20 {
+		t.Errorf("limits %v, %d", client.Timeout, maxAnswer)
+	}
+	client.Timeout = 100 * time.Millisecond
+	defer func() { client.Timeout = callTimeout }()
+	release := make(chan struct{})
+	p.override["/token"] = func(http.ResponseWriter, *http.Request) { <-release }
+	if _, err := finish(cookie, good); status(err) != 502 {
+		t.Errorf("no answer: %v", err)
+	}
+	close(release)
+}
+
+func TestTransport(t *testing.T) {
+	setup(t)
+	for raw, ok := range map[string]bool{"https://a.example/": true, "http://127.0.0.1/": true, "http://localhost/": true, "http://[::1]/": true, "http://a.example/": false, "http://localhost.a.example/": false} {
+		r, _ := http.NewRequest("GET", raw, nil)
+		resp, err := (transport{}).RoundTrip(r)
+		if (err == nil) != ok {
+			t.Errorf("%s: %v", raw, err)
+		}
+		if err == nil {
+			resp.Body.Close()
+		}
+	}
+}
+
+func TestCheck(t *testing.T) {
+	setup(t)
+	if err := Check(); err != nil {
+		t.Error(err)
+	}
+	t.Setenv("OIDC_ALLOWED_EMAILS", "")
+	if err := Check(); err != nil {
+		t.Errorf("an empty list stops the server: %v", err)
+	}
+	for _, name := range []string{"OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_REDIRECT_URL"} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv(name, "")
+			if err := Check(); err == nil || err.Error() != name+" must be set" {
+				t.Errorf("got %v", err)
+			}
+		})
+	}
+}
+
+func TestOutsideHTTP(t *testing.T) {
+	setup(t)
+	for _, do := range []func(tangine.Context, tangine.Backing) error{Start, Finish} {
+		if err := do(tangine.NewContext(), nil); err == nil {
+			t.Error("a command signs in")
+		}
+	}
+}

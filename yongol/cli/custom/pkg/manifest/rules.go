@@ -65,6 +65,10 @@ var rules = withCodeMeta([]rule{
 	{ID: CodeMFL009, Detect: mm06RestrictedTTL},
 	{ID: CodeMFL010, Detect: mm07PreviousKey},
 
+	{ID: CodeMFV084, Detect: mi01OIDCBlock},
+	{ID: CodeMFV085, Detect: mi02OIDCEnvName},
+	{ID: CodeMFV086, Detect: mi03OIDCContract},
+
 	{ID: CodeMFV033, Detect: mx01Port},
 	{ID: CodeMFV034, Detect: mx02Sizes},
 	{ID: CodeMFV035, Detect: mx03TrustedProxies},

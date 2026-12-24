@@ -66,7 +66,7 @@ func generateBackend(fs *yongol.Fullstack, backend string) error {
 		for _, name := range slices.Sorted(maps.Keys(fs.HostModules)) {
 			replaces = append(replaces, replaceData{name, strconv.Quote(fs.HostModules[name])})
 		}
-		if err := renderTemplate("go.mod.tmpl", filepath.Join(backend, "go.mod"), goModData{Module: module, Tangdown: tangdown, Replaces: replaces, CLI: eff.Has(manifest.ControllerOpenCLI), HTTP: api, WS: ws}); err != nil {
+		if err := renderTemplate("go.mod.tmpl", filepath.Join(backend, "go.mod"), goModData{Module: module, Tangdown: tangdown, Replaces: replaces, CLI: eff.Has(manifest.ControllerOpenCLI), HTTP: api, WS: ws, OIDC: hasOIDC(m)}); err != nil {
 			return err
 		}
 		return mergeCustomModules(fs, backend)

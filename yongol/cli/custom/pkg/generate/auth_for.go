@@ -36,6 +36,7 @@ func authFor(m *manifest.Manifest, docs []*openapi3.T, module string) *authData 
 	}
 	d.SessionChecks = a.SessionChecks
 	d.RevokeAll = a.DetectReuseLogoutAll != nil && *a.DetectReuseLogoutAll
+	d.OIDC = a.OIDC != nil
 	for _, doc := range docs {
 		d.PublicOps = append(d.PublicOps, publicOps(doc)...)
 	}

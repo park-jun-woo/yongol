@@ -15,6 +15,9 @@ func generateServer(backend, module string, m *manifest.Manifest, apps []backend
 	if err := generateService(backend, module, apps); err != nil {
 		return mainData{}, err
 	}
+	if err := generateOIDC(backend, m); err != nil {
+		return mainData{}, err
+	}
 	if err := generateReceives(backend, module, apps); err != nil {
 		return mainData{}, err
 	}

@@ -24,3 +24,8 @@ const PathAsync = "yongol/async"
 // that makes API keys: the do New. Only a project with
 // backend.auth.api_key and a server has it.
 const PathAPIKey = "yongol/apikey"
+
+// PathOIDC is the reference path of the yongol built-in host package of
+// sign-in with an OpenID Connect provider: the dos Start and Finish. Only
+// a project with manifest backend.auth.oidc has it.
+const PathOIDC = "yongol/oidc"

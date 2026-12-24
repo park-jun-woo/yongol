@@ -1,0 +1,198 @@
+// Package e2e signs in at the generated server with a provider on this
+// machine: TestGeneratedOIDC copies this file into a generated backend. E2E
+// is "<provider host:port> <command package> [argument]".
+package e2e
+
+import (
+	"bytes"
+	"crypto"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"io"
+	"math/big"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+)
+
+type fields = map[string]any
+
+func freePort(t *testing.T) string {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	return fmt.Sprint(l.Addr().(*net.TCPAddr).Port)
+}
+
+// provider signs an ID token with the nonce of asked, the query the server
+// sent the browser with.
+func provider(t *testing.T, addr string, asked *url.Values) {
+	b64 := base64.RawURLEncoding
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	issuer := "http://" + addr
+	part := func(v fields) string { raw, _ := json.Marshal(v); return b64.EncodeToString(raw) }
+	answer := func(path string, v func(r *http.Request) fields) {
+		http.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(v(r))
+		})
+	}
+	answer("/.well-known/openid-configuration", func(*http.Request) fields {
+		return fields{"issuer": issuer, "authorization_endpoint": issuer + "/auth", "token_endpoint": issuer + "/token", "jwks_uri": issuer + "/jwks"}
+	})
+	answer("/jwks", func(*http.Request) fields {
+		return fields{"keys": []any{fields{"kty": "RSA", "use": "sig", "alg": "RS256", "kid": "k", "n": b64.EncodeToString(key.N.Bytes()), "e": b64.EncodeToString(big.NewInt(int64(key.E)).Bytes())}}}
+	})
+	answer("/token", func(r *http.Request) fields {
+		proof := sha256.Sum256([]byte(r.PostFormValue("code_verifier")))
+		if r.PostFormValue("code") != "callback-code" || b64.EncodeToString(proof[:]) != asked.Get("code_challenge") {
+			return fields{"error": "invalid_grant"}
+		}
+		input := part(fields{"alg": "RS256", "kid": "k"}) + "." + part(fields{"iss": issuer, "aud": "client-id", "sub": "s", "nonce": asked.Get("nonce"), "exp": time.Now().Add(time.Hour).Unix(), "email": "Me@example.com", "email_verified": true})
+		sum := sha256.Sum256([]byte(input))
+		sig, _ := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, sum[:])
+		return fields{"access_token": "a", "token_type": "Bearer", "id_token": input + "." + b64.EncodeToString(sig)}
+	})
+	l, err := net.Listen("tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { l.Close() })
+	go http.Serve(l, nil)
+}
+
+func TestSignIn(t *testing.T) {
+	spec := strings.Fields(os.Getenv("E2E"))
+	if len(spec) == 0 {
+		t.Skip("E2E is not set")
+	}
+	bin := filepath.Join(t.TempDir(), "server")
+	if out, err := exec.Command("go", "build", "-mod=mod", "-o", bin, "example.org/demo/"+spec[1]).CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	port := freePort(t)
+	server := func(log *bytes.Buffer, env ...string) *exec.Cmd {
+		cmd := exec.CommandContext(t.Context(), bin, spec[2:]...)
+		cmd.Env = append(append(os.Environ(), "JWT_SECRET=0123456789abcdef0123456789abcdef", "BACKEND_HTTP_PORT="+port, "BACKEND_WS_PORT="+freePort(t), "GIN_MODE=release",
+			"OIDC_CLIENT_ID=client-id", "OIDC_CLIENT_SECRET=client-secret", "OIDC_REDIRECT_URL=https://app.example/callback", "OIDC_ALLOWED_EMAILS=me@example.com"), env...)
+		cmd.Stdout, cmd.Stderr = log, log
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		return cmd
+	}
+
+	// A setting without a value stops the start; the message has its name only.
+	for _, name := range []string{"OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_REDIRECT_URL"} {
+		var log bytes.Buffer
+		cmd := server(&log, name+"=")
+		stop := time.AfterFunc(10*time.Second, func() { cmd.Process.Kill() })
+		err := cmd.Wait()
+		stop.Stop()
+		if out := log.String(); err == nil || !strings.Contains(out, name+" must be set") || strings.Contains(out, "client-") || strings.Contains(out, "app.example") {
+			t.Errorf("without %s: %v\n%s", name, err, out)
+		}
+	}
+
+	var log bytes.Buffer
+	cmd := server(&log)
+	client := &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	get := func(path string, header ...string) (*http.Response, string) {
+		t.Helper()
+		r, _ := http.NewRequest("GET", "http://127.0.0.1:"+port+path, nil)
+		for i := 0; i+1 < len(header); i += 2 {
+			r.Header.Add(header[i], header[i+1])
+		}
+		resp, err := client.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		body, _ := io.ReadAll(resp.Body)
+		return resp, string(body)
+	}
+	cookie := func(resp *http.Response, name string) string {
+		for _, c := range resp.Cookies() {
+			if c.Name == name {
+				return c.Value
+			}
+		}
+		return ""
+	}
+	for range 200 {
+		if c, err := net.Dial("tcp", "127.0.0.1:"+port); err == nil {
+			c.Close()
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+
+	// The provider is not up yet; the server is, and signs in once it is.
+	if resp, body := get("/start"); resp.StatusCode != 502 || cookie(resp, "__Host-oidc") != "" {
+		t.Errorf("provider down: %d %s", resp.StatusCode, body)
+	}
+	var asked url.Values
+	provider(t, spec[0], &asked)
+	resp, body := get("/start")
+	to, err := resp.Location()
+	if err != nil || resp.StatusCode != 302 {
+		t.Fatalf("start: %d %s", resp.StatusCode, body)
+	}
+	asked = to.Query()
+	callback, login := "/callback?code=callback-code&state="+asked.Get("state"), cookie(resp, "__Host-oidc")
+	if resp, _ := get(callback); resp.StatusCode != 401 {
+		t.Errorf("callback of another browser: %d", resp.StatusCode)
+	}
+	if resp, _ := get("/callback?error=access_denied"); resp.StatusCode != 401 {
+		t.Errorf("cancelled: %d", resp.StatusCode)
+	}
+	resp, body = get(callback, "Cookie", "__Host-oidc="+login)
+	var issued struct {
+		Token string `json:"access_token"`
+	}
+	session := []string{"Cookie", "__Host-access_token=" + cookie(resp, "__Host-access_token")}
+	if resp.StatusCode == 200 {
+		json.Unmarshal([]byte(body), &issued)
+		session = []string{"Authorization", "Bearer " + issued.Token}
+	} else if resp.StatusCode != 302 || resp.Header.Get("Location") != "/home" {
+		t.Errorf("callback: %d %s", resp.StatusCode, body)
+	}
+	if resp, body := get("/me", session...); resp.StatusCode != 200 || !strings.Contains(body, `"me@example.com"`) {
+		t.Errorf("signed in: %d %s", resp.StatusCode, body)
+	}
+	if resp, _ := get("/me"); resp.StatusCode != 401 {
+		t.Errorf("not signed in: %d", resp.StatusCode)
+	}
+
+	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Wait(); err != nil {
+		t.Errorf("after SIGTERM: %v", err)
+	}
+	out := log.String()
+	if !strings.Contains(out, `"/callback"`) {
+		t.Errorf("no access log of the callback\n%s", out)
+	}
+	for _, s := range []string{"callback-code", asked.Get("state"), login, "client-id", "client-secret", "xample.com", "eyJ"} {
+		if strings.Contains(out, s) {
+			t.Errorf("the log shows %q\n%s", s, out)
+		}
+	}
+}

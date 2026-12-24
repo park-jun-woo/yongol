@@ -95,7 +95,7 @@ ID는 `MF<P|V|L>-<세 자리 번호>`다(MF = manifest). 글자는 수준을 따
 | 범주 | 불변식 | 옛 그룹 | 코드 |
 |---|---|---|---|
 | 문서·대상 | I-DOC | `MF-H` | MFV-001..005, MFV-053..055, MFV-057, MFV-060..065, MFV-075, MFL-015 |
-| 인증 | I-AUTH | `MF-A` | MFV-006..020, MFV-071..073, MFL-001, MFL-004 (MFL-002..003 은퇴) |
+| 인증 | I-AUTH | `MF-A` | MFV-006..020, MFV-071..073, MFV-084..086, MFL-001, MFL-004 (MFL-002..003 은퇴) |
 | 토큰 | I-TOKEN | `MF-T` | MFV-021, MFL-005..006 |
 | CSRF | I-CSRF | `MF-S` | MFV-022, MFL-007 |
 | rate limit | I-ABUSE | `MF-R` | MFV-023..027, MFL-008 |

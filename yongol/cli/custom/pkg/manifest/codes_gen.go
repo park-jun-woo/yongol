@@ -93,6 +93,9 @@ const (
 	CodeMFV081     = "MFV-081" // manifest.yaml backend.auth.api_key.prefix is missing or is not a lower-case word and an underscore
 	CodeMFV082     = "MFV-082" // manifest.yaml backend.auth.api_key.table is empty
 	CodeMFV083     = "MFV-083" // manifest.yaml backend.auth.api_key has no ID claim, or a claim takes the name of a value of the key (api-key-id, scopes)
+	CodeMFV084     = "MFV-084" // manifest.yaml backend.auth.oidc misses a required key, or its issuer is not an absolute https URL
+	CodeMFV085     = "MFV-085" // manifest.yaml backend.auth.oidc value is not an environment variable name ([A-Za-z_][A-Za-z0-9_]*)
+	CodeMFV086     = "MFV-086" // manifest.yaml backend.auth.oidc is declared, but backend.controller does not declare openapi
 	CodeMFL001     = "MFL-001" // manifest.yaml backend.auth.claims declares no ID claim (2FA and audit logs read the user key from ID)
 	CodeMFL004     = "MFL-004" // manifest.yaml backend.auth.cookie access_name/refresh_name lacks the __Host- or __Secure- prefix
 	CodeMFL005     = "MFL-005" // manifest.yaml backend.auth.access_token_ttl is longer than the recommended 30m

@@ -52,6 +52,9 @@ import (
 {{- if or .Auth .RateLimits .Hosts}}
 	"{{.Module}}/internal/middleware"
 {{- end}}
+{{- if and .Auth .Auth.OIDC}}
+	"{{.Module}}/internal/oidc"
+{{- end}}
 	"{{.Module}}/internal/service"
 )
 

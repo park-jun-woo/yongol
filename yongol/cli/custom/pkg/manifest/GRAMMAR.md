@@ -207,6 +207,7 @@ OpenAPI 백엔드는 `auth` 블록이 필수다.
 | `csrf` | 맵 | `enabled`(불, 기본 켜짐), `cookie_name`, `header_name`(문자열), `exempt_paths`(문자열 목록), `max_age`(정수, 초) |
 | `mfa` | 맵 | 아래 "2단계 인증" |
 | `api_key` | 맵 | 아래 "API 키" |
+| `oidc` | 맵 | 아래 "외부 로그인" |
 
 Go duration은 `ns`, `us`, `ms`, `s`, `m`, `h` 단위만 있다. `7d`는 안 된다(`168h`로 쓴다).
 
@@ -292,6 +293,54 @@ CREATE TABLE api_keys (
 | `backup_codes` | 정수 0 또는 1..20 | 백업 코드 개수 |
 | `issue_refresh` | 불 | 2FA 통과 뒤 refresh 토큰 발급 |
 | `user_id_claim` / `role_claim` / `account_claim` | 클레임 키(열 이름) | 기본은 `ID` / `Role`·`Roles` / `Email` 클레임의 키 |
+
+#### 외부 로그인 (`backend.auth.oidc`)
+
+OpenID Connect 제공자 하나로 로그인한다(인가 코드 흐름, PKCE S256, state, nonce). `openapi` 계약이 있어야 한다(MFV-086). 블록이 있으면 TANGDOWN이 내장 참조 `yongol/oidc`를 쓸 수 있다.
+
+```yaml
+backend:
+  auth:
+    oidc:
+      issuer: https://accounts.google.com
+      client_id_env: OIDC_CLIENT_ID
+      client_secret_env: OIDC_CLIENT_SECRET
+      redirect_url_env: OIDC_REDIRECT_URL
+      allowed_emails_env: OIDC_ALLOWED_EMAILS
+```
+
+| 키 | 값 |
+|---|---|
+| `issuer` | 제공자의 발급자 주소. discovery 문서에 적힌 글자 그대로의 `https` 주소이고 사용자 정보·query·fragment가 없다. `http`는 루프백 호스트만(로컬 시험용) |
+| `client_id_env`, `client_secret_env` | 제공자에 등록한 클라이언트의 ID와 비밀을 담은 환경 변수의 이름 |
+| `redirect_url_env` | 콜백의 절대 주소를 담은 환경 변수의 이름. 제공자에 등록한 주소와 글자까지 같아야 한다 |
+| `allowed_emails_env` | 로그인할 수 있는 이메일을 쉼표로 이어 담은 환경 변수의 이름 |
+
+- 다섯 키는 모두 필수이고 기본값이 없다(MFV-084). 이름 꼴이 아닌 값은 MFV-085다.
+- 실행할 때 클라이언트 ID·비밀·콜백 주소가 비어 있으면 서버가 시작하지 않는다. **허용 이메일이 비어 있으면 서버는 뜨고 외부 로그인은 모두 거절한다.** 이메일은 ASCII 글자만 대소문자를 가리지 않고 비교한다. 도메인 단위 허용은 없다.
+- 제공자가 꺼져 있어도 서버는 뜬다. 제공자의 설정은 처음 로그인할 때 읽고, 실패하면 다음 로그인 때 다시 읽는다.
+
+| do | in | out |
+|---|---|---|
+| `Start` | 없음 | `location`: 브라우저를 보낼 제공자의 주소 |
+| `Finish` | `code`, `state`: 제공자가 콜백에 실어 보낸 값 | `identity`: `issuer`, `subject`, `email`, `name` |
+
+```
+1. `외부`.`Start` 해서 {location: 맥락["location"]} 에 쓴다
+2. {location: 맥락["location"]} 로 `응답`.`Redirect` 한다
+```
+```
+1. {code: 맥락["request"]["code"], state: 맥락["request"]["state"]} 로 `외부`.`Finish` 해서 {identity: 맥락["who"]} 에 쓴다
+```
+
+- 시작과 콜백은 OpenAPI에 적는 보통의 공개 op다(`security: []`). 시작은 302와 502, 콜백은 성공 응답과 401·502를 선언한다. 콜백의 `code`와 `state`는 필수로 적지 않는다: 사용자가 취소하면 제공자가 `code` 없이 돌려보내고, 이때도 401로 답한다.
+- `rate_limit`의 `Login`이 필수이므로 외부 로그인만 쓰면 시작 op의 이름을 `Login`으로 한다. 콜백도 `rate_limit`에 적기를 권한다.
+- `Finish`가 통과시키는 것은 서명·`iss`·`aud`·`exp`·`nonce`가 맞고 `email_verified`가 JSON `true`이며 이메일이 허용 목록에 있는 로그인뿐이다. 거절은 까닭을 가리지 않고 같은 401이고, 까닭은 서버 기록에만 남는다. 제공자의 장애는 502다.
+- 블록이 있으면 HTTP 서버의 접근 기록에 주소의 query를 남기지 않는다(콜백의 query에 `code`가 있다). 앞에 둔 프록시의 기록은 따로 막는다.
+- 진행 중인 로그인은 봉인한 쿠키 `__Host-oidc`에 10분 동안 둔다. 두 do가 직접 쓰고 지우므로 업무나 OpenAPI에 적지 않는다.
+- 계정은 `(issuer, subject)`로 찾는다. 이메일은 바뀔 수 있으므로 식별자로 쓰지 않고, 이메일이 같은 기존 계정에 자동으로 잇지 않는다. 신원을 담는 테이블과 쿼리는 프로젝트가 정한다.
+- 쓰기 쿼리를 부르는 op에서 `Finish`를 쓰면 제공자의 답을 기다리는 동안 트랜잭션이 열려 있다.
+- 사용자 패키지 `internal/oidc`가 있으면 `gen`이 거부한다(생성 패키지와 같은 이름).
 
 ### rate_limit
 

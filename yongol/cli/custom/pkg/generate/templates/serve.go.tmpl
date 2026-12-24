@@ -34,6 +34,9 @@ import (
 {{- if .WS}}
 	"{{.Module}}/internal/async"
 {{- end}}
+{{- if and .Auth .Auth.OIDC}}
+	"{{.Module}}/internal/oidc"
+{{- end}}
 )
 
 // Funcs is what TANGDOWN may call.
