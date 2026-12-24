@@ -103,7 +103,11 @@ func judgeKey(c *gin.Context, op keyOp) (claims map[string]any, done bool) {
 	switch {
 	case err != nil:
 		slog.Error("API key", "err", err)
+{{- if .Query}}
+		c.AbortWithStatus(http.StatusServiceUnavailable)
+{{- else}}
 		c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{"code": "service_unavailable", "error": "Service unavailable"})
+{{- end}}
 	case !presented && op.token:
 		return nil, false
 	case !valid:

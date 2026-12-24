@@ -167,7 +167,7 @@ func TestOrder(t *testing.T) {
 		{"unknown key", "/keys", bearer("Bearer " + goneKey), good, 401, false, ""},
 		{"key without scheme", "/keys", bearer(goodKey), good, 401, false, ""},
 		{"two keys", "/keys", bearer("Bearer "+goodKey, "Bearer "+goodKey), good, 401, false, ""},
-		{"store down", "/keys", bearer("Bearer " + downKey), good, 503, false, ""},
+		{"store down", "/keys", bearer("Bearer " + downKey), good, 503, false, `{"code":"service_unavailable","error":"Service unavailable"}`},
 		{"key without the scope", "/scoped", bearer("Bearer " + goodKey), good, 403, false, ""},
 		{"both: token", "/both/1", bearer("Bearer " + user), good, 200, true, "Both u1  n"},
 		{"both: key", "/both/1", http.Header{"Authorization": {"Bearer " + goodKey}}, good, 200, true, "Both  k1 n"},

@@ -1,5 +1,5 @@
 //ff:type feature=cli type=test-helper
-//ff:what trioVariants — trioSpecs의 여러 꼴: 평문과 토큰(그대로), HTTPS와 상호 TLS, 스스로 정하는 문(trioDoor), 쓰기 트랜잭션(trioNotes), 명령 없음(토큰 또는 인증서), 거기에 API 키와 DB, 메시지 계약뿐(인증 없음)
+//ff:what trioVariants — trioSpecs의 여러 꼴: 평문과 토큰(그대로), HTTPS와 상호 TLS, 스스로 정하는 문(trioDoor), 쓰기 트랜잭션(trioNotes), 명령 없음(토큰 또는 인증서), 거기에 API 키와 DB, HTTP의 키만 Bearer로, 메시지 계약뿐(인증 없음)
 package cli_test
 
 import "slices"
@@ -47,6 +47,10 @@ var trioVariants = map[string][]string{
 	"notes":      trioNotes,
 	"no command": trioNoCommand,
 	"API keys":   slices.Concat(trioNoCommand, trioKeys),
+	// The HTTP operation takes the key as a bearer token, the WebSocket server in its header.
+	"bearer keys": slices.Concat(trioNoCommand, trioKeys, []string{
+		"hub/api/openapi.yaml", "apiKey: {type: apiKey, in: header, name: X-API-Key}", "apiKey: {type: http, scheme: bearer, bearerFormat: trio_}",
+	}),
 	"messages only": {
 		"manifest.yaml", "controller: [openapi, opencli, asyncapi]", "controller: asyncapi",
 		"manifest.yaml", "  auth: {type: jwt, secret_env: JWT_SECRET, user_table: users, claims: {ID: \"id:int64\", Role: \"role:string\"}}\n  rate_limit: {Login: {rate: 100, period: 1m}}\n", "",
