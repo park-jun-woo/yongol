@@ -52,7 +52,8 @@ import (
 // registries (YGV-034).
 // In a project with several contracts the features catalog is compared
 // with the OpenAPI, the OpenCLI and the AsyncAPI contract even when the app lacks that
-// file: an op whose path is for the missing one is then reported.
+// file: an op whose path is for the missing one is then reported. So it is
+// in an app that is a WebSocket client.
 func checkAppCross(fs *yongol.Fullstack, name string, scope []diagnostic.Diagnostic, tables map[string][]schema.Table, queries map[string][]schema.Query) []diagnostic.Diagnostic {
 	app := fs.Apps[name]
 	catalogs := catalogOps(app)
@@ -90,15 +91,15 @@ func checkAppCross(fs *yongol.Fullstack, name string, scope []diagnostic.Diagnos
 		out = append(out, opencli.CheckFeatures(app.OpenCLI, app.Features)...)
 		return nil
 	}
-	messages := appMessages(fs)[name]
-	ctx.Set("async", messages != nil)
+	messages := app.AsyncAPI
+	ctx.Set("async", messages.HasMessages())
 	ctx.Set("blockedAA", !generableFor(scope, "AA"))
 	actions["async-services"] = func() error {
 		out = append(out, asyncapi.CheckServices(messages, app.Services, catalogs)...)
 		return nil
 	}
 	actions["async-features"] = func() error {
-		out = append(out, asyncapi.CheckFeatures(app.AsyncAPI, app.Features)...)
+		out = append(out, asyncapi.CheckFeatures(messages, app.Features)...)
 		return nil
 	}
 	actions["async-auth"] = func() error {

@@ -10,5 +10,6 @@ type goModData struct {
 	CLI      bool          // the project declares OpenCLI: Cobra
 	HTTP     bool          // the project declares OpenAPI: oapi-codegen
 	WS       bool          // an app is a WebSocket server: coder/websocket, jsonschema
+	Client   bool          // an app is a WebSocket client: jsonschema
 	OIDC     bool          // backend.auth.oidc: the OpenID Connect client
 }

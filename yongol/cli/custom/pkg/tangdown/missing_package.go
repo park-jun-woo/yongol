@@ -11,7 +11,7 @@ import (
 // missingPackage is the finding of a reference to a package that does not
 // exist: a folder of specs/internal, yongol/serve in a project without
 // servers for a command to start, yongol/async in an app without an
-// AsyncAPI WebSocket server, yongol/apikey in a project without API keys,
+// AsyncAPI document of ws or wss, yongol/apikey in a project without API keys,
 // yongol/oidc without backend.auth.oidc, or yongol/mfa in a project without
 // two-factor login.
 func missingPackage(see ast.See) finding {
@@ -20,7 +20,7 @@ func missingPackage(see ast.See) finding {
 		return finding{At: at, Message: fmt.Sprintf("built-in package %s of %q does not exist in this project: it has no server that a command starts", see.Package, see.Alias), Advice: "Declare openapi or asyncapi beside opencli in backend.controller, or remove the reference"}
 	}
 	if see.Package == PathAsync {
-		return finding{At: at, Message: fmt.Sprintf("built-in package %s of %q does not exist in this app: it has no api/asyncapi.yaml with a ws or wss server, or backend.controller does not declare asyncapi", see.Package, see.Alias), Advice: "Declare the send operation in the app's api/asyncapi.yaml and asyncapi in backend.controller of manifest.yaml, or remove the reference"}
+		return finding{At: at, Message: fmt.Sprintf("built-in package %s of %q does not exist in this app: it has no api/asyncapi.yaml with a ws or wss server, or backend.controller does not declare asyncapi", see.Package, see.Alias), Advice: "Declare the send operation in the app's api/asyncapi.yaml and, when this app is the server, asyncapi in backend.controller of manifest.yaml, or remove the reference"}
 	}
 	if see.Package == PathAPIKey {
 		return finding{At: at, Message: fmt.Sprintf("built-in package %s of %q does not exist in this project: it has no backend.auth.api_key or no server", see.Package, see.Alias), Advice: "Declare backend.auth.api_key in manifest.yaml, or remove the reference"}

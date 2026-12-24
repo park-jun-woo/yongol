@@ -1,0 +1,110 @@
+// Package link is the user code of testdata/client: it holds the connection
+// and passes the frames through the functions the flow hands over.
+package link
+
+import (
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+
+	"github.com/coder/websocket"
+	service "github.com/tangine/tangstd/go/pkg/errors"
+	"github.com/tangine/tangine/go/pkg/tangine"
+)
+
+// Funcs is what TANGDOWN may call.
+var Funcs = tangine.Registry{
+	"Serve": {Fn: Serve, Usage: `
+in:
+  receive: "func(context.Context, []byte) ([]byte, error)"
+  send: "func(string, map[string]any) ([]byte, error)"
+`},
+	"Write":  {Fn: Write, Usage: "\nin:\n  frame: \"[]byte\"\n"},
+	"Settle": {Fn: Settle, Usage: ``},
+}
+
+var conn *websocket.Conn
+
+func Serve(ctx tangine.Context, b tangine.Backing) error {
+	receive, err := tangine.Arg[func(context.Context, []byte) ([]byte, error)](ctx, b, "receive")
+	if err != nil {
+		return err
+	}
+	send, err := tangine.Arg[func(string, map[string]any) ([]byte, error)](ctx, b, "send")
+	if err != nil {
+		return err
+	}
+	if err := dial(tangine.GoContext(ctx)); err != nil {
+		return err
+	}
+	defer conn.CloseNow()
+	if _, err := send("Started", map[string]any{"worker_name": ""}); err == nil {
+		return errors.New("an empty worker_name passed the schema")
+	}
+	if _, err := send("Work", nil); err == nil {
+		return errors.New("a receive operation was sent")
+	}
+	hello, err := send("Started", map[string]any{"worker_name": "w1"})
+	if err != nil {
+		return err
+	}
+	if err := conn.Write(tangine.GoContext(ctx), websocket.MessageText, hello); err != nil {
+		return err
+	}
+	for {
+		_, frame, err := conn.Read(tangine.GoContext(ctx))
+		if websocket.CloseStatus(err) == websocket.StatusNormalClosure {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		reply, err := receive(tangine.GoContext(ctx), frame)
+		var refused *service.ServiceError
+		if errors.As(err, &refused) {
+			fmt.Printf("refused %d %s\n", refused.Status, refused.Message)
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if reply != nil {
+			if err := conn.Write(tangine.GoContext(ctx), websocket.MessageText, reply); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+func Write(ctx tangine.Context, b tangine.Backing) error {
+	frame, err := tangine.Arg[[]byte](ctx, b, "frame")
+	if err != nil {
+		return err
+	}
+	return conn.Write(tangine.GoContext(ctx), websocket.MessageText, frame)
+}
+
+func Settle(tangine.Context, tangine.Backing) error {
+	fmt.Println("accepted")
+	return nil
+}
+
+func dial(ctx context.Context) error {
+	cert, err := tls.LoadX509KeyPair(os.Getenv("BROKER_CERT"), os.Getenv("BROKER_KEY"))
+	if err != nil {
+		return err
+	}
+	ca, err := os.ReadFile(os.Getenv("BROKER_CA"))
+	if err != nil {
+		return err
+	}
+	roots := x509.NewCertPool()
+	roots.AppendCertsFromPEM(ca)
+	client := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: roots, Certificates: []tls.Certificate{cert}}}}
+	conn, _, err = websocket.Dial(ctx, os.Getenv("BROKER_URL"), &websocket.DialOptions{HTTPClient: client})
+	return err
+}

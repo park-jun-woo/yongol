@@ -14,12 +14,12 @@ const (
 	CodeVersion          = "AAP-006"   // AsyncAPI document declares an asyncapi version other than 3.1.0, or none
 	CodeSpec             = "AAV-001"   // AsyncAPI document element breaks the AsyncAPI 3.1.0 specification (official JSON Schema)
 	CodeRef              = "AAV-002"   // AsyncAPI $ref does not resolve, or does not point to the place the specification or yongol requires
-	CodeServer           = "AAV-003"   // AsyncAPI servers do not settle whether this app is the WebSocket server, or declare it wrongly
+	CodeServer           = "AAV-003"   // AsyncAPI servers do not settle what this app is, or what the document says does not fit that side
 	CodeUnsupported      = "AAV-004"   // AsyncAPI document uses a key or a content type outside the subset yongol reads
 	CodeExtension        = "AAV-005"   // AsyncAPI document has an unknown x-yongol* key, or x-yongol-error outside a channel
 	CodeSecurity         = "AAV-006"   // AsyncAPI security scheme is not http bearer, httpApiKey in a header or X509
 	CodeAddress          = "AAV-007"   // AsyncAPI channel address is missing, not a fixed path, or used by another channel of the document
-	CodeOperationName    = "AAV-008"   // AsyncAPI operation key is not PascalCase, or a send operation is named Funcs or Hub
+	CodeOperationName    = "AAV-008"   // AsyncAPI operation key is not PascalCase, or a send operation takes a name of the generated package
 	CodeOperationMessage = "AAV-009"   // AsyncAPI operation or reply does not come down to one message, or a channel or message is used by no operation
 	CodePayload          = "AAV-010"   // AsyncAPI message payload is missing, is not an object, or has unusable top-level properties
 	CodeFrame            = "AAV-011"   // two receive messages of an AsyncAPI channel cannot be told apart by a required const property

@@ -1,6 +1,6 @@
 # AsyncAPI 문법서
 
-용골이 읽는 AsyncAPI 파일을 처음부터 바르게 쓰기 위한 안내다. AsyncAPI는 메시지로 주고받는 입구의 계약이다. 어떤 메시지를 받고(receive), 무엇으로 답하고(reply), 무엇을 먼저 보내는지(send)를 정한다. 9절까지는 파일 하나의 문법이고, 10절은 다른 명세 문서와 맞춰야 하는 것, 11절은 이 문서로 생성되는 서버다.
+용골이 읽는 AsyncAPI 파일을 처음부터 바르게 쓰기 위한 안내다. AsyncAPI는 메시지로 주고받는 입구의 계약이다. 어떤 메시지를 받고(receive), 무엇으로 답하고(reply), 무엇을 먼저 보내는지(send)를 정한다. 9절까지는 파일 하나의 문법이고, 10절은 다른 명세 문서와 맞춰야 하는 것, 11절은 이 문서로 생성되는 코드다.
 
 ## 1. 판과 출처
 
@@ -21,16 +21,24 @@ app마다 하나, `<app>/api/asyncapi.yaml`이다.
 - 키는 문자열이다. 수·불리언·null로 읽히는 키는 따옴표로 감싼다(AAP-002).
 - `info.version`은 문자열이다. `"1.0"`처럼 따옴표를 친다.
 
-## 3. 역할은 protocol이 정한다
+## 3. 역할은 backend.controller가 정한다
 
-| `servers.<이름>.protocol` | 이 app은 | 용골이 하는 일 |
-|---|---|---|
-| `ws`, `wss` | **WebSocket 서버**다. 접속을 받는다 | 4~8절의 규칙을 모두 보고 서버를 생성한다(11절) |
-| 그 밖의 값(`kafka`, `amqp`, `mqtt` …) | 바깥 중개자에 접속하는 **클라이언트**다 | 9절만 본다. 코드를 만들지 않는다 |
+`protocol`은 무엇으로 주고받는지만 말한다. 이 app이 접속을 받는지 접속하는지는 manifest의 `backend.controller`가 정한다.
 
-한 문서에 두 쪽을 섞지 않는다. `servers`는 꼭 적는다. 서버 문서의 `servers`에는 항목이 정확히 하나다(AAV-003). `WS`처럼 대문자로 쓰지 않는다.
+| `servers.<이름>.protocol` | `backend.controller` | 이 app은 | 용골이 하는 일 |
+|---|---|---|---|
+| `ws`, `wss` | `asyncapi`가 있다 | **WebSocket 서버**다. 접속을 받는다 | 4~8절의 규칙을 모두 보고 서버를 생성한다(11절) |
+| `ws`, `wss` | `asyncapi`가 없다 | 바깥 WebSocket 서버에 접속하는 **클라이언트**다 | 같은 규칙에 9절을 더해 보고 메시지를 읽고 쓰는 코드를 생성한다(11절). 접속은 만들지 않는다 |
+| 그 밖의 값(`kafka`, `amqp`, `mqtt` …) | `asyncapi`가 있다 | 그 밖의 중개자의 클라이언트다 | 9절의 셋만 본다. 코드를 만들지 않는다 |
+| 그 밖의 값 | `asyncapi`가 없다 | | 읽지 않는다 |
 
-`action`은 언제나 **이 app의 관점**이다. `receive`는 이 app이 받는 것, `send`는 이 app이 보내는 것이다. 클라이언트의 관점으로 뒤집어 적지 않는다.
+- `backend.controller`는 프로젝트 전체의 값이라 서버 app과 클라이언트 app을 한 프로젝트에 함께 두지 못한다.
+- `backend.ws`가 있는데 `controller`에 `asyncapi`가 없으면 클라이언트로 보지 않는다. 서버를 열려던 것이므로 MFV-080이다.
+- `yongl asyncapi check`에 파일이나 app 폴더를 주면 manifest를 모르므로 서버 문서로 본다. 바른 클라이언트 문서는 이 검사도 통과한다. 클라이언트의 규칙까지 보려면 명세 폴더를 준다.
+
+한 문서에 `ws`·`wss`와 다른 protocol을 섞지 않는다. `servers`는 꼭 적는다. `ws`·`wss` 문서의 `servers`에는 항목이 정확히 하나다(AAV-003). `WS`처럼 대문자로 쓰지 않는다.
+
+`action`은 언제나 **이 app의 관점**이다. `receive`는 이 app이 받는 것, `send`는 이 app이 보내는 것이다. 상대의 관점으로 뒤집어 적지 않는다. 같은 메시지가 서버의 문서에서 `receive`이면 클라이언트의 문서에서는 `send`다.
 
 ## 4. 서버 문서의 전체 모양
 
@@ -152,7 +160,7 @@ payload는 JSON Schema draft-07이다. 프레임 하나가 JSON 객체 하나이
 - `pattern`은 Go(RE2)가 돌릴 수 있는 정규식이어야 한다. 앞보기 `(?=…)`는 AAV-001이다.
 - draft-07에 없는 키워드(`nullable`, `$defs`, `unevaluatedProperties`)와 `$id`, `$schema`, `definitions`, `discriminator`는 받지 않는다. null을 허용하려면 `type: [string, "null"]`로 쓴다.
 
-## 5. 받는 것과 받지 않는 것 (서버 문서)
+## 5. 받는 것과 받지 않는 것 (`ws`·`wss` 문서)
 
 표에 없는 키는 AAV-004다. 조용히 무시하는 키는 없다.
 
@@ -386,7 +394,93 @@ components:
 
 `version`은 모든 메시지에서 같은 값이라 프레임을 가르지 못한다. 가르는 것은 `type`이다.
 
-## 9. 바깥 중개자 선언
+## 9. 바깥 서버에 접속하는 클라이언트
+
+### WebSocket 서버의 클라이언트
+
+`backend.controller`에 `asyncapi`가 없는 app의 `ws`·`wss` 문서다. 서버 문서와 같은 규칙(4~7절)을 지키고 다음이 다르다.
+
+- `host`와 `address`는 바깥 서버의 것이다. 실제로 접속할 주소는 사용자 코드가 정한다.
+- `address`는 물리 경로다. 중개자가 경로 하나로 여러 주제를 나르면 채널도 하나이고, 주제는 payload의 속성에 `const`로 적어 메시지마다 가른다(6절). 주제마다 채널을 만들지 않는다.
+- `security`는 이 app이 내미는 것이다. `X509`는 TLS에만 있으므로 `ws`와 함께 쓰지 않는다(AAV-003).
+- 받은 메시지에 곧바로 답하는 것은 `reply`로, 업무가 먼저 보내거나 답 말고 더 보내는 것은 `action: send`로 적는다. 보낸 것에 서버가 답하면 그 답은 따로 receive 오퍼레이션이다.
+- 거절은 서버가 하는 것이므로 `x-yongol-error`를 적지 않는다(AAV-003). 서버가 보내는 거절 메시지는 receive로 받는다.
+- send 오퍼레이션의 이름으로 `Funcs`, `Hub`, `Frames`, `Init`은 쓸 수 없다(AAV-008).
+- 채널마다 업무 하나가 `yongol/async`의 `Frames`를 그 `address`로 불러야 한다. 아무도 부르지 않으면 받은 메시지가 업무에 닿지 못하므로 AAV-003이다. 받는 메시지가 없는 채널은 send를 부르는 것으로 충분하다(10절).
+
+```yaml ok api/client.yaml
+asyncapi: 3.1.0
+info: {title: worker, version: "0.1.0"}
+defaultContentType: application/json
+servers:
+  broker:
+    host: broker.example.org:8443
+    protocol: wss
+    security: [{$ref: '#/components/securitySchemes/certificate'}]
+channels:
+  broker:
+    address: /ws
+    messages:
+      workRequested: {$ref: '#/components/messages/workRequested'}
+      workDone: {$ref: '#/components/messages/workDone'}
+      workCanceled: {$ref: '#/components/messages/workCanceled'}
+      ack: {$ref: '#/components/messages/ack'}
+operations:
+  Work:
+    action: receive
+    channel: {$ref: '#/channels/broker'}
+    messages: [{$ref: '#/channels/broker/messages/workRequested'}]
+    reply:
+      channel: {$ref: '#/channels/broker'}
+      messages: [{$ref: '#/channels/broker/messages/workDone'}]
+  Cancel:
+    action: receive
+    channel: {$ref: '#/channels/broker'}
+    messages: [{$ref: '#/channels/broker/messages/workCanceled'}]
+  Ack:
+    action: send
+    channel: {$ref: '#/channels/broker'}
+    messages: [{$ref: '#/channels/broker/messages/ack'}]
+components:
+  securitySchemes:
+    certificate: {type: X509}
+  messages:
+    workRequested:
+      correlationId: {location: $message.payload#/id}
+      payload:
+        type: object
+        required: [type, topic, id, payload]
+        properties:
+          type: {const: delivery}
+          topic: {const: work.requested}
+          id: {type: string}
+          payload: {type: object, required: [job], properties: {job: {type: string}}}
+    workDone:
+      correlationId: {location: $message.payload#/reply_to}
+      payload:
+        type: object
+        required: [type, topic, reply_to, payload]
+        properties:
+          type: {const: publish}
+          topic: {const: work.done}
+          reply_to: {type: string}
+          payload: {type: object, required: [outcome], properties: {outcome: {type: string}}}
+    workCanceled:
+      payload:
+        type: object
+        required: [type, topic, id]
+        properties:
+          type: {const: delivery}
+          topic: {const: work.canceled}
+          id: {type: string}
+    ack:
+      payload:
+        type: object
+        required: [type, id]
+        properties: {type: {const: ack}, id: {type: string}}
+```
+
+### 그 밖의 중개자
 
 `protocol`이 `ws`·`wss`가 아니면 이 app은 그 중개자의 클라이언트다. 받지 않는 키의 표(5절)는 적용하지 않는다. 바인딩, 헤더, 매개변수, 트레이트를 명세대로 쓸 수 있다. 검사는 셋뿐이다.
 
@@ -424,7 +518,7 @@ components:
 
 ## 10. 다른 문서와의 대조
 
-`yongl check`가 app 안에서 맞춘다. 서버 문서만 대상이다. `yongl asyncapi check`는 이 파일만 본다.
+`yongl check`가 app 안에서 맞춘다. `ws`·`wss` 문서만 대상이고, AAMFV-001과 AAV-014는 서버 문서만 본다. `yongl asyncapi check`는 이 파일만 본다.
 
 | 코드 | 맞춰야 하는 것 |
 |---|---|
@@ -448,15 +542,38 @@ components:
   1. {to: 맥락["request"]["to"], payload: {body: 맥락["request"]["body"]}} 로 `알림`.`News` 해서 {sent: 맥락["sent"]} 에 쓴다
 ```
 
-`to`는 연결 id이고, 그 연결의 업무가 `맥락["client"]["connection"]`으로 얻는다. 연결이 이미 없으면 `sent`가 false다(오류가 아니다). `sent`를 받지 않으면 YGL-005다. send 오퍼레이션이 아닌 이름을 부르면 YGV-034다.
+서버의 `to`는 연결 id이고, 그 연결의 업무가 `맥락["client"]["connection"]`으로 얻는다. 연결이 이미 없으면 `sent`가 false다(오류가 아니다). `sent`를 받지 않으면 YGL-005다. send 오퍼레이션이 아닌 이름을 부르면 YGV-034다.
 
 send operation의 이름으로 `Funcs`와 `Hub`는 쓸 수 없다(AAV-008, 생성 코드가 쓰는 이름이다). `to`는 그 operation의 채널에 접속한 연결이어야 한다. 다른 채널의 연결이면 보내지 않고 업무가 오류로 끝난다.
 
-보내기는 **부르는 즉시 나간다**. 업무가 트랜잭션 안에서 돌면 커밋하기 전에 나가고, 뒤에 실패해 롤백해도 이미 보낸 메시지는 거둘 수 없다. 쓰기가 확정된 뒤에만 보내야 하는 op는 features에 `transaction: false`를 적고 쓰기 다음 단계에서 보낸다(쓰기마다 곧바로 커밋된다).
+클라이언트에서는 `to`와 `sent`가 없다. 연결을 용골이 쥐지 않으므로 do는 `payload`를 검사하고 프레임 `frame`(`[]byte`)으로 만들어 줄 뿐이고, 내보내는 것은 사용자 코드다.
+
+```markdown
+## tangdown:참조
+- `메시지` 는 `yongol/async` 에서 참조한다
+- `연결` 은 `consumer/pkg/link` 에서 참조한다
+
+## tangdown:업무
+- `Cancel` 을 한다면
+  1. {payload: {id: 맥락["request"]["id"]}} 로 `메시지`.`Ack` 해서 {frame: 맥락["frame"]} 에 쓴다
+  2. {frame: 맥락["frame"]} 로 `연결`.`Write` 한다
+```
+
+받은 프레임을 업무로 보내는 길은 `Frames`가 내준다. 접속을 쥐는 명령의 업무가 이것을 사용자 코드에 넘긴다(11절).
+
+```markdown
+- `Serve` 를 한다면
+  1. {address: "/ws"} 로 `메시지`.`Frames` 해서 {receive: 맥락["receive"], send: 맥락["send"]} 에 쓴다
+  2. {receive: 맥락["receive"], send: 맥락["send"]} 로 `연결`.`Serve` 한다
+```
+
+서버의 보내기는 **부르는 즉시 나간다**. 업무가 트랜잭션 안에서 돌면 커밋하기 전에 나가고, 뒤에 실패해 롤백해도 이미 보낸 메시지는 거둘 수 없다. 쓰기가 확정된 뒤에만 보내야 하는 op는 features에 `transaction: false`를 적고 쓰기 다음 단계에서 보낸다(쓰기마다 곧바로 커밋된다).
 
 features의 `publish`와 `topics`는 프로세스 안 메모리 큐다. 이 문서의 메시지와는 이름도 자리도 따로이고 서로 대조하지 않는다. 받은 메시지를 큐에 넣거나 큐의 메시지를 내보내려면 업무에 적는다.
 
-## 11. 생성되는 서버
+## 11. 생성되는 코드
+
+### 서버
 
 `yongl gen`은 서버 문서(`ws`·`wss`)마다 WebSocket 서버 코드를 만든다. 모든 app이 `backend.ws.port` 하나를 함께 쓴다. `opencli`도 선언한 프로젝트에서는 명령이 `yongol/serve`.`Run`으로 서버를 띄우고, 아니면 `cmd/main.go`가 띄운다.
 
@@ -478,6 +595,27 @@ features의 `publish`와 `topics`는 프로세스 안 메모리 큐다. 이 문�
 | 1009 | 프레임이 `backend.http.body_limit`(기본 8 MiB)보다 크다 |
 | 1011 | 5xx 거절인데 `x-yongol-error`가 없다 |
 
+### 클라이언트
+
+`ws`·`wss` 클라이언트 문서마다 `internal/async/<app>`에 `Frames`와 send 오퍼레이션마다 do 하나를 만들고, receive 오퍼레이션을 업무에 잇는다. 네트워크 코드는 없다. 접속, TLS와 인증서, 프레임 크기 상한, 재접속, 수신 확인은 `custom/pkg`가 맡는다.
+
+`Frames`가 내는 값은 이 패키지를 import하지 않고 쓰는 보통 함수다. 사용자 do의 `Usage`에는 형을 따옴표로 감싸 그대로 적는다.
+
+| 값 | 형 | 하는 일 |
+|---|---|---|
+| `receive` | `func(context.Context, []byte) ([]byte, error)` | 프레임 하나를 6절대로 갈라 스키마로 검증하고 업무를 돌린다. 답이 있으면 correlationId를 옮기고 검증해 부호화한 프레임을, 없으면 nil을 낸다 |
+| `send` | `func(string, map[string]any) ([]byte, error)` | 오퍼레이션 이름과 payload(키는 kebab-case와 적은 이름 모두 된다)로 프레임을 만든다. 업무 밖에서 먼저 보낼 때 쓴다 |
+
+`receive`의 오류는 둘로 나뉜다.
+
+- tangstd `pkg/errors`의 `*ServiceError`: 계약에 없거나 스키마에 맞지 않는 프레임은 400이고, 업무가 거절하면 그 상태다. 4xx면 같은 프레임을 다시 받아도 또 실패한다.
+- 그 밖의 오류: 이쪽의 고장이다. 다시 배달하는 중개자라면 수신 확인을 하지 않는다.
+
+- `receive`는 연결도 순서도 기억하지 않는다. 순서대로 처리하려면 하나씩 부른다.
+- 업무의 `맥락["client"]`는 비어 있고 `current-claim`은 없다. 이 app에는 접속해 온 사람이 없다.
+- 소수점과 지수가 없는 수가 64비트 부호 있는 정수의 범위를 넘으면 서버와 같이 400이다.
+- `Frames`를 부르는 업무는 연결만큼 오래 돌므로 트랜잭션을 열지 않는다. 받은 메시지의 업무는 저마다 연다.
+
 ## 12. 자주 틀리는 것
 
 | 잘못 | 바르게 | 코드 |
@@ -485,7 +623,9 @@ features의 `publish`와 `topics`는 프로세스 안 메모리 큐다. 이 문�
 | `asyncapi: 3.0.0`, `2.6.0` | `asyncapi: 3.1.0` | AAP-006 |
 | 2.x처럼 채널 아래에 `publish`·`subscribe`를 적는다 | 최상위 `operations`에 `action: receive`·`send`로 적는다 | AAV-001 |
 | 오퍼레이션의 `messages`가 `#/components/messages/…`를 가리킨다 | `#/channels/<채널>/messages/<키>` | AAV-002 |
-| 클라이언트가 보내는 메시지를 `action: send`로 적는다 | 이 app이 받으므로 `receive` | (뜻이 뒤집힌다) |
+| 서버 문서에서 클라이언트가 보내는 메시지를 `action: send`로 적는다 | 이 app이 받으므로 `receive` | (뜻이 뒤집힌다) |
+| 접속하는 쪽의 문서에 `protocol: mybroker`처럼 지어낸 이름을 적는다 | 실제 protocol(`wss`)을 적고 `backend.controller`에서 `asyncapi`를 뺀다 | (검사되지 않는다) |
+| 서버를 열면서 `backend.controller`에 `asyncapi`를 빠뜨린다 | `asyncapi`와 `backend.ws`를 선언한다 | AAV-003, MFV-080 |
 | `servers`를 생략한다 | `protocol: ws`나 `wss`인 서버 하나를 적는다 | AAV-003 |
 | `host: wss://a.example/ws` | `host: a.example`, 경로는 채널의 `address` | AAV-003 |
 | `address: relay`, `/ws/{room}`, `/ws/` | `address: /ws`. 방 이름은 payload에 | AAV-007 |

@@ -6,11 +6,12 @@ import "github.com/tangine/tangstd/go/pkg/diagnostic"
 
 // Server is one entry of servers. Security lists alternatives: a
 // connection needs to satisfy one of them, and an empty list means a public
-// server. It stays empty in a client document.
+// server. It stays empty in the
+// document of another broker.
 type Server struct {
 	Key         string
 	Host        string // documentation only; manifest backend.ws.port is the real port
-	Protocol    string // "ws" or "wss" in a server document
+	Protocol    string // "ws" or "wss" when HasMessages
 	Security    []SecurityScheme
 	Pos         diagnostic.Pos // the server key
 	ProtocolPos diagnostic.Pos // the protocol value

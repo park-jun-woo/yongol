@@ -1,0 +1,103 @@
+# worker가 접속하는 바깥 중개자의 계약이다. 물리 경로는 채널의 /ws 하나이고 논리 주제는 payload의 const topic이다.
+asyncapi: 3.1.0
+info: {title: worker, version: "0.1.0"}
+defaultContentType: application/json
+servers:
+  broker:
+    host: broker.example.org:8443
+    protocol: wss
+    security: [{$ref: '#/components/securitySchemes/certificate'}]
+channels:
+  broker:
+    address: /ws
+    messages:
+      workRequested: {$ref: '#/components/messages/workRequested'}
+      workDone: {$ref: '#/components/messages/workDone'}
+      workCanceled: {$ref: '#/components/messages/workCanceled'}
+      workStarted: {$ref: '#/components/messages/workStarted'}
+      accepted: {$ref: '#/components/messages/accepted'}
+      ack: {$ref: '#/components/messages/ack'}
+operations:
+  Work:
+    action: receive
+    channel: {$ref: '#/channels/broker'}
+    messages: [{$ref: '#/channels/broker/messages/workRequested'}]
+    reply:
+      channel: {$ref: '#/channels/broker'}
+      messages: [{$ref: '#/channels/broker/messages/workDone'}]
+  Cancel:
+    action: receive
+    channel: {$ref: '#/channels/broker'}
+    messages: [{$ref: '#/channels/broker/messages/workCanceled'}]
+  Accepted:
+    action: receive
+    channel: {$ref: '#/channels/broker'}
+    messages: [{$ref: '#/channels/broker/messages/accepted'}]
+  Started:
+    action: send
+    channel: {$ref: '#/channels/broker'}
+    messages: [{$ref: '#/channels/broker/messages/workStarted'}]
+  Ack:
+    action: send
+    channel: {$ref: '#/channels/broker'}
+    messages: [{$ref: '#/channels/broker/messages/ack'}]
+components:
+  securitySchemes:
+    certificate: {type: X509}
+  messages:
+    workRequested:
+      correlationId: {location: $message.payload#/id}
+      payload:
+        type: object
+        required: [type, topic, id, subject, payload]
+        properties:
+          type: {const: delivery}
+          topic: {const: work.requested}
+          id: {type: string}
+          subject: {type: string}
+          payload:
+            type: object
+            required: [job_name]
+            properties: {job_name: {type: string, minLength: 1}}
+    workDone:
+      correlationId: {location: $message.payload#/reply_to}
+      payload:
+        type: object
+        required: [type, topic, reply_to, payload]
+        additionalProperties: false
+        properties:
+          type: {const: publish}
+          topic: {const: work.done}
+          reply_to: {type: string}
+          payload:
+            type: object
+            required: [outcome, job]
+            properties:
+              outcome: {type: string, enum: [done, failed]}
+              job: {type: object, required: [job_name], properties: {job_name: {type: string}}}
+    workCanceled:
+      payload:
+        type: object
+        required: [type, topic, id]
+        properties:
+          type: {const: delivery}
+          topic: {const: work.canceled}
+          id: {type: string}
+    workStarted:
+      payload:
+        type: object
+        required: [type, topic, worker_name]
+        properties:
+          type: {const: publish}
+          topic: {const: work.started}
+          worker_name: {type: string, minLength: 1}
+    accepted:
+      payload:
+        type: object
+        required: [type]
+        properties: {type: {const: accepted}}
+    ack:
+      payload:
+        type: object
+        required: [type, id]
+        properties: {type: {const: ack}, id: {type: string}}

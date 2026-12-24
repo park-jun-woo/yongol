@@ -29,7 +29,8 @@ import (
 // its domains, the roles check of its roles; the in-memory queue and its
 // subscriptions when any app's features publishes or subscribes). An app
 // with an AsyncAPI server document adds internal/async and a WebSocket
-// listener. Beside commands or with that listener the servers are the
+// listener, and one with the contract of a WebSocket client the same package
+// without a connection (generateClients). Beside commands or with that listener the servers are the
 // package internal/serve, which a command or cmd/main.go runs
 // (generateEntries). go.mod
 // lists tangine and, when generated code imports it, tangdown, plus replace
@@ -53,7 +54,7 @@ func generateBackend(fs *yongol.Fullstack, backend string) error {
 	if err != nil {
 		return err
 	}
-	ws := len(wsApps(apps)) > 0
+	ws, dials := len(wsApps(apps)) > 0, len(clientApps(apps)) > 0
 	mod := func(tangdown bool) error {
 		replaces := replacesFor(tangdown)
 		// A standard host can also be explicitly referenced by its full module path.
@@ -66,7 +67,7 @@ func generateBackend(fs *yongol.Fullstack, backend string) error {
 		for _, name := range slices.Sorted(maps.Keys(fs.HostModules)) {
 			replaces = append(replaces, replaceData{name, strconv.Quote(fs.HostModules[name])})
 		}
-		if err := renderTemplate("go.mod.tmpl", filepath.Join(backend, "go.mod"), goModData{Module: module, Tangdown: tangdown, Replaces: replaces, CLI: eff.Has(manifest.ControllerOpenCLI), HTTP: api, WS: ws, OIDC: hasOIDC(m)}); err != nil {
+		if err := renderTemplate("go.mod.tmpl", filepath.Join(backend, "go.mod"), goModData{Module: module, Tangdown: tangdown, Replaces: replaces, CLI: eff.Has(manifest.ControllerOpenCLI), HTTP: api, WS: ws, Client: dials, OIDC: hasOIDC(m)}); err != nil {
 			return err
 		}
 		return mergeCustomModules(fs, backend)
@@ -87,7 +88,7 @@ func generateBackend(fs *yongol.Fullstack, backend string) error {
 	if err != nil {
 		return err
 	}
-	if api || db || ws {
+	if api || db || ws || dials {
 		if err := renderTemplate("convert.go.tmpl", filepath.Join(backend, "internal", "convert", "convert.go"), nil); err != nil {
 			return err
 		}
@@ -97,6 +98,9 @@ func generateBackend(fs *yongol.Fullstack, backend string) error {
 	}
 	needsTangdown, err := generateAppFlows(apps, fs.SpecsDir, backend, module, db, writeQueries(fs.Databases))
 	if err != nil {
+		return err
+	}
+	if err := generateClients(backend, module, clientApps(apps), api); err != nil {
 		return err
 	}
 	if err := generateEntries(backend, module, m, eff, apps, db); err != nil {

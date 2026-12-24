@@ -46,8 +46,8 @@ func TestAppOpens(t *testing.T) {
 	if len(fs.ParseDiagnostics) == 0 {
 		t.Error("the broken contract must be reported")
 	}
-	one := manifest.Resolve(&manifest.Manifest{Backend: manifest.Backend{Controller: manifest.ControllerOpenCLI}})
-	if PathMode(one) != features.ModeCLI || PathMode(manifest.Resolve(&manifest.Manifest{})) != features.ModeHTTP {
+	one := &manifest.Manifest{Backend: manifest.Backend{Controller: manifest.ControllerOpenCLI}}
+	if PathMode(one, "") != features.ModeCLI || PathMode(&manifest.Manifest{}, "") != features.ModeHTTP {
 		t.Error("one contract keeps its mode")
 	}
 }

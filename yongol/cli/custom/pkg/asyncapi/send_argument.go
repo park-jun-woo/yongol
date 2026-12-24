@@ -18,6 +18,8 @@ func sendArgument(o *Operation, e tangdown.OpExec, name string) []diagnostic.Dia
 	pos, _ := e.At(e.Exec.Func.Span)
 	i := slices.IndexFunc(e.Exec.Args, func(a ast.DoArg) bool { return a.Name == name })
 	switch {
+	case i < 0 && name == "payload":
+		return []diagnostic.Diagnostic{crossIssue(pos, CodeSend, o.Key, fmt.Sprintf("%s is sent without payload", o.Key), "Write payload: {…}")}
 	case i < 0:
 		return []diagnostic.Diagnostic{crossIssue(pos, CodeSend, o.Key, fmt.Sprintf("%s is sent without %s", o.Key, name), "Write {to: <connection id>, payload: {…}}")}
 	case name != "payload" || e.Exec.Args[i].Kind == ast.CtxArg:

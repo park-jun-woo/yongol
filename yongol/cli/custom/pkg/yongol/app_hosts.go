@@ -9,10 +9,10 @@ import (
 )
 
 // Hosts returns the Go packages the TANGDOWN documents of a may call:
-// shared (Fullstack.Custom) and, when the app has an AsyncAPI server
-// document, its own built-in package yongol/async.
+// shared (Fullstack.Custom) and, when the app has an AsyncAPI
+// document of ws or wss, its own built-in package yongol/async.
 func (a *App) Hosts(shared []custom.Package) []custom.Package {
-	if a.AsyncAPI == nil || !a.AsyncAPI.IsServer() {
+	if !a.AsyncAPI.HasMessages() {
 		return shared
 	}
 	return append(slices.Clone(shared), asyncHost(a.AsyncAPI))

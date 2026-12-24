@@ -41,6 +41,8 @@ import (
 {{- if .Serves}}
 	"{{.Module}}/internal/serve"
 	handlers "{{.Module}}/internal/service"
+{{- else if .Dials}}
+	_ "{{.Module}}/internal/service"
 {{- end}}
 {{- range $path, $alias := .Imports}}
 	{{$alias}} {{printf "%q" $path}}

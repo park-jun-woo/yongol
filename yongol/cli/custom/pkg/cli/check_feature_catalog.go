@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 
 	"github.com/park-jun-woo/yongol/pkg/features"
-	"github.com/park-jun-woo/yongol/pkg/manifest"
 	"github.com/park-jun-woo/yongol/pkg/yongol"
 	"github.com/tangine/tangstd/go/pkg/diagnostic"
 )
@@ -22,7 +21,7 @@ func checkFeatureCatalog(path string, isDir bool) []diagnostic.Diagnostic {
 		if app == "" {
 			return features.Check(doc)
 		}
-		doc.Mode = yongol.PathMode(manifest.Resolve(specsManifest(filepath.Dir(app))))
+		doc.Mode = yongol.PathMode(specsManifest(filepath.Dir(app)), app)
 		return checkFeatureDoc(app, doc)
 	})
 }

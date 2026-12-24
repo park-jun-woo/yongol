@@ -10,9 +10,10 @@ import (
 type reader struct {
 	file     string
 	data     []byte
+	dials    bool // a ws or wss server is one the app connects to (ParseClientFile)
 	root     *yaml.Node
 	doc      *Document
-	messages map[string]*Message // components.messages of a server document
+	messages map[string]*Message // components.messages of a ws or wss document
 	inline   []*Message          // messages written inside a channel
 	diags    []diagnostic.Diagnostic
 }

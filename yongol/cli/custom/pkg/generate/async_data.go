@@ -3,9 +3,11 @@
 package generate
 
 // asyncData fills templates/async_app.go.tmpl, one package per app. The
-// shared runtime (the other async templates) reads only Module.
+// shared runtime (the other async templates) reads only
+// Module and Dials.
 type asyncData struct {
 	Module   string // manifest backend.module
+	Dials    bool   // the app is a client of the channels, not their server
 	App      string // the app's folder
 	Pkg      string // its Go package name (appPkg)
 	Channels []asyncChannelData

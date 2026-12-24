@@ -16,10 +16,14 @@ func sendFindings(doc *Document, execs []tangdown.OpExec) []diagnostic.Diagnosti
 	}
 	var out []diagnostic.Diagnostic
 	for _, e := range execs {
-		if o := sends[e.Exec.Func.Name]; o != nil {
-			out = append(out, sendArgument(o, e, "to")...)
-			out = append(out, sendArgument(o, e, "payload")...)
+		o := sends[e.Exec.Func.Name]
+		if o == nil {
+			continue
 		}
+		if doc.IsServer() { // a client has one connection, and its own code writes to it
+			out = append(out, sendArgument(o, e, "to")...)
+		}
+		out = append(out, sendArgument(o, e, "payload")...)
 	}
 	return out
 }

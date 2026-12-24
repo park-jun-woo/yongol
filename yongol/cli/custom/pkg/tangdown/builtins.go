@@ -15,9 +15,9 @@ const pathModel = "yongol/model"
 const PathServe = "yongol/serve"
 
 // PathAsync is the reference path of the yongol built-in host package of
-// an app's AsyncAPI WebSocket server: one do per send operation of its
-// document. Every app has its own; an app without a server document has
-// none.
+// an app's AsyncAPI document of ws or wss: one do per send operation, and
+// in a client Frames, which gives the functions its frames pass through.
+// Every app has its own; an app without such a document has none.
 const PathAsync = "yongol/async"
 
 // PathAPIKey is the reference path of the yongol built-in host package

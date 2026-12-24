@@ -5,15 +5,15 @@ package asyncapi
 import "github.com/tangine/tangstd/go/pkg/diagnostic"
 
 // Document is one AsyncAPI document that yielded no diagnostics. Servers,
-// Channels and Operations keep the order of the file. A client document
-// (RoleClient) is checked only as far as its references: its messages carry
+// Channels and Operations keep the order of the file. The document of a
+// broker other than ws and wss (RoleClient) is checked only as far as its references: its messages carry
 // no Payload and no CorrelationID, and no channel has Frames.
 type Document struct {
 	Path       string
 	Version    string // the asyncapi field, always 3.1.0
 	Info       Info
 	Role       Role
-	Servers    []Server // exactly one when Role is RoleServer
+	Servers    []Server // exactly one when HasMessages
 	Channels   []*Channel
 	Operations []*Operation
 	Pos        diagnostic.Pos // start of the document
