@@ -4,8 +4,6 @@ package main
 
 import (
 	"context"
-    "bytes"
-    "io"
     "mime"
     {{if .Policy.CSRF}}"crypto/rand"{{end}}
 {{- if .TLS}}
@@ -52,6 +50,9 @@ import (
 {{- if .DB}}
 	"{{.Module}}/internal/model"
 {{- end}}
+{{- if and .Auth .Auth.OwnKeys}}
+	"{{.Module}}/internal/apikey"
+{{- end}}
 {{- if and .Auth .Auth.MFA}}
 	"{{.Module}}/internal/mfa"
 {{- end}}
@@ -96,8 +97,7 @@ func main() {
 
 {{template "engine" .}}
 
-	// One route group per app (manifest <app>.route_prefix). The strict
-	// middlewares wrap in reverse order: the last listed runs first.
+	// One route group per app (manifest <app>.route_prefix).
 	server := &service.Server{}
 {{- template "routes" .}}
 {{- if .Queue}}

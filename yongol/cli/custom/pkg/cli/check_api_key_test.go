@@ -18,6 +18,8 @@ func TestCheckAPIKey(t *testing.T) {
 		block                = "    api_key: {prefix: shop_, table: api_keys}\n"
 		either               = "[{bearerAuth: []}, {apiKey: [\"keys:read\"]}]"
 		claim                = `맥락["current-claim"]["id"]`
+		header               = "{type: apiKey, in: header, name: X-API-Key}"
+		who                  = "shop/services/account/WhoAmI.md"
 	)
 	good := maps.Clone(apiKeySpecs)
 	noSchema := []string{"dbs/main/users.sql", keys, "dbs/main/models/account/api_keys.sql", sqlc}
@@ -38,6 +40,9 @@ func TestCheckAPIKey(t *testing.T) {
 		{"key claims with the scheme", []string{"shop/services/account/WhoAmI.md", claim, `맥락["current-claim"]["api-key-id"]`}, nil, "", ""},
 		{"no block", []string{man, block, ""}, nil, "YGV-034", "yongol/apikey"},
 		{"no block, no reference", []string{man, block, "", api, either, "[{bearerAuth: [], apiKey: []}]", issue, issueSteps, plainSteps}, noSchema, "", ""},
+		{"bearer keys", []string{api, header, "{type: http, scheme: bearer, bearerFormat: shop_}", who, claim, `맥락["current-claim"]["api-key-id"]`}, nil, "", ""},
+		{"bearer keys of another prefix", []string{api, header, "{type: http, scheme: bearer, bearerFormat: own_}"}, nil, "OAMFV-001", "own_"},
+		{"bearer keys without the block", []string{man, block, "", api, header, "{type: http, scheme: bearer, bearerFormat: own_}", who, claim, `맥락["current-claim"]["api-key-id"]`, issue, issueSteps, plainSteps}, noSchema, "", ""},
 	} {
 		specs := editedSpecs(t, good, c.edit)
 		if slices.Contains(c.drop, keys) {

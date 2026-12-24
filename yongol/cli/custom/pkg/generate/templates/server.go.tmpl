@@ -96,9 +96,33 @@ func requestMaps(request any) (map[string]any, map[string]any, error) {
 	for k,v:=range obj {
 		if k!="Body" && k!="Params" { req[convert.KebabName(k)] = v }
 	}
-	kreq, _ := convert.Kebab(req)
-	kquery, _ := convert.Kebab(query)
-	return kreq.(map[string]any), kquery.(map[string]any), nil
+	kebabKeys(req)
+	kebabKeys(query)
+	return req, query, nil
+}
+
+// kebabKeys renames the keys of the objects in v in place: a request may be
+// large, and convert.Kebab makes two more copies of it.
+func kebabKeys(v any) {
+	switch x := v.(type) {
+	case map[string]any:
+		var renamed []string
+		for k, e := range x {
+			kebabKeys(e)
+			if convert.KebabName(k) != k {
+				renamed = append(renamed, k)
+			}
+		}
+		for _, k := range renamed {
+			e := x[k]
+			delete(x, k)
+			x[convert.KebabName(k)] = e
+		}
+	case []any:
+		for _, e := range x {
+			kebabKeys(e)
+		}
+	}
 }
 
 {{template "run-flow"}}

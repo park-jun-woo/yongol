@@ -6,11 +6,16 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+{{- if .Bearer}}
+	"strings"
+{{- end}}
 
 	"github.com/gin-gonic/gin"
 
 	"{{.Module}}/internal/apikey"
+{{- if .Query}}
 	_ "{{.Module}}/internal/model" // sets apikey.Lookup
+{{- end}}
 )
 
 // keyOp is how an operation takes API keys: the header, the alternatives
@@ -43,16 +48,41 @@ var keyRoutes = map[string]string{
 // never by a cookie, so it needs no CSRF token.
 func HasKey(c *gin.Context) bool {
 	header, ok := keyRoutes[c.Request.Method+" "+c.FullPath()]
+{{- if .Bearer}}
+	return ok && len(presentedKeys(c.Request, header)) > 0
+{{- else}}
 	return ok && len(c.Request.Header.Values(header)) > 0
+{{- end}}
 }
 {{- end}}
 
-// APIKey reads the API key of r from header. presented says that the
+{{if .Bearer}}const keyPrefix = {{printf "%q" .Prefix}}
+
+// presentedKeys returns the values of the key header of r. In
+// Authorization a key is a bearer token that starts with the key prefix;
+// beside another value of that header it stays more than one.
+func presentedKeys(r *http.Request, header string) []string {
+	values := r.Header.Values(header)
+	if header != "Authorization" {
+		return values
+	}
+	isKey := func(v string) bool { return strings.HasPrefix(v, "Bearer "+keyPrefix) }
+	if !slices.ContainsFunc(values, isKey) {
+		return nil
+	}
+	keys := make([]string, len(values))
+	for i, v := range values {
+		keys[i] = strings.TrimPrefix(v, "Bearer ")
+	}
+	return keys
+}
+
+{{end}}// APIKey reads the API key of r from header. presented says that the
 // header is there; valid that it holds one key that is known, not revoked
 // and not expired, whose current-claim is claims. An error is a failure of
 // the store.
 func APIKey(r *http.Request, header string) (claims map[string]any, presented, valid bool, err error) {
-	values := r.Header.Values(header)
+	values := {{if .Bearer}}presentedKeys(r, header){{else}}r.Header.Values(header){{end}}
 	if len(values) == 0 {
 		return nil, false, false, nil
 	}
@@ -73,7 +103,7 @@ func judgeKey(c *gin.Context, op keyOp) (claims map[string]any, done bool) {
 	switch {
 	case err != nil:
 		slog.Error("API key", "err", err)
-		c.AbortWithStatus(http.StatusServiceUnavailable)
+		c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{"code": "service_unavailable", "error": "Service unavailable"})
 	case !presented && op.token:
 		return nil, false
 	case !valid:

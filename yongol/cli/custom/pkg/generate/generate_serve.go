@@ -6,7 +6,7 @@ import "path/filepath"
 
 // generateServe writes internal/serve, the reference yongol/serve:
 // serve.go (Funcs, Init, Run and its lifecycle); with an HTTP server,
-// http.go and validate_request.go; with a WebSocket server, ws.go; tls.go
+// http.go, validate_request.go and request_body.go; with a WebSocket server, ws.go; tls.go
 // when a listener speaks TLS. The assembly comes from the same template
 // parts as cmd/main.go (server_parts.go.tmpl).
 func generateServe(backend string, d mainData) error {
@@ -30,5 +30,5 @@ func generateServe(backend string, d mainData) error {
 	if err := renderTemplate("serve_http.go.tmpl", filepath.Join(dir, "http.go"), d); err != nil {
 		return err
 	}
-	return renderTemplate("validate_request.go.tmpl", filepath.Join(dir, "validate_request.go"), "serve")
+	return generateRequests(dir, "serve", d.Policy)
 }

@@ -657,14 +657,17 @@
   summary: operation security uses API keys in a way the generated server does not (manifest backend.auth.api_key)
   explain: |
     With backend.auth.api_key in manifest.yaml, a scheme of type apiKey in a
-    header other than Authorization takes an issued API key. The security
+    header other than Authorization takes an issued API key. With or without
+    it, so does a scheme {type: http, scheme: bearer} whose bearerFormat is
+    the prefix of the keys, such as shop_. A project has one prefix: every
+    such scheme and the block write the same. The security
     list of an operation is a list of alternatives and one of them is
     enough. A key stands alone in its alternative: requiring it together
     with another scheme, or reading keys from two headers in one operation,
     is not generated. Nor is a key read from the query, from Authorization
     or from a name no header can have: such a scheme would open nothing.
     A scheme in: cookie describes the session cookie and is not judged.
-    Without the block nothing is judged.
+    Without the block only operations that take bearer keys are judged.
   example:
     bad: |
       openapi: 3.1.0

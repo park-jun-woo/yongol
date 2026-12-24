@@ -1,5 +1,5 @@
 //ff:func feature=openapi type=rule control=iteration dimension=2
-//ff:what CheckManifest — manifest에 backend.auth.api_key가 있으면 operation마다 생성 서버가 키를 받을 수 있는 보안 요구인지 본다(OAMFV-001)
+//ff:what CheckManifest — manifest에 backend.auth.api_key가 있거나 operation이 Bearer 키를 받으면 operation마다 생성 서버가 키를 받을 수 있는 보안 요구인지 본다(OAMFV-001)
 package openapi
 
 import (
@@ -13,18 +13,32 @@ import (
 // CheckManifest compares the security of every operation of doc with
 // backend.auth.api_key of m (keyProblem, OAMFV-001). Without that block an
 // apiKey scheme opens nothing to keys, the generated server asks for the
-// token as before, and nothing is judged. The diagnostics are at the
-// operationId.
+// token as before, and only an operation that takes bearer keys is judged:
+// a user package looks those up. The diagnostics are at the operationId.
 func CheckManifest(doc *Document, m *manifest.Manifest) []diagnostic.Diagnostic {
-	if doc == nil || doc.T == nil || m.APIKeys() == nil {
+	if doc == nil || doc.T == nil {
 		return nil
 	}
 	src := readSource(doc.File)
+	prefix := ""
+	if m.APIKeys() != nil {
+		prefix = m.APIKeys().Prefix
+	}
 	var out []diagnostic.Diagnostic
 	for _, key := range pathKeys(doc.T) {
 		ops := doc.T.Paths.Value(key).Operations()
 		for _, method := range slices.Sorted(maps.Keys(ops)) {
+			keys := BearerKeys(doc.T, ops[method])
+			if m.APIKeys() == nil && len(keys) == 0 {
+				continue
+			}
+			if prefix == "" && len(keys) > 0 {
+				prefix = keys[0]
+			}
 			msg, advice := keyProblem(KeyUseOf(doc.T, ops[method]))
+			if msg == "" {
+				msg, advice = bearerKeyProblem(keys, prefix)
+			}
 			if msg == "" {
 				continue
 			}

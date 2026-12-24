@@ -11,7 +11,8 @@ import (
 )
 
 // checkAuthPackages refuses a user package internal/oidc beside
-// backend.auth.oidc and internal/apikey beside backend.auth.api_key: both
+// backend.auth.oidc and internal/apikey beside backend.auth.api_key or an
+// operation that takes API keys as bearer tokens: both
 // would be one package of the backend. Without the block the user package
 // is copied as any other. refuseMFA does the same for internal/mfa.
 func checkAuthPackages(fs *yongol.Fullstack) error {
@@ -24,7 +25,7 @@ func checkAuthPackages(fs *yongol.Fullstack) error {
 		on          bool
 	}{
 		{"backend.auth.oidc", "internal/oidc", hasOIDC(m)},
-		{"backend.auth.api_key", "internal/apikey", m.APIKeys() != nil},
+		{"backend.auth.api_key or a bearer key scheme", "internal/apikey", m.APIKeys() != nil || hasBearerKeys(fs)},
 	} {
 		if g.on && slices.ContainsFunc(fs.Custom, func(p custom.Package) bool { return p.Path == g.path }) {
 			return fmt.Errorf("%s generates the package %s, but the user package %[2]s exists; rename the user package", g.block, g.path)

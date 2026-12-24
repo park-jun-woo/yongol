@@ -64,9 +64,11 @@ WebSocket 서버는 `backend.ws.port`에 HTTP 서버와 따로 연다. `backend.
 
 | 블록 | 하는 일 | TANGDOWN 내장 참조 |
 |---|---|---|
-| `api_key` | 계약에 API 키 스킴을 선언한 곳에서 키 헤더를 받는다. DB에는 해시만 둔다 | `yongol/apikey` |
+| `api_key` | 계약에 API 키 스킴을 선언한 곳에서 키를 받는다(키 헤더, 또는 접두어로 가르는 `Authorization: Bearer`). DB에는 해시만 둔다 | `yongol/apikey` |
 | `oidc` | OpenID Connect 제공자 하나로 로그인한다. 허용 이메일 목록이 비면 모두 거절한다 | `yongol/oidc` |
 | `mfa` | 인증 앱(TOTP)으로 2단계 로그인을 한다. 필요한 표와 쿼리는 문법서에 있다 | `yongol/mfa` |
+
+생성한 HTTP 서버는 횟수 제한과 인증을 마친 뒤에 본문을 읽고 검증한다. 인증이 없는 요청은 형식이 틀려도 401이다. 본문을 읽고 푸는 데 쓰는 메모리는 `backend.http.body_limit`에서 정한 자리를 나눠 쓰고, 자리가 없으면 503으로 답한다. 순서는 `yongl openapi grammar`의 "요청을 처리하는 순서"에 있다. 키를 담는 표를 프로젝트가 따로 갖고 있으면 `api_key` 블록 없이 조회 함수만 넣을 수 있다(`yongl manifest grammar`의 "프로젝트가 찾는 키").
 
 생성 과정에서 사용자 Go 코드와 Hurl 시험을 복사하고 생성한 백엔드에서 `go mod tidy`를 실행한다.
 

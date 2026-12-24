@@ -12,8 +12,9 @@ import (
 // roles check) when auth is set, mfa.go (the token types) with two-factor
 // login, rate_limit.go when rate limits are
 // declared and host.go (the app host check, a gin middleware) when hosts
-// says an app declares domains. auth and rate limits are oapi-codegen
-// strict middlewares.
+// says an app declares domains. auth and rate limits have the type of
+// oapi-codegen strict middlewares; validateRequest runs them before the
+// body is read.
 func generateMiddleware(backend, module string, auth *authData, limits []rateData, hosts bool) error {
 	dir := filepath.Join(backend, "internal", "middleware")
 	if hosts {

@@ -7,7 +7,8 @@ import "path/filepath"
 // generateAPIKey writes what manifest backend.auth.api_key adds:
 // internal/apikey (the reference yongol/apikey, and the form and hash of a
 // key), the lookup in internal/model and the check of a request in
-// internal/middleware. Without the block (nil) it writes nothing.
+// internal/middleware. Without a query a user package looks keys up and
+// internal/model gets nothing. Without keys (nil) it writes nothing.
 func generateAPIKey(backend string, d *apiKeyData) error {
 	if d == nil {
 		return nil
@@ -15,8 +16,10 @@ func generateAPIKey(backend string, d *apiKeyData) error {
 	if err := renderTemplate("api_key.go.tmpl", filepath.Join(backend, "internal", "apikey", "apikey.go"), d); err != nil {
 		return err
 	}
-	if err := renderTemplate("api_key_model.go.tmpl", filepath.Join(backend, "internal", "model", "api_key.go"), d); err != nil {
-		return err
+	if d.Query != "" {
+		if err := renderTemplate("api_key_model.go.tmpl", filepath.Join(backend, "internal", "model", "api_key.go"), d); err != nil {
+			return err
+		}
 	}
 	return renderTemplate("api_key_middleware.go.tmpl", filepath.Join(backend, "internal", "middleware", "api_key.go"), d)
 }

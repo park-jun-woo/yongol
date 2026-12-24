@@ -19,7 +19,7 @@ each template; it writes nothing by itself. */ -}}
         CookieAttrs:auth.CookieAttrs{AccessName:{{printf "%q" .Policy.Access}}, RefreshName:{{printf "%q" .Policy.Refresh}}, SameSite:http.SameSite({{.Policy.SameSite}})},
 	}){{end}}
 
-{{- /* needs os, errors, fail and auth-config; oidc with .Auth.OIDC, mfa with .Auth.MFA */ -}}
+{{- /* needs os, errors, fail and auth-config; oidc with .Auth.OIDC, mfa with .Auth.MFA, apikey with .Auth.OwnKeys */ -}}
 {{define "auth"}}	if len(os.Getenv("{{.Auth.SecretEnv}}")) < 32 {
 		fail("auth", errors.New("{{.Auth.SecretEnv}} must be set to at least 32 characters"))
 	}
@@ -31,6 +31,11 @@ each template; it writes nothing by itself. */ -}}
 {{- if .Auth.MFA}}
 	if err := mfa.Ready(); err != nil {
 		fail("mfa", err)
+	}
+{{- end}}
+{{- if .Auth.OwnKeys}}
+	if apikey.Lookup == nil {
+		fail("api key", errors.New("no user package has set apikey.Lookup (in its init)"))
 	}
 {{- end}}
 {{template "auth-config" .}}{{end}}
@@ -79,8 +84,8 @@ func recovery() gin.HandlerFunc {
 {{- if .Hosts}}
 		g.Use(middleware.Hosts({{.Hosts}}))
 {{- end}}
-        g.Use(validateRequest(api{{.Pkg}}.GetSwagger, {{printf "%q" .Prefix}}))
-		api{{.Pkg}}.RegisterHandlers(g, api{{.Pkg}}.NewStrictHandler(server, []api{{.Pkg}}.StrictMiddlewareFunc{
+		// Before the body is read: the last listed runs first.
+		g.Use(validateRequest(api{{.Pkg}}.GetSwagger, {{printf "%q" .Prefix}},
 {{- if .Roles}}
 			middleware.AppRoles({{.Roles}}),
 {{- end}}
@@ -90,7 +95,8 @@ func recovery() gin.HandlerFunc {
 {{- if $.RateLimits}}
 			middleware.RateLimit(),
 {{- end}}
-		}))
+		))
+		api{{.Pkg}}.RegisterHandlers(g, api{{.Pkg}}.NewStrictHandler(server, nil))
 	}
 {{- end}}{{end}}
 
@@ -215,28 +221,22 @@ func browserPolicy(c *gin.Context){
  c.Next()
 }
 
-// Reject oversized requests before decoding or dispatching to a service.
-// For unknown lengths verify EOF even when a decoder would stop early.
-func limitBody(c *gin.Context, operation string)bool{
+// bodyLimit is the largest body the operation takes, a multipart one or another.
+func bodyLimit(c *gin.Context, operation string)int64{
  limits:=[2]int64{ {{.Policy.Body}}, {{.Policy.Multipart}} }
  {{if .Policy.Overrides}}
  overrides:={{printf "%#v" .Policy.Overrides}}
  if o,ok:=overrides[operation];ok{limits=o}
  {{end}}
- n:=limits[0]
  typ,_,_:=mime.ParseMediaType(c.Request.Header.Get("Content-Type"))
- if strings.HasPrefix(typ,"multipart/"){n=limits[1]}
+ if strings.HasPrefix(typ,"multipart/"){return limits[1]}
+ return limits[0]
+}
+
+// Reject oversized requests before decoding or dispatching to a service,
+// at once when the length is known. The body is read here, to its end.
+func limitBody(c *gin.Context, operation string)bool{
+ n:=bodyLimit(c,operation)
  if c.Request.ContentLength>n{c.AbortWithStatus(http.StatusRequestEntityTooLarge);return false}
- c.Request.Body=http.MaxBytesReader(c.Writer,c.Request.Body,n)
- if c.Request.ContentLength<0{
- b,err:=io.ReadAll(c.Request.Body)
- c.Request.Body.Close()
- if err!=nil{
- var maxErr *http.MaxBytesError
- if errors.As(err,&maxErr){c.AbortWithStatus(http.StatusRequestEntityTooLarge)}else{c.AbortWithStatus(http.StatusBadRequest)}
- return false
- }
- c.Request.Body=io.NopCloser(bytes.NewReader(b))
- }
- return true
+ return takeBody(c,n)
 }{{end}}

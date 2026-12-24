@@ -3,13 +3,15 @@
 package generate
 
 // apiKeyData fills the templates of the API keys (manifest
-// backend.auth.api_key): the key prefix, the lookup query (apiKeyQuery),
-// the operations that take a key, and, when the HTTP server checks CSRF
-// tokens, their routes.
+// backend.auth.api_key): the key prefix, the lookup query (apiKeyQuery;
+// empty without the block, when a user package looks keys up), the
+// operations that take a key, and, when the HTTP server checks CSRF tokens,
+// their routes. Bearer says that an operation takes keys as bearer tokens.
 type apiKeyData struct {
 	Module string
 	Prefix string
 	Query  string
 	Ops    []keyOpData
 	Routes []keyRouteData
+	Bearer bool
 }

@@ -1,0 +1,301 @@
+package serve
+
+import (
+	"bufio"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/tangine/tangauth/go/pkg/auth"
+	"github.com/tangine/tangine/go/pkg/tangine"
+
+	apidoor "example.org/demo/internal/api/door"
+	apistaff "example.org/demo/internal/api/staff"
+	"example.org/demo/internal/apikey"
+)
+
+// stub is the operations: each answers its name, the claims it saw and the
+// name in its body.
+type stub struct{ wait chan struct{} }
+
+func say(ctx context.Context, op string, name string) {
+	c := ctx.(*gin.Context)
+	claims, _ := c.Get("current-claim")
+	m, _ := claims.(map[string]any)
+	id, _ := m["id"].(string)
+	key, _ := m["api-key-id"].(string)
+	c.String(200, op+" "+id+" "+key+" "+name)
+}
+
+func (s stub) Login(ctx context.Context, r apidoor.LoginRequestObject) (apidoor.LoginResponseObject, error) {
+	say(ctx, "Login", r.Body.Name)
+	return nil, nil
+}
+func (s stub) Few(ctx context.Context, r apidoor.FewRequestObject) (apidoor.FewResponseObject, error) {
+	say(ctx, "Few", r.Body.Name)
+	return nil, nil
+}
+func (s stub) Small(ctx context.Context, r apidoor.SmallRequestObject) (apidoor.SmallResponseObject, error) {
+	say(ctx, "Small", r.Body.Name)
+	return nil, nil
+}
+func (s stub) Me(ctx context.Context, r apidoor.MeRequestObject) (apidoor.MeResponseObject, error) {
+	say(ctx, "Me", r.Body.Name)
+	return nil, nil
+}
+func (s stub) Keyed(ctx context.Context, r apidoor.KeyedRequestObject) (apidoor.KeyedResponseObject, error) {
+	say(ctx, "Keyed", r.Body.Name)
+	return nil, nil
+}
+func (s stub) Scoped(ctx context.Context, r apidoor.ScopedRequestObject) (apidoor.ScopedResponseObject, error) {
+	say(ctx, "Scoped", r.Body.Name)
+	return nil, nil
+}
+func (s stub) Both(ctx context.Context, r apidoor.BothRequestObject) (apidoor.BothResponseObject, error) {
+	say(ctx, "Both", r.Body.Name)
+	return nil, nil
+}
+func (s stub) Fixed(ctx context.Context, r apidoor.FixedRequestObject) (apidoor.FixedResponseObject, error) {
+	say(ctx, "Fixed", r.Body.Name)
+	return nil, nil
+}
+func (s stub) Wait(ctx context.Context, r apidoor.WaitRequestObject) (apidoor.WaitResponseObject, error) {
+	<-s.wait
+	say(ctx, "Wait", "")
+	return nil, nil
+}
+func (s stub) StaffPost(ctx context.Context, r apistaff.StaffPostRequestObject) (apistaff.StaffPostResponseObject, error) {
+	say(ctx, "StaffPost", r.Body.Name)
+	return nil, nil
+}
+
+// recorded is a body that knows whether it was read.
+type recorded struct {
+	io.Reader
+	read int
+}
+
+func (r *recorded) Read(p []byte) (int, error) {
+	n, err := r.Reader.Read(p)
+	r.read += max(n, 1)
+	return n, err
+}
+func (r *recorded) Close() error { return nil }
+
+const (
+	goodKey = "tmk1_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	downKey = "tmk1_BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA"
+	goneKey = "tmk1_CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA"
+)
+
+var lookups atomic.Int64
+
+func prepare(t *testing.T) (staff, user string) {
+	t.Helper()
+	gin.SetMode(gin.ReleaseMode)
+	gin.DefaultWriter = io.Discard
+	t.Setenv("JWT_SECRET", "0123456789abcdef0123456789abcdef")
+	auth.Configure(auth.Config{SecretEnv: "JWT_SECRET", AccessTTL: time.Hour, RefreshTTL: time.Hour, SessionTTL: time.Hour, Mode: "hybrid", CookieAttrs: auth.CookieAttrs{AccessName: "access", RefreshName: "refresh"}})
+	hash := func(key string) string { s := sha256.Sum256([]byte(key)); return hex.EncodeToString(s[:]) }
+	apikey.Lookup = func(_ context.Context, h string) (map[string]any, error) {
+		lookups.Add(1)
+		switch h {
+		case hash(goodKey):
+			return map[string]any{"api-key-id": "k1", "scopes": []string{"read"}}, nil
+		case hash(downKey):
+			return nil, errors.New("store is down")
+		}
+		return nil, nil
+	}
+	sign := func(role string) string {
+		ctx := tangine.NewContext()
+		if err := auth.IssueToken(ctx, tangine.Backing{tangine.InSpec{Name: "claims", Value: map[string]any{"id": "u1", "role": role}}, tangine.OutSpec{Name: "access-token", Path: []string{"token"}}}); err != nil {
+			t.Fatal(err)
+		}
+		v, _ := ctx.Get("token")
+		return v.(string)
+	}
+	return sign("staff"), sign("user")
+}
+
+func TestOrder(t *testing.T) {
+	staff, user := prepare(t)
+	h := httpServer(stub{}).Handler
+	const good, bad = `{"name":"n"}`, `{"name":`
+	csrf := map[string]string{"X-CSRF-Token": "t", "Cookie": "__Host-csrf=t"}
+	bearer := func(values ...string) http.Header {
+		h := http.Header{}
+		for k, v := range csrf {
+			h.Set(k, v)
+		}
+		for _, v := range values {
+			h.Add("Authorization", v)
+		}
+		return h
+	}
+	for _, tc := range []struct {
+		name, path string
+		header     http.Header
+		body       string
+		status     int
+		read       bool // whether the body may have been read
+		answer     string
+	}{
+		{"no token, malformed", "/me", bearer(), bad, 401, false, ""},
+		{"bad token", "/me", bearer("Bearer x.y.z"), good, 401, false, ""},
+		{"token", "/me", bearer("Bearer " + user), good, 200, true, "Me u1  n"},
+		{"token, malformed", "/me", bearer("Bearer " + user), bad, 400, true, ""},
+		{"token, does not match", "/me", bearer("Bearer " + user), `{"name":1}`, 400, true, ""},
+		{"cookie", "/me", http.Header{"X-Csrf-Token": {"t"}, "Cookie": {"__Host-csrf=t; access=" + user}}, good, 200, true, "Me u1  n"},
+		{"cookie without CSRF token", "/me", http.Header{"Cookie": {"access=" + user}}, good, 403, false, ""},
+		{"key for a token", "/me", bearer("Bearer " + goodKey), good, 401, false, ""},
+		{"no key", "/keys", bearer(), good, 401, false, ""},
+		{"token for a key", "/keys", bearer("Bearer " + user), good, 401, false, ""},
+		{"key", "/keys", http.Header{"Authorization": {"Bearer " + goodKey}}, good, 200, true, "Keyed  k1 n"},
+		{"key, malformed", "/keys", bearer("Bearer " + goodKey), bad, 400, true, ""},
+		{"unknown key", "/keys", bearer("Bearer " + goneKey), good, 401, false, ""},
+		{"key without scheme", "/keys", bearer(goodKey), good, 401, false, ""},
+		{"two keys", "/keys", bearer("Bearer "+goodKey, "Bearer "+goodKey), good, 401, false, ""},
+		{"store down", "/keys", bearer("Bearer " + downKey), good, 503, false, ""},
+		{"key without the scope", "/scoped", bearer("Bearer " + goodKey), good, 403, false, ""},
+		{"both: token", "/both/1", bearer("Bearer " + user), good, 200, true, "Both u1  n"},
+		{"both: key", "/both/1", http.Header{"Authorization": {"Bearer " + goodKey}}, good, 200, true, "Both  k1 n"},
+		{"both: bad key beside a cookie", "/both/1", http.Header{"Authorization": {"Bearer " + goneKey}, "Cookie": {"__Host-csrf=t; access=" + user}, "X-Csrf-Token": {"t"}}, good, 401, false, ""},
+		{"both: a token and a key", "/both/1", bearer("Bearer "+user, "Bearer "+goodKey), good, 401, false, ""},
+		{"both: nothing", "/both/1", bearer(), good, 401, false, ""},
+		{"a fixed path beside a parameter", "/both/fixed", bearer(), good, 200, true, "Fixed   n"},
+		{"role", "/staff/post", bearer("Bearer " + staff), good, 200, true, "StaffPost u1  n"},
+		{"other role", "/staff/post", bearer("Bearer " + user), good, 403, false, ""},
+		{"public", "/login", bearer(), good, 200, true, "Login   n"},
+		{"public, malformed", "/login", bearer(), bad, 400, true, ""},
+		{"public, too large", "/small", bearer(), `{"name":"` + strings.Repeat("n", 40) + `"}`, 413, false, ""},
+		{"rate: first, no token", "/few", bearer(), good, 401, false, ""},
+		{"rate: second", "/few", bearer("Bearer " + user), good, 429, false, ""},
+	} {
+		body := &recorded{Reader: strings.NewReader(tc.body)}
+		r := httptest.NewRequest("POST", tc.path, body)
+		r.Header, r.ContentLength = tc.header.Clone(), int64(len(tc.body))
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != tc.status || body.read > 0 && !tc.read || tc.answer != "" && w.Body.String() != tc.answer {
+			t.Errorf("%s: %d %q, read %d", tc.name, w.Code, w.Body, body.read)
+		}
+	}
+	if rawBodies.free != rawBodies.size || bodyValues.free != bodyValues.size {
+		t.Error("room was not given back", rawBodies.free, bodyValues.free)
+	}
+	lookups.Store(0)
+	for key, ok := range map[string]bool{
+		goodKey: true, goodKey[:47]: false, goodKey + "A": false, "tmk1_" + strings.Repeat("A", 42) + "B": false, "tmk1_" + strings.Repeat("A", 42) + "+": false,
+		"tmk1_" + strings.Repeat("0", 64): true, "tmk1_" + strings.Repeat("F", 64): false, "tmk1_": false, "tmk2_" + goodKey[5:]: false, goodKey[:20] + "\n" + goodKey[21:]: false,
+	} {
+		if _, got := apikey.Hash(key); got != ok {
+			t.Errorf("form of %q: %v", key, got)
+		}
+	}
+}
+
+func TestOneLookup(t *testing.T) {
+	prepare(t)
+	h := httpServer(stub{}).Handler
+	for key, want := range map[string]int64{goodKey: 1, goneKey: 1, goodKey[:47]: 0} {
+		lookups.Store(0)
+		r := httptest.NewRequest("POST", "/keys", strings.NewReader(`{"name":"n"}`))
+		r.Header.Set("Authorization", "Bearer "+key)
+		r.Header.Set("Content-Type", "application/json")
+		h.ServeHTTP(httptest.NewRecorder(), r)
+		if lookups.Load() != want {
+			t.Errorf("%d lookups, want %d", lookups.Load(), want)
+		}
+	}
+}
+
+func TestNoLookup(t *testing.T) {
+	prepare(t)
+	apikey.Lookup = nil
+	Init(stub{})
+	t.Setenv("BACKEND_HTTP_PORT", "0")
+	if err := Run(tangine.NewContext(), nil); err == nil || !strings.Contains(err.Error(), "apikey.Lookup") {
+		t.Fatal("the server started without a lookup:", err)
+	}
+}
+
+// TestWire speaks HTTP/1.1 itself: bodies that wait for 100 Continue or
+// have no length.
+func TestWire(t *testing.T) {
+	_, user := prepare(t)
+	quick(t, time.Second, time.Second)
+	s := httptest.NewServer(httpServer(stub{}).Handler)
+	defer s.Close() // ends only when no connection waits for a body
+	talk := func(request string) *bufio.Reader {
+		t.Helper()
+		conn, err := net.Dial("tcp", s.Listener.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { conn.Close() })
+		conn.SetDeadline(time.Now().Add(5 * time.Second))
+		io.WriteString(conn, request)
+		return bufio.NewReader(conn)
+	}
+	first := func(r *bufio.Reader) string { line, _ := r.ReadString('\n'); return strings.TrimSpace(line) }
+	head := func(path, token, more string) string {
+		return "POST " + path + " HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nX-CSRF-Token: t\r\nCookie: __Host-csrf=t\r\nAuthorization: Bearer " + token + "\r\n" + more + "\r\n"
+	}
+	for _, tc := range []struct{ name, request, want string }{
+		{"100-continue, refused", head("/me", "x", "Expect: 100-continue\r\nContent-Length: 12\r\n"), "HTTP/1.1 401 Unauthorized"},
+		{"100-continue, admitted", head("/me", user, "Expect: 100-continue\r\nContent-Length: 12\r\n"), "HTTP/1.1 100 Continue"},
+		{"100-continue, no key", head("/keys", goneKey, "Expect: 100-continue\r\nContent-Length: 12\r\n"), "HTTP/1.1 401 Unauthorized"},
+		{"100-continue, too large", head("/me", user, "Expect: 100-continue\r\nContent-Length: 1048577\r\n"), "HTTP/1.1 413 Request Entity Too Large"},
+		{"chunked", head("/me", user, "Transfer-Encoding: chunked\r\n") + "5\r\n{\"nam\r\n7\r\ne\":\"n\"}\r\n0\r\n\r\n", "HTTP/1.1 200 OK"},
+		{"chunked, refused", head("/me", "x", "Transfer-Encoding: chunked\r\n") + "0\r\n\r\n", "HTTP/1.1 401 Unauthorized"},
+		{"chunked, too large", head("/small", "x", "Transfer-Encoding: chunked\r\n") + "40\r\n" + strings.Repeat("a", 64) + "\r\n0\r\n\r\n", "HTTP/1.1 413 Request Entity Too Large"},
+		{"refused before the body has come", head("/me", "x", "Content-Length: 12\r\n") + "{", "HTTP/1.1 401 Unauthorized"},
+		{"cut short", head("/me", user, "Transfer-Encoding: chunked\r\n") + "zz\r\n", "HTTP/1.1 400 Bad Request"},
+		{"no body", head("/me", user, "Content-Length: 0\r\n"), "HTTP/1.1 400 Bad Request"},
+	} {
+		if got := first(talk(tc.request)); got != tc.want {
+			t.Errorf("%s: %q", tc.name, got)
+		}
+	}
+}
+
+// A GET that waits holds no room, with or without a body.
+func TestWaitingGet(t *testing.T) {
+	prepare(t)
+	wait := make(chan struct{})
+	h := httpServer(stub{wait}).Handler
+	done := make(chan int)
+	for range 20 {
+		go func() {
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, httptest.NewRequest("GET", "/wait", strings.NewReader(strings.Repeat("a", 1<<20))))
+			done <- w.Code
+		}()
+	}
+	time.Sleep(50 * time.Millisecond)
+	if rawBodies.free != rawBodies.size || bodyValues.free != bodyValues.size {
+		t.Error("waiting requests hold room")
+	}
+	close(wait)
+	for range 20 {
+		if code := <-done; code != 200 {
+			t.Error(code)
+		}
+	}
+	if reflect.DeepEqual(rawBodies, bodyValues) {
+		t.Error("one room for both")
+	}
+}

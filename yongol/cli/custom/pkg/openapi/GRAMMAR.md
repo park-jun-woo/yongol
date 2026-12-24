@@ -218,6 +218,25 @@ components:
   - `{apiKey: ["orders:write"]}`처럼 권한을 적으면 키의 `scopes`에 그 권한이 모두 있어야 한다. 없으면 403이다. 토큰에는 적용하지 않는다.
   - 키를 만들고 없애는 operation에는 키 스킴을 적지 않는다. 전역 `security`에 키를 적었으면 그 operation에서 `security: [{bearerAuth: []}]`로 덮는다.
 
+- 키를 `Authorization: Bearer`로 받으려면 스킴의 `bearerFormat`에 키의 접두어를 적는다: `{type: http, scheme: bearer, bearerFormat: shop_}`. 접두어 꼴(`^[a-z][a-z0-9]*_$`)일 때만 키 스킴이고, `JWT`를 포함한 그 밖의 값과 생략은 토큰이다.
+  - 위의 규칙(대안 목록, 권한, OAMFV-001)이 그대로 적용된다. `[{bearerAuth: []}, {shopKey: []}]`는 접두어로 토큰과 키를 가른다. 접두어로 시작하는 값이 틀리면 토큰이나 쿠키로 넘어가지 않고 401이다. `Authorization` 헤더가 둘 이상이면 401이다.
+  - 키는 접두어 뒤에 32바이트를 소문자 16진수 64자나 채움 없는 base64url 43자로 적은 것이다.
+  - 접두어는 프로젝트에 하나다. manifest에 `backend.auth.api_key`가 있으면 그 `prefix`와 같아야 하고(OAMFV-001) 키는 그 테이블에서 찾는다.
+  - 그 블록이 없으면 키를 찾는 일은 사용자 패키지가 한다(manifest GRAMMAR.md "프로젝트가 찾는 키").
+
+### 요청을 처리하는 순서
+
+생성 서버는 요청마다 다음 순서로 본다. 앞에서 거절하면 뒤는 하지 않고, 5번 전에는 본문을 읽지 않는다.
+
+1. 헤더 크기(431)와 CSRF(403). 없는 경로와 app의 `domains`가 아닌 호스트는 404다.
+2. `rate_limit`(429). 형식이 틀리거나 인증이 없는 요청도 센다.
+3. 그 operation의 `security`에 따른 인증(401, 2단계 미완료 403, 저장소 장애 503)과 키의 권한, app의 `roles`(403). `security: []`인 operation은 지나간다.
+4. 본문 한도(413). 길이를 밝힌 요청은 읽지 않고 거절한다.
+5. 본문 읽기와 메모리 자리(503, manifest GRAMMAR.md "HTTP"). `requestBody`가 없는 operation의 본문은 읽지 않는다.
+6. 매개변수와 본문의 스키마 검증(400), 바인딩, 업무.
+
+그래서 인증도 없고 형식도 틀린 요청의 답은 400이 아니라 401이다. 횟수를 넘긴 요청은 형식이 틀려도 429다. `Expect: 100-continue`를 보낸 클라이언트는 4번까지 통과해야 `100 Continue`를 받는다.
+
 ## 5. `$ref`
 
 ```yaml ok api/openapi.yaml
