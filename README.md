@@ -58,6 +58,14 @@ yongl gen yongol artifacts
 
 WebSocket 서버는 `backend.ws.port`에 HTTP 서버와 따로 연다. `backend.http.tls`와 `backend.ws.tls`에는 인증서 파일의 경로를 담은 환경 변수의 이름을 적는다. TLS는 1.3 이상만 받는다. AsyncAPI의 메시지는 바깥과 주고받는 WebSocket 프레임이고, features의 `publish`·`topics`는 프로세스 안 메모리 큐다. 둘은 이어지지 않는다. 자세한 문법은 `yongl manifest grammar`와 `yongl asyncapi grammar`로 본다.
 
+인증은 manifest의 `backend.auth`에 적는다. 기본은 JWT이고 다음을 더 켤 수 있다. 화면과 업무 흐름은 프로젝트가 적고, 생성 코드는 확인과 거절을 맡는다.
+
+| 블록 | 하는 일 | TANGDOWN 내장 참조 |
+|---|---|---|
+| `api_key` | 계약에 API 키 스킴을 선언한 곳에서 키 헤더를 받는다. DB에는 해시만 둔다 | `yongol/apikey` |
+| `oidc` | OpenID Connect 제공자 하나로 로그인한다. 허용 이메일 목록이 비면 모두 거절한다 | `yongol/oidc` |
+| `mfa` | 인증 앱(TOTP)으로 2단계 로그인을 한다. 필요한 표와 쿼리는 문법서에 있다 | `yongol/mfa` |
+
 생성 과정에서 사용자 Go 코드와 Hurl 시험을 복사하고 생성한 백엔드에서 `go mod tidy`를 실행한다.
 
 OpenCLI 템플릿을 `extends`로 상속할 때 `manifest.yaml`에 `metadata: {name: tsma, version: "0.8.0"}`을 지정하면 생성한 CLI의 `tsma --version`이 `0.8.0`을 표시한다. 모든 프로젝트가 `metadata.version`을 명시해야 한다. 생략하거나 공백만 쓰면 MFV-003으로 거부한다. 독립 OpenCLI, OpenAPI, AsyncAPI의 계약 버전은 각각 `info.version`에 둔다.
