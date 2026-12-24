@@ -27,6 +27,10 @@ func mergeCustomModules(project *yongol.Fullstack, backend string) error {
 	if err != nil {
 		return err
 	}
+	defaults, err := takeDefaultModules(dst)
+	if err != nil {
+		return err
+	}
 	baseDir, err := filepath.Abs(backend)
 	if err != nil {
 		return err
@@ -139,6 +143,9 @@ func mergeCustomModules(project *yongol.Fullstack, backend string) error {
 		if err := os.WriteFile(filepath.Join(backend, "go.sum"), []byte(out.String()), 0644); err != nil {
 			return err
 		}
+	}
+	if err := keepDefaultModules(dst, backend, defaults); err != nil {
+		return err
 	}
 	for _, r := range dst.Replace {
 		if r.New.Version != "" || !filepath.IsAbs(r.New.Path) {

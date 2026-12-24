@@ -5,7 +5,7 @@ go 1.27.5
 {{if .CLI -}}
 require (
 	github.com/spf13/cobra v1.10.2
-	github.com/spf13/pflag v1.0.10
+	github.com/spf13/pflag v1.1.0
 {{- if .HTTP}}
 {{- template "http" .}}
 {{- end}}
@@ -35,6 +35,13 @@ require (
 	github.com/coreos/go-oidc/v3 v3.22.0
 	golang.org/x/oauth2 v0.38.0
 {{- end}}
+{{- /* "// default": mergeCustomModules keeps the line only when the generated code imports the module and custom/go.mod does not name it. */}}
+{{- if or .HTTP .WS}}
+	github.com/gin-gonic/gin v1.12.0 // default
+	github.com/gin-contrib/cors v1.7.12 // default
+	github.com/ulule/limiter/v3 v3.11.2 // default
+{{- end}}
+	github.com/jackc/pgx/v5 v5.13.0 // default
 )
 {{- if .Replaces}}
 
