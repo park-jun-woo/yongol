@@ -1,5 +1,5 @@
 //ff:func feature=orchestrator type=parser control=sequence
-//ff:what App.readContracts — app 폴더에서 선언된 종류의 계약을 모두 읽는다(복합에서 없는 계약은 건너뛴다: 빠진 것은 MFV-077). asyncapi를 열지 않는 app의 문서는 클라이언트 계약으로 읽는다
+//ff:what App.readContracts — app 폴더에서 선언된 종류의 계약을 모두 읽는다(복합에서 없는 계약은 건너뛴다: 빠진 것은 MFV-077). asyncapi를 열지 않는 app의 문서는 업무가 클라이언트로 쓸 때만 그 계약으로 읽는다
 package yongol
 
 import (
@@ -15,8 +15,9 @@ import (
 // <specs>/<name> into a, with their presences. An app may lack an OpenAPI
 // document. An app without api/opencli.yaml is OCP-001 when that is the
 // one declared contract; with several, each app holds what it needs. An
-// AsyncAPI document in a project m that opens none is the contract of a
-// client (manifest.Manifest.AsyncClients).
+// AsyncAPI document in a project m that opens none is read as the contract
+// of a client when the flows (a.Services) use it as one, and left alone
+// otherwise.
 func (a *App) readContracts(specs, name string, m *manifest.Manifest, eff *manifest.Effective) []diagnostic.Diagnostic {
 	dir := filepath.Join(specs, name)
 	var out []diagnostic.Diagnostic
@@ -29,7 +30,7 @@ func (a *App) readContracts(specs, name string, m *manifest.Manifest, eff *manif
 	if eff.Has(manifest.ControllerAsyncAPI) {
 		out = append(out, a.readAsyncAPI(dir)...)
 	}
-	if m.AsyncClients() {
+	if m.AsyncClients() && dialsAsync(a.Services) {
 		out = append(out, a.readAsyncClient(dir)...)
 	}
 	if !eff.Has(manifest.ControllerOpenCLI) {

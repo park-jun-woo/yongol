@@ -424,7 +424,7 @@
   explain: |
     With a ws or wss server the app accepts the connections when
     backend.controller of manifest.yaml declares asyncapi, and connects to that
-    server when it does not; with any other protocol it connects to an outside
+    server when it does not and a flow calls Frames of yongol/async; with any other protocol it connects to an outside
     broker. The document must name a server, cannot mix ws or wss with another
     protocol, and a ws or wss document has exactly one server whose host is a
     host with an optional port. A document of the connecting side has no

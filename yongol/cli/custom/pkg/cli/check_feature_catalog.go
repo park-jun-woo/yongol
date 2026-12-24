@@ -21,7 +21,7 @@ func checkFeatureCatalog(path string, isDir bool) []diagnostic.Diagnostic {
 		if app == "" {
 			return features.Check(doc)
 		}
-		doc.Mode = yongol.PathMode(specsManifest(filepath.Dir(app)), app)
+		doc.Mode = yongol.PathMode(specsManifest(filepath.Dir(app)), doc)
 		return checkFeatureDoc(app, doc)
 	})
 }

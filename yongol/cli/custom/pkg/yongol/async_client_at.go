@@ -1,22 +1,16 @@
-//ff:func feature=orchestrator type=util control=sequence
-//ff:what asyncClientAt — app 폴더의 api/asyncapi.yaml이 ws·wss 클라이언트 계약인지. 읽다 진단이 난 문서도 센다
+//ff:func feature=orchestrator type=accessor control=sequence
+//ff:what AsyncClientAt — app 폴더가 바깥 WebSocket 서버의 클라이언트인지. services/를 읽어 dialsAsync로 정한다
 package yongol
 
-import (
-	"path/filepath"
+import "github.com/park-jun-woo/yongol/pkg/manifest"
 
-	"github.com/park-jun-woo/yongol/pkg/asyncapi"
-	"github.com/park-jun-woo/yongol/pkg/manifest"
-)
-
-// asyncClientAt reports whether the app folder dir holds the contract of a
-// client. One with diagnostics counts, so that they are not joined by some
-// about the paths of its operations.
-func asyncClientAt(dir string) bool {
-	path := filepath.Join(dir, filepath.FromSlash(manifest.AppAsyncAPI))
-	if presenceOf(path) == SSOTAbsent {
+// AsyncClientAt reports whether the api/asyncapi.yaml of the app folder dir
+// in a project with the manifest m is read as the contract of a client. An
+// app that does not use it as one keeps the document to itself.
+func AsyncClientAt(m *manifest.Manifest, dir string) bool {
+	if !m.AsyncClients() {
 		return false
 	}
-	doc, ds := asyncapi.ParseClientFile(path)
-	return doc != nil || len(ds) > 0
+	services, _ := parseServices(dir, m)
+	return dialsAsync(services)
 }

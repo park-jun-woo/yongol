@@ -14,7 +14,7 @@
 |---|---|---|
 | `yongol/model` | sqlc 쿼리마다 do 하나(이름은 쿼리 이름) | 모델 쿼리가 있을 때 |
 | `yongol/serve` | do `Run`(입력·출력 없음): 프로젝트의 서버를 띄우고 종료 신호까지 막는다 | `backend.controller`에 `opencli`와 서버 계약(`openapi`, `asyncapi`)이 함께 있을 때 |
-| `yongol/async` | send 오퍼레이션마다 do 하나(이름은 오퍼레이션 이름). 서버면 `{to, payload}`를 받아 `sent`를, 클라이언트면 `{payload}`를 받아 `frame`을 낸다. 클라이언트에는 `{address}`를 받아 `receive`와 `send`를 내는 `Frames`가 더 있다 | app의 `api/asyncapi.yaml`이 `ws`·`wss` 문서일 때 |
+| `yongol/async` | send 오퍼레이션마다 do 하나(이름은 오퍼레이션 이름). 서버면 `{to, payload}`를 받아 `sent`를, 클라이언트면 `{payload}`를 받아 `frame`을 낸다. 클라이언트에는 `{address}`를 받아 `receive`와 `send`를 내는 `Frames`가 더 있다 | app의 `api/asyncapi.yaml`이 `ws`·`wss` 문서이고, manifest가 `asyncapi`를 선언했거나 업무가 `Frames`를 부를 때(asyncapi GRAMMAR.md 3절) |
 | `yongol/apikey` | do `New`(입력 없음): API 키를 만들어 `key`(원문)와 `hash`(저장할 값)를 낸다 | manifest에 `backend.auth.api_key`가 있고 서버 계약(`openapi`, `asyncapi`)이 있을 때 |
 | `yongol/oidc` | do `Start`(`location`을 낸다)와 `Finish`(`{code, state}`를 받아 `identity`를 낸다): 외부 OpenID Connect 로그인 | manifest에 `backend.auth.oidc`가 있을 때 |
 | `yongol/mfa` | 2단계 인증의 do 일곱(아래 표) | manifest `backend.auth.mfa`를 켰을 때 |

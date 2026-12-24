@@ -123,7 +123,7 @@ roles:                           # 필수(빈 목록 가능), 사용자가 가�
 
 ## backend
 
-`backend.controller`로 프로젝트 전체의 진입점을 고른다. 생략한 기존 프로젝트는 OpenAPI를 쓴다. 이 키는 빈 문자열이나 null로 두면 MFV-075다. AsyncAPI에서는 각 app의 `api/asyncapi.yaml`을 읽는다(asyncapi GRAMMAR.md). `asyncapi`를 선언하지 않은 프로젝트의 `ws`·`wss` 문서는 이 app이 여는 계약이 아니라 바깥 서버에 접속하는 클라이언트의 계약이다(그 문서 9절). OpenCLI에서는 각 app의 `api/opencli.yaml`을 읽는다. [opencli.dev](https://opencli.dev/specification)의 `1.0.0-alpha.16`을 사용한다.
+`backend.controller`로 프로젝트 전체의 진입점을 고른다. 생략한 기존 프로젝트는 OpenAPI를 쓴다. 이 키는 빈 문자열이나 null로 두면 MFV-075다. AsyncAPI에서는 각 app의 `api/asyncapi.yaml`을 읽는다(asyncapi GRAMMAR.md). `asyncapi`를 선언하지 않은 프로젝트에서는 app이 바깥 서버에 접속하는 클라이언트일 때만 `ws`·`wss` 문서를 읽는다(그 문서 9절). OpenCLI에서는 각 app의 `api/opencli.yaml`을 읽는다. [opencli.dev](https://opencli.dev/specification)의 `1.0.0-alpha.16`을 사용한다.
 
 OpenCLI를 선택하면 현재는 `frontend.enabled: false`가 필요하다. `true`이면 MFV-076, `enabled`를 생략하면 MFV-058이다. HTTP 인증과 Login 요청 제한은 생략할 수 있다.
 

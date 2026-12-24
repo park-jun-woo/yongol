@@ -50,7 +50,10 @@ func TestCheckAsyncClient(t *testing.T) {
 		{"server that refuses", []string{doc, "    address: /ws\n", "    address: /ws\n    x-yongol-error: accepted\n"}, "AAV-003", "refusal of a server"},
 		{"server that lacks asyncapi", []string{man, "  tangdown: ko\n", "  tangdown: ko\n  ws: {port: 8443}\n"}, "FTOCV-001 FTOCV-001 FTOCV-001 MFV-080 YGV-034 YGV-034", "does not declare asyncapi"},
 		{"no security", []string{doc, security, "", doc, "  securitySchemes:\n    certificate: {type: X509}\n", ""}, "FTAAV-002 FTAAV-002 FTAAV-002", "has no security"},
-		{"another broker", []string{doc, "protocol: wss", "protocol: kafka"}, "FTOCV-001 FTOCV-001 FTOCV-001 YGV-034 YGV-034", ""},
+		{"another broker", []string{doc, "protocol: wss", "protocol: kafka"}, "FTAAV-001 FTAAV-001 FTAAV-001 YGV-034 YGV-034", "its app has no api/asyncapi.yaml"},
+		{"sends without Frames", []string{serve, `{address: "/ws"} 로 ` + "`메시지`.`Frames`", `{payload: {worker-name: "w"}} 로 ` + "`메시지`.`Started`"}, "FTAAV-001 FTAAV-001 FTAAV-001 YGV-034 YGV-034", "or backend.controller does not declare asyncapi"},
+		{"broken document", []string{doc, "asyncapi: 3.1.0", "asyncapi: ["}, "AAP-002", ""},
+		{"nobody takes the frames", []string{serve, `{address: "/ws"} 로 ` + "`메시지`.`Frames`", `{to: "a", payload: {id: "b"}} 로 ` + "`메시지`.`Ack`", cancel, "{payload: {id", `{to: "a", payload: {id`}, "FTAAV-001 FTAAV-001 FTAAV-001 YGV-034 YGV-034", "or backend.controller does not declare asyncapi"},
 	} {
 		dir := writeTree(t, editedSpecs(t, specs, c.edit))
 		ds := checkAll(yongol.ParseAll(dir), "")

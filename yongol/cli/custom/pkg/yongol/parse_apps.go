@@ -33,17 +33,19 @@ func parseApp(fs *Fullstack, name string, m *manifest.Manifest, eff *manifest.Ef
 	app.Features = feats
 	fs.ParseDiagnostics = append(fs.ParseDiagnostics, diags...)
 
+	// The flows say whether the app is a client of api/asyncapi.yaml.
+	services, serviceDiags := parseServices(dir, m)
+	app.Services = services
 	fs.ParseDiagnostics = append(fs.ParseDiagnostics, app.readContracts(fs.SpecsDir, name, m, eff)...)
 	if feats != nil {
-		feats.Mode = PathMode(m, dir)
+		feats.Mode = PathMode(m, feats)
 	}
 	// Hurl tests call the OpenAPI operations of the app.
 	if eff.Has(manifest.ControllerOpenAPI) && (!eff.Mixed() || app.Opens(features.DoorHTTP)) {
 		app.Presences[KindHurl] = at(manifest.AppTestsDir)
 	}
 
-	app.Services, diags = parseServices(dir, m)
-	fs.ParseDiagnostics = append(fs.ParseDiagnostics, diags...)
+	fs.ParseDiagnostics = append(fs.ParseDiagnostics, serviceDiags...)
 
 	app.HurlFiles, diags = parseHurl(dir, app.Presences[KindHurl])
 	fs.ParseDiagnostics = append(fs.ParseDiagnostics, diags...)

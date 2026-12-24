@@ -11,9 +11,10 @@ import (
 	"net/http"
 	"os"
 
+	"example.org/worker/internal/async"
 	"github.com/coder/websocket"
-	service "github.com/tangine/tangstd/go/pkg/errors"
 	"github.com/tangine/tangine/go/pkg/tangine"
+	service "github.com/tangine/tangstd/go/pkg/errors"
 )
 
 // Funcs is what TANGDOWN may call.
@@ -88,8 +89,8 @@ func Write(ctx tangine.Context, b tangine.Backing) error {
 	return conn.Write(tangine.GoContext(ctx), websocket.MessageText, frame)
 }
 
-func Settle(tangine.Context, tangine.Backing) error {
-	fmt.Println("accepted")
+func Settle(ctx tangine.Context, _ tangine.Backing) error {
+	fmt.Printf("accepted %s\n", async.Frame(tangine.GoContext(ctx)))
 	return nil
 }
 

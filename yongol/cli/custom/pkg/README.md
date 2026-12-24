@@ -18,7 +18,7 @@ yongol이 읽는 SSOT(Single Source of Truth)와 그 패키지를 정리한다. 
 | 10 | TS (tangstd·커스텀 함수) | `yongol/internal/**/*.go` (폴더 하나 = Go 패키지 하나, TANGDOWN 참조 경로 `internal/<경로>`) | TANGDOWN이 부르는 host 함수의 등록(패키지의 `var Funcs = tangine.Registry{…}`: 이름, 함수, 종류 rule·do)과 Usage 계약(`in:`/`out:`), 그리고 그 구현. 선언이 아니라 Go 코드로 된 유일한 SSOT다. 승인 잠금(`.yongol`) 대상은 아니다. 커스텀 함수는 I/O를 하지 않는다(TSV-011, 아래 "층마다 맡는 I/O") | tangdown `pkg/custom`(yongol 밖, import해 쓴다) | `TSP`/`TSV`/`TSL` |
 | 11 | Components | `<app>/frontend/components/<name>.tsx` (app 폴더 기준 고정 위치, 계약 `<name>.yaml`과 같은 이름)과 공유 모듈 `<app>/frontend/components/_<name>.ts`·`_<name>.tsx`. app마다 하나다 | 화면에 그려지는 것: 표시, 반복, 입력, 상호작용. STML 계약(props·이벤트)을 구현하는 React 컴포넌트이고 사람이 쓴다. STML은 컴포넌트를 배선만 하고 내용은 읽지 않으므로(stml `GRAMMAR.md` §8) 이 층은 STML과 따로 선다. 생성기는 파일을 그대로 옮긴다. 컴포넌트가 import하는 npm 패키지는 manifest `frontend.packages`에 버전과 함께 적고, 생성기가 `package.json` `dependencies`에 합친다. 아직 check 규칙이 없다 | — (없음) | `COP`/`COV`/`COL` (규칙은 아직 없음) |
 | 12 | OpenCLI | `<app>/api/opencli.yaml` (바이너리 이름은 app끼리 겹치지 않는다, OCV-002) | 명령 계약: 명령, 인자, 플래그, 종료 코드 | `opencli` | `OCP`/`OCV` |
-| 13 | AsyncAPI | `<app>/api/asyncapi.yaml` (WebSocket 경로는 app끼리 겹치지 않는다, AAV-014) | 메시지 계약: 채널, 받는 메시지와 답, 먼저 보내는 메시지, 연결의 인증. protocol이 `ws`·`wss`인 문서는 `backend.controller`에 `asyncapi`가 있으면 서버로, 없으면 바깥 서버의 클라이언트로 검사하고 생성한다. 그 밖의 protocol은 생성하지 않는다 | `asyncapi` | `AAP`/`AAV` |
+| 13 | AsyncAPI | `<app>/api/asyncapi.yaml` (WebSocket 경로는 app끼리 겹치지 않는다, AAV-014) | 메시지 계약: 채널, 받는 메시지와 답, 먼저 보내는 메시지, 연결의 인증. protocol이 `ws`·`wss`인 문서는 `backend.controller`에 `asyncapi`가 있으면 서버로, 없고 업무가 `yongol/async`의 `Frames`를 부르면 바깥 서버의 클라이언트로 검사하고 생성한다. 부르지 않으면 읽지 않는다. 그 밖의 protocol은 생성하지 않는다 | `asyncapi` | `AAP`/`AAV` |
 
 ### 배치: 공용과 app
 
@@ -29,7 +29,7 @@ yongol이 읽는 SSOT(Single Source of Truth)와 그 패키지를 정리한다. 
 | `yongol/` (공용) | `manifest.yaml`, `dbs/`(DDL·Models), `internal/`(TS), 브랜드 파일(manifest `metadata.logo`·`metadata.images`) |
 | `yongol/<app>/` (app마다) | `features.yaml`(또는 manifest `features`가 정한 자리), `api/`(선언한 계약의 `openapi.yaml`·`opencli.yaml`·`asyncapi.yaml`), `services/`, `frontend/`, `style.css`, `tests/`, 승인 잠금 `.yongol` |
 
-app의 계약은 manifest `backend.controller`가 정한다. `openapi`(기본)면 `api/openapi.yaml`, `opencli`면 `api/opencli.yaml`(패키지 `opencli`), `asyncapi`면 `api/asyncapi.yaml`(패키지 `asyncapi`)이고(선언하지 않은 `ws`·`wss` 문서는 클라이언트 계약으로 읽는다), 목록이거나 `asyncapi`가 있으면(복합) app마다 그 가운데 하나 이상을 둔다(MFV-077). 복합에서는 op `path`의 꼴이 어느 계약으로 나가는지 정하고(한 op가 여러 계약으로 나가면 `path`를 목록으로), 교차 검사는 자기 계약의 path를 가진 op만 맞춘다. Hurl은 OpenAPI 계약이 있는 app에만 있다. `opencli`와 서버 계약을 함께 선언하면 서버는 명령이 띄운다: `yongol/serve`.`Run`을 부르는 명령이 하나도 없으면 OCTGV-002. `opencli`가 없으면 `cmd/main.go`가 띄운다.
+app의 계약은 manifest `backend.controller`가 정한다. `openapi`(기본)면 `api/openapi.yaml`, `opencli`면 `api/opencli.yaml`(패키지 `opencli`), `asyncapi`면 `api/asyncapi.yaml`(패키지 `asyncapi`)이고(선언하지 않은 `ws`·`wss` 문서는 업무가 `yongol/async`의 `Frames`를 부를 때만 그 계약으로 읽는다), 목록이거나 `asyncapi`가 있으면(복합) app마다 그 가운데 하나 이상을 둔다(MFV-077). 복합에서는 op `path`의 꼴이 어느 계약으로 나가는지 정하고(한 op가 여러 계약으로 나가면 `path`를 목록으로), 교차 검사는 자기 계약의 path를 가진 op만 맞춘다. Hurl은 OpenAPI 계약이 있는 app에만 있다. `opencli`와 서버 계약을 함께 선언하면 서버는 명령이 띄운다: `yongol/serve`.`Run`을 부르는 명령이 하나도 없으면 OCTGV-002. `opencli`가 없으면 `cmd/main.go`가 띄운다.
 
 app 이름은 kebab-case이고 manifest 최상위 키·공용 폴더 이름과 겹치지 않는다. manifest에 app 이름의 최상위 키가 있으면 그 app의 `route_prefix`·`auth_mode`·`cors`·`domains`·`roles`를 덮어쓰고, 키가 없는 app 폴더는 최상위 값을 물려받는다. 폴더 없는 app 키는 오류다. `route_prefix`는 app끼리 겹치지 않는다. 교차 검사는 한 app 안에서만 짝을 맞추고(공용 SSOT와는 맞춘다), app끼리는 이름과 경로의 중복만 본다(operationId OAV-008, 바이너리 OCV-002, WebSocket 경로 AAV-014).
 

@@ -1,5 +1,5 @@
 //ff:func feature=cli type=command control=iteration dimension=1
-//ff:what checkAsyncAPI — AsyncAPI 파일, app 폴더 또는 명세 폴더의 모든 메시지 계약 검사(명세 폴더면 app끼리 경로 중복도. asyncapi를 열지 않는 프로젝트의 ws·wss 문서는 클라이언트 계약으로 본다. manifest에 check 진단이 있으면 route_prefix를 알 수 없어 그 대조만 건너뛴다)
+//ff:what checkAsyncAPI — AsyncAPI 파일, app 폴더 또는 명세 폴더의 모든 메시지 계약 검사(명세 폴더면 app끼리 경로 중복도. 클라이언트로 쓰는 app의 문서는 클라이언트 계약으로 본다. manifest에 check 진단이 있으면 route_prefix를 알 수 없어 그 대조만 건너뛴다)
 package cli
 
 import (
@@ -7,6 +7,7 @@ import (
 
 	"github.com/park-jun-woo/yongol/pkg/asyncapi"
 	"github.com/park-jun-woo/yongol/pkg/manifest"
+	"github.com/park-jun-woo/yongol/pkg/yongol"
 	"github.com/tangine/tangstd/go/pkg/diagnostic"
 )
 
@@ -23,13 +24,14 @@ func checkAsyncAPI(path string, isDir bool, _ checkOptions) []diagnostic.Diagnos
 		}
 	}
 	docs, prefixes := map[string]*asyncapi.Document{}, map[string]string{}
-	m, read := specsManifest(path), asyncapi.ParseFile
+	m := specsManifest(path)
 	eff := manifest.Resolve(m)
-	if m.AsyncClients() {
-		read = asyncapi.ParseClientFile
-	}
 	var out []diagnostic.Diagnostic
 	for _, app := range apps {
+		read := asyncapi.ParseFile
+		if yongol.AsyncClientAt(m, filepath.Join(path, app)) {
+			read = asyncapi.ParseClientFile
+		}
 		doc, ds := read(filepath.Join(path, app, filepath.FromSlash(manifest.AppAsyncAPI)))
 		out = append(out, ds...)
 		docs[app], prefixes[app] = doc, eff.App(app).RoutePrefix

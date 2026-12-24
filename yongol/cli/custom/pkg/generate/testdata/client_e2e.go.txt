@@ -63,7 +63,7 @@ func TestClient(t *testing.T) {
 		defer c.CloseNow()
 		for _, x := range []exchange{
 			{"", `{"topic":"work.started","type":"publish","worker_name":"w1"}`},
-			{`{"type":"accepted"}`, ""},
+			{`{"type":"accepted", "seq":1.0}`, ""},
 			{`{"type":"delivery","topic":"work.requested","id":"a1","subject":"build","payload":{"job_name":"build"}}`, `{"payload":{"job":{"job_name":"build"},"outcome":"done"},"reply_to":"a1","topic":"work.done","type":"publish"}`},
 			{`{"type":"delivery","topic":"work.requested","id":"a2","subject":"build","payload":{}}`, ""},                     // schema
 			{`{"type":"delivery","topic":"work.requested","id":"a3","subject":"unknown","payload":{"job_name":"unknown"}}`, ""}, // refused by the flow
@@ -106,7 +106,7 @@ func TestClient(t *testing.T) {
 	if len(failures) > 0 {
 		t.Errorf("%s\n%s", strings.Join(failures, "\n"), out)
 	}
-	for _, want := range []string{"accepted\n", "refused 400 Invalid message: ", "refused 422 모르는 일\n", "refused 400 Unknown message\n", "refused 400 Not a JSON object\n"} {
+	for _, want := range []string{"accepted {\"type\":\"accepted\", \"seq\":1.0}\n", "refused 400 Invalid message: ", "refused 422 모르는 일\n", "refused 400 Unknown message\n", "refused 400 Not a JSON object\n"} {
 		if !strings.Contains(string(out), want) {
 			t.Errorf("no %q in\n%s", want, out)
 		}

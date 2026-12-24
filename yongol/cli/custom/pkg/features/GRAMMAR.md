@@ -188,7 +188,7 @@ op 하나는 OpenAPI operation 하나다. 키는 아래뿐이다.
 
 #### 복합에서의 path
 
-manifest `backend.controller`가 목록(`[openapi, opencli]` 등)이거나 `asyncapi`일 때, 또는 app이 바깥 WebSocket 서버의 클라이언트일 때(asyncapi GRAMMAR.md 9절)만 해당한다.
+manifest `backend.controller`가 목록(`[openapi, opencli]` 등)이거나 `asyncapi`일 때, 또는 app에 `RECEIVE` path가 있을 때(바깥 WebSocket 서버의 클라이언트, asyncapi GRAMMAR.md 9절)만 해당한다.
 
 | 꼴 | 계약 | 적용 규칙 |
 |---|---|---|

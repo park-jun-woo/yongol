@@ -21,17 +21,18 @@ app마다 하나, `<app>/api/asyncapi.yaml`이다.
 - 키는 문자열이다. 수·불리언·null로 읽히는 키는 따옴표로 감싼다(AAP-002).
 - `info.version`은 문자열이다. `"1.0"`처럼 따옴표를 친다.
 
-## 3. 역할은 backend.controller가 정한다
+## 3. 역할은 protocol이 정하지 않는다
 
-`protocol`은 무엇으로 주고받는지만 말한다. 이 app이 접속을 받는지 접속하는지는 manifest의 `backend.controller`가 정한다.
+`protocol`은 무엇으로 주고받는지만 말한다. 이 app이 접속을 받는지는 manifest의 `backend.controller`가, 접속하는지는 업무가 정한다.
 
 | `servers.<이름>.protocol` | `backend.controller` | 이 app은 | 용골이 하는 일 |
 |---|---|---|---|
 | `ws`, `wss` | `asyncapi`가 있다 | **WebSocket 서버**다. 접속을 받는다 | 4~8절의 규칙을 모두 보고 서버를 생성한다(11절) |
-| `ws`, `wss` | `asyncapi`가 없다 | 바깥 WebSocket 서버에 접속하는 **클라이언트**다 | 같은 규칙에 9절을 더해 보고 메시지를 읽고 쓰는 코드를 생성한다(11절). 접속은 만들지 않는다 |
+| `ws`, `wss` | `asyncapi`가 없고, 업무가 `yongol/async`의 `Frames`를 부른다 | 바깥 WebSocket 서버에 접속하는 **클라이언트**다 | 같은 규칙에 9절을 더해 보고 메시지를 읽고 쓰는 코드를 생성한다(11절). 접속은 만들지 않는다 |
 | 그 밖의 값(`kafka`, `amqp`, `mqtt` …) | `asyncapi`가 있다 | 그 밖의 중개자의 클라이언트다 | 9절의 셋만 본다. 코드를 만들지 않는다 |
-| 그 밖의 값 | `asyncapi`가 없다 | | 읽지 않는다 |
+| 나머지 | `asyncapi`가 없다 | | 읽지 않는다. 틀린 문서도 진단하지 않는다 |
 
+- `RECEIVE` path나 `yongol/async` 참조가 있는데 `asyncapi` 선언도 `Frames` 호출도 없으면, 서버의 선언을 빠뜨렸거나 클라이언트의 `Frames`를 빠뜨린 것이다. 문서를 읽지 않고 FTAAV-001과 YGV-034로 알린다.
 - `backend.controller`는 프로젝트 전체의 값이라 서버 app과 클라이언트 app을 한 프로젝트에 함께 두지 못한다.
 - `backend.ws`가 있는데 `controller`에 `asyncapi`가 없으면 클라이언트로 보지 않는다. 서버를 열려던 것이므로 MFV-080이다.
 - `yongl asyncapi check`에 파일이나 app 폴더를 주면 manifest를 모르므로 서버 문서로 본다. 바른 클라이언트 문서는 이 검사도 통과한다. 클라이언트의 규칙까지 보려면 명세 폴더를 준다.
@@ -398,7 +399,7 @@ components:
 
 ### WebSocket 서버의 클라이언트
 
-`backend.controller`에 `asyncapi`가 없는 app의 `ws`·`wss` 문서다. 서버 문서와 같은 규칙(4~7절)을 지키고 다음이 다르다.
+`backend.controller`에 `asyncapi`가 없고 업무가 `yongol/async`의 `Frames`를 부르는 app의 `ws`·`wss` 문서다. 서버 문서와 같은 규칙(4~7절)을 지키고 다음이 다르다.
 
 - `host`와 `address`는 바깥 서버의 것이다. 실제로 접속할 주소는 사용자 코드가 정한다.
 - `address`는 물리 경로다. 중개자가 경로 하나로 여러 주제를 나르면 채널도 하나이고, 주제는 payload의 속성에 `const`로 적어 메시지마다 가른다(6절). 주제마다 채널을 만들지 않는다.
@@ -406,7 +407,7 @@ components:
 - 받은 메시지에 곧바로 답하는 것은 `reply`로, 업무가 먼저 보내거나 답 말고 더 보내는 것은 `action: send`로 적는다. 보낸 것에 서버가 답하면 그 답은 따로 receive 오퍼레이션이다.
 - 거절은 서버가 하는 것이므로 `x-yongol-error`를 적지 않는다(AAV-003). 서버가 보내는 거절 메시지는 receive로 받는다.
 - send 오퍼레이션의 이름으로 `Funcs`, `Hub`, `Frames`, `Init`은 쓸 수 없다(AAV-008).
-- 채널마다 업무 하나가 `yongol/async`의 `Frames`를 그 `address`로 불러야 한다. 아무도 부르지 않으면 받은 메시지가 업무에 닿지 못하므로 AAV-003이다. 받는 메시지가 없는 채널은 send를 부르는 것으로 충분하다(10절).
+- 채널마다 업무 하나가 `yongol/async`의 `Frames`를 그 `address`로 불러야 한다. 부르지 않은 채널이 있으면 그 메시지가 업무에 닿지 못하므로 AAV-003이다. app에 채널이 여럿이면, 받는 메시지가 없는 채널은 send를 부르는 것으로 충분하다(10절).
 
 ```yaml ok api/client.yaml
 asyncapi: 3.1.0
@@ -638,6 +639,7 @@ features의 `publish`와 `topics`는 프로세스 안 메모리 큐다. 이 문�
 - 그 밖의 오류: 이쪽의 고장이다. 다시 배달하는 중개자라면 수신 확인을 하지 않는다.
 
 - `receive`는 연결도 순서도 기억하지 않는다. 순서대로 처리하려면 하나씩 부른다.
+- 업무가 부르는 사용자 do에서 생성 패키지 `internal/async`의 `async.Frame(ctx)`(`ctx`는 `tangine.GoContext`)는 처리하는 메시지의 원문이다. 받은 payload를 그대로 저장하거나 넘길 때 쓴다. 보내는 payload와 답의 맨 위 속성이 `json.RawMessage`면 서버와 같이 원문이 나간다.
 - 업무의 `맥락["client"]`는 비어 있고 `current-claim`은 없다. 이 app에는 접속해 온 사람이 없다.
 - 소수점과 지수가 없는 수가 64비트 부호 있는 정수의 범위를 넘으면 서버와 같이 400이다.
 - `Frames`를 부르는 업무는 연결만큼 오래 돌므로 트랜잭션을 열지 않는다. 받은 메시지의 업무는 저마다 연다.
@@ -651,7 +653,7 @@ features의 `publish`와 `topics`는 프로세스 안 메모리 큐다. 이 문�
 | 오퍼레이션의 `messages`가 `#/components/messages/…`를 가리킨다 | `#/channels/<채널>/messages/<키>` | AAV-002 |
 | 서버 문서에서 클라이언트가 보내는 메시지를 `action: send`로 적는다 | 이 app이 받으므로 `receive` | (뜻이 뒤집힌다) |
 | 접속하는 쪽의 문서에 `protocol: mybroker`처럼 지어낸 이름을 적는다 | 실제 protocol(`wss`)을 적고 `backend.controller`에서 `asyncapi`를 뺀다 | (검사되지 않는다) |
-| 서버를 열면서 `backend.controller`에 `asyncapi`를 빠뜨린다 | `asyncapi`와 `backend.ws`를 선언한다 | AAV-003, MFV-080 |
+| 서버를 열면서 `backend.controller`에 `asyncapi`를 빠뜨린다 | `asyncapi`와 `backend.ws`를 선언한다 | FTAAV-001, YGV-034, MFV-080 |
 | `servers`를 생략한다 | `protocol: ws`나 `wss`인 서버 하나를 적는다 | AAV-003 |
 | `host: wss://a.example/ws` | `host: a.example`, 경로는 채널의 `address` | AAV-003 |
 | `address: relay`, `/ws/{room}`, `/ws/` | `address: /ws`. 방 이름은 payload에 | AAV-007 |
