@@ -1,11 +1,11 @@
 # 용골에서 TANGDOWN 사용하기
 
-OpenAPI와 OpenCLI 모두 앱의 `services/` 아래에 문서를 둔다. 하위 폴더 깊이와 업무·사안·시스템의 배치는 자유다. 상대 참조는 해당 문서의 폴더를 기준으로 같은 앱의 `services/` 안에서 해결한다.
+계약이 OpenAPI, OpenCLI, AsyncAPI 가운데 무엇이든 앱의 `services/` 아래에 문서를 둔다. 하위 폴더 깊이와 업무·사안·시스템의 배치는 자유다. 상대 참조는 해당 문서의 폴더를 기준으로 같은 앱의 `services/` 안에서 해결한다.
 
 `manifest.yaml`의 `backend.tangdown`에서 한국어(`ko`) 또는 영어(`en`)를 선택한다. 문법과 논증 그래프 검증은 TANGDOWN이 담당한다. TANGDOWN 문법의 기준은 tangcore의 TANGEUL.ko.md와 TANGEUL.en.md다.
 
 - `yongl tangdown check`는 문서 위치와 참조 경계를 확인하고 패키지별 TANGDOWN 진단을 전달한다.
-- `yongl check`는 여기에 명령·API·features·모델·사용자 함수 등 다른 명세와의 연결을 대조한다. 명세에 선언한 진입점은 구현해야 한다. 내부 업무를 모두 외부 진입점으로 등록할 필요는 없다.
+- `yongl check`는 여기에 명령·API·메시지·features·모델·사용자 함수 등 다른 명세와의 연결을 대조한다. 명세에 선언한 진입점은 구현해야 한다. 내부 업무를 모두 외부 진입점으로 등록할 필요는 없다.
 - `yongl gen`은 서비스 폴더별로 패키지를 생성한다. 다른 Go 패키지에서 제공하는 함수는 해당 패키지에서 접근 가능해야 한다.
 
 ## 내장 참조
@@ -17,6 +17,8 @@ OpenAPI와 OpenCLI 모두 앱의 `services/` 아래에 문서를 둔다. 하위 
 | `yongol/async` | send 오퍼레이션마다 do 하나(이름은 오퍼레이션 이름). `{to, payload}`를 받아 `sent`를 낸다 | app의 `api/asyncapi.yaml`이 `ws`·`wss` 서버일 때 |
 
 `yongol/serve`를 쓸 수 없는 프로젝트에서 참조하면 YGV-034다. 쓰는 법은 opencli GRAMMAR.md의 "서버를 띄우는 명령"에 있다. `yongol/async`는 app마다 다르며 서버 문서가 없는 app에서 참조하면 YGV-034다(asyncapi GRAMMAR.md 10절).
+
+`yongol/async`의 do는 부르는 즉시 WebSocket 프레임을 보낸다. 업무의 트랜잭션이 커밋되기 전에도 나가고, 뒤에 롤백해도 취소되지 않는다. `큐`.`Publish`는 프로세스 안 메모리 큐에 넣는 것이라 이와 별개다.
 
 ## 맥락 루트
 

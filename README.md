@@ -3,7 +3,7 @@
 [![version](https://img.shields.io/badge/version-v1.1.0-blue)](https://github.com/park-jun-woo/yongol/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
-용골은 애플리케이션의 기능, 외부 계약, 업무 흐름과 데이터 구조를 명세로 관리하고, 서로 맞는지 검사한 뒤 코드를 생성한다. 실행 명령은 `yongl`이다.
+용골은 애플리케이션의 기능, 외부 계약(OpenAPI, OpenCLI, AsyncAPI), 업무 흐름과 데이터 구조를 명세로 관리하고, 서로 맞는지 검사한 뒤 코드를 생성한다. 실행 명령은 `yongl`이다.
 
 이 저장소 자체가 용골로 만든 CLI 프로젝트다. 예를 들어 `check`가 받는 인자는 [OpenCLI 계약](yongol/cli/api/opencli.yaml)에, 수행할 작업은 [기능 목록](yongol/cli/features.yaml)에, 실행 순서와 실패 조건은 [Check.md](yongol/cli/services/project/Check.md)와 [Diagnostics.md](yongol/cli/services/project/Diagnostics.md)에 있다. 용골은 이 명세들로 자신의 Go 소스를 다시 생성한다.
 
@@ -36,7 +36,7 @@ yongl gen yongol artifacts
 | manifest | [manifest.yaml](yongol/manifest.yaml) | 모듈, 컨트롤러, 인증, 역할과 인프라 |
 | features | `<app>/features.yaml` | 기능과 작업, 데이터와 상태 전이 |
 | opencli | `<app>/api/opencli.yaml` | 명령, 인자, 옵션 |
-| asyncapi | `<app>/api/asyncapi.yaml` | WebSocket으로 받고 답하고 보내는 메시지 |
+| asyncapi | `<app>/api/asyncapi.yaml` | WebSocket으로 받고 답하고 보내는 메시지. `ws`·`wss`가 아닌 protocol은 검사만 한다 |
 | openapi | `<app>/api/openapi.yaml` | HTTP API 계약 |
 | tangdown | `<app>/services/**/*.md` | 업무 순서와 판단 규칙 |
 | custom | `<app>/custom/pkg/` | TANGDOWN에서 호출하는 사용자 Go 패키지와 테스트 |
@@ -46,11 +46,23 @@ yongl gen yongol artifacts
 | style | `<app>/style.css` | Tailwind CSS v4 토큰과 클래스 |
 | hurl | `<app>/tests/*.hurl` | HTTP 시험 |
 
-`backend.module`을 선언하면 Go 백엔드를 생성한다. 기본 컨트롤러는 Gin이고, 이 저장소처럼 `backend.controller: opencli`를 지정하면 Cobra CLI를 만든다. 두 계약을 함께 쓰려면 `backend.controller: [openapi, opencli]`로 적고 명령 하나의 업무에서 `yongol/serve`의 `Run`을 불러 서버를 띄운다. 생성 과정에서 사용자 Go 코드와 Hurl 시험을 복사하고 생성한 백엔드에서 `go mod tidy`를 실행한다.
+`backend.module`을 선언하면 Go 백엔드를 생성한다. 무엇을 만들지는 `backend.controller`가 정한다.
 
-OpenCLI 템플릿을 `extends`로 상속할 때 `manifest.yaml`에 `metadata: {name: tsma, version: "0.8.0"}`을 지정하면 생성한 CLI의 `tsma --version`이 `0.8.0`을 표시한다. 모든 프로젝트가 `metadata.version`을 명시해야 한다. 생략하거나 공백만 쓰면 MFV-003으로 거부한다. 독립 OpenCLI와 OpenAPI의 계약 버전은 각각 `info.version`에 둔다.
+| `backend.controller` | 생성물 |
+|---|---|
+| `openapi`(기본) | Gin HTTP 서버 |
+| `opencli`(이 저장소) | Cobra CLI |
+| `asyncapi` | WebSocket 서버 |
+| `[openapi, asyncapi]` | 한 프로세스에서 도는 HTTP 서버와 WebSocket 서버 |
+| `opencli`를 넣은 목록(예: `[openapi, opencli, asyncapi]`) | CLI. 명령 하나의 업무가 `yongol/serve`의 `Run`을 불러 나머지 계약의 서버를 띄운다 |
 
-OpenCLI와 OpenAPI 모두 사용자 Go 패키지를 `<app>/custom/pkg/`에 둔다. 가령 `cli/custom/pkg/dataset/`은 TANGDOWN에서 `consumer/pkg/dataset`으로 참조한다. `yongl gen yongol artifacts`를 실행하면 `artifacts/backend/pkg/dataset/`에 복사된다. Go 코드에서 다른 사용자 패키지를 가져올 때는 `<backend.module>/pkg/<패키지>`를 쓴다. 생성된 백엔드에서 `go test ./...`로 검증한다.
+WebSocket 서버는 `backend.ws.port`에 HTTP 서버와 따로 연다. `backend.http.tls`와 `backend.ws.tls`에는 인증서 파일의 경로를 담은 환경 변수의 이름을 적는다. TLS는 1.3 이상만 받는다. AsyncAPI의 메시지는 바깥과 주고받는 WebSocket 프레임이고, features의 `publish`·`topics`는 프로세스 안 메모리 큐다. 둘은 이어지지 않는다. 자세한 문법은 `yongl manifest grammar`와 `yongl asyncapi grammar`로 본다.
+
+생성 과정에서 사용자 Go 코드와 Hurl 시험을 복사하고 생성한 백엔드에서 `go mod tidy`를 실행한다.
+
+OpenCLI 템플릿을 `extends`로 상속할 때 `manifest.yaml`에 `metadata: {name: tsma, version: "0.8.0"}`을 지정하면 생성한 CLI의 `tsma --version`이 `0.8.0`을 표시한다. 모든 프로젝트가 `metadata.version`을 명시해야 한다. 생략하거나 공백만 쓰면 MFV-003으로 거부한다. 독립 OpenCLI, OpenAPI, AsyncAPI의 계약 버전은 각각 `info.version`에 둔다.
+
+어느 계약을 쓰든 사용자 Go 패키지를 `<app>/custom/pkg/`에 둔다. 가령 `cli/custom/pkg/dataset/`은 TANGDOWN에서 `consumer/pkg/dataset`으로 참조한다. `yongl gen yongol artifacts`를 실행하면 `artifacts/backend/pkg/dataset/`에 복사된다. Go 코드에서 다른 사용자 패키지를 가져올 때는 `<backend.module>/pkg/<패키지>`를 쓴다. 생성된 백엔드에서 `go test ./...`로 검증한다.
 
 ## 검사와 진단
 

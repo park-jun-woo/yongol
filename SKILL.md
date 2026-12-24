@@ -1,6 +1,6 @@
 ---
 name: yongol
-description: "용골(Yongol) 프로젝트의 명세를 작성하거나 yongl로 검사·생성할 때 사용한다. Use for yongl init, check, gen, import, diagnostic fixes, and changes to OpenCLI, OpenAPI, TANGDOWN, STML or database specs in a Yongol project."
+description: "용골(Yongol) 프로젝트의 명세를 작성하거나 yongl로 검사·생성할 때 사용한다. Use for yongl init, check, gen, import, diagnostic fixes, and changes to OpenCLI, OpenAPI, AsyncAPI, TANGDOWN, STML or database specs in a Yongol project."
 metadata:
   author: park-jun-woo
   version: "1.1.0"
@@ -17,8 +17,11 @@ metadata:
 ## 변경할 명세 찾기
 
 - CLI 명령, HTTP 작업 또는 WebSocket 메시지를 변경하면 앱의 `features.yaml`, `api/opencli.yaml`, `api/openapi.yaml` 또는 `api/asyncapi.yaml`, `services/`의 TANGDOWN 문서에서 같은 작업을 찾아 이름, 입력과 출력을 대조한다.
+- 계약의 종류는 manifest의 `backend.controller`가 정한다. 문자열 하나 또는 `openapi`, `opencli`, `asyncapi` 가운데 둘 이상의 목록이다. 목록에 `opencli`와 서버 계약이 함께 있으면 명령 하나의 업무가 `yongol/serve`의 `Run`을 불러야 서버가 뜬다.
+- WebSocket으로 받는 op는 features의 `path`에 `RECEIVE <address>`로 적는다. 서버가 먼저 보내는 메시지는 op가 아니라 AsyncAPI의 `action: send`이고 TANGDOWN에서 `yongol/async`로 부른다. 이 보내기는 업무의 트랜잭션이 커밋되기 전에도 나가고 롤백해도 취소되지 않는다. features의 `publish`·`topics`는 이와 별개인 프로세스 안 메모리 큐다.
+- AsyncAPI 서버는 protocol이 `ws`·`wss`일 때만 생성한다. 그 밖의 protocol은 검사만 한다. TLS 설정에는 경로나 키가 아니라 환경 변수의 이름을 적는다.
 - TANGDOWN은 manifest의 언어 설정과 주변 문서 형식을 따른다. 초기화한 CLI는 한국어 `cli/services/app/Run.md`에서 시작한다. 용골 자체의 TANGDOWN 명세도 한국어로 작성한다.
-- OpenCLI와 OpenAPI의 사용자 RuleFunc·DoFunc은 `<app>/custom/pkg/`에 두고 TANGDOWN에서 `consumer/pkg/<패키지>`로 참조한다. `gen`으로 복사된 `backend/pkg/`는 직접 편집하지 않는다.
+- 어느 계약을 쓰든 사용자 RuleFunc·DoFunc은 `<app>/custom/pkg/`에 두고 TANGDOWN에서 `consumer/pkg/<패키지>`로 참조한다. `gen`으로 복사된 `backend/pkg/`는 직접 편집하지 않는다.
 - 데이터 변경은 `dbs/<DB>/`의 DDL과 `models/<featureId>/`의 sqlc 쿼리를 함께 살핀다. 화면 변경은 앱의 `frontend/`, `style.css`, 관련 API와 Hurl 시험을 대조한다.
 - 외부 OpenAPI 3 작업을 TANGDOWN에서 호출할 때는 `yongl import OPENAPI OUT`으로 Go 패키지를 생성할 수 있다. 입력 문서와 출력 폴더를 먼저 확인한다.
 - 문법과 경로는 설치된 CLI에서 확인한다. 예를 들어 `yongl tangdown help`와 `yongl tangdown grammar`를 실행한다. 같은 형식으로 features, manifest, opencli, openapi, asyncapi, ddl, models, stml, style, hurl을 조회할 수 있다.

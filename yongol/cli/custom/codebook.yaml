@@ -7,7 +7,7 @@ required:
     manifest: "manifest.yaml 모델·엄격 파서·검증(check/lint, tangine 그래프)"
     hurl: "Hurl 시험 파일 모델·파서(hurl_core 6.0.0 문법 이식)"
     opencli: "OpenCLI 계약 파싱·명령·TANGDOWN 업무 대조"
-    asyncapi: "AsyncAPI 3.1.0 문서 모델·엄격 파서·공식 스키마 검증·부분집합 검사(AAP·AAV)"
+    asyncapi: "AsyncAPI 3.1.0 문서 모델·엄격 파서·공식 스키마 검증·부분집합 검사(AAP·AAV)·features·TANGDOWN·manifest 교차 검사(FTAAV-*·AATGV-*·AAMFV-*)"
     openapi: "OpenAPI 문서 파서(kin-openapi 적재·내장 스펙 검증·원문 위치 진단)"
     features: "features.yaml 모델·엄격 파서·단독 검사(FTV-*·FTL-*)·승인 잠금 해시(.yongol)"
     tangdown: "TANGDOWN 프로파일 문서 파싱(tangdown codec/ko 래핑)·범용 검사 진단 래핑(TGP·TGV·TGL)·프로파일 단독 검사(YGV-*)·교차 검사용 추출"

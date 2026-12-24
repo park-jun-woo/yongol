@@ -1,7 +1,7 @@
 # OpenCLI
 
 프로젝트의 manifest.yaml에 `backend.controller: opencli`와 `frontend.enabled: false`를 적는다.
-HTTP API도 있는 프로젝트는 `backend.controller: [openapi, opencli]`로 적고, 명령을 내는 app에만 `api/opencli.yaml`을 둔다. features에서는 명령 path를 가진 op만 이 계약과 맞춘다([features 문법](../features/GRAMMAR.md)의 "복합에서의 path").
+HTTP API나 WebSocket 서버도 있는 프로젝트는 `backend.controller: [openapi, opencli]`, `[opencli, asyncapi]`처럼 목록으로 적고, 명령을 내는 app에만 `api/opencli.yaml`을 둔다. features에서는 명령 path를 가진 op만 이 계약과 맞춘다([features 문법](../features/GRAMMAR.md)의 "복합에서의 path").
 앱마다 `api/opencli.yaml` 파일 하나를 둔다. 명세는 https://opencli.dev/specification 의 1.0.0-alpha.16이다.
 
 ```yaml
@@ -48,7 +48,7 @@ commands:
 ```
 
 - 그런 명령이 어느 app에도 없으면 OCTGV-002다. 같은 앱의 다른 업무를 거쳐 불러도 된다. 프로젝트에 하나면 충분하고, `Run`은 모든 app의 HTTP API와 WebSocket 서버를 함께 띄운다.
-- `Run`은 SIGINT, SIGTERM 또는 리스너 오류까지 돌아오지 않는다. 신호를 받으면 새 요청을 받지 않고 처리 중인 요청을 10초까지 기다린 뒤 돌아온다. 이때 명령은 다음 단계로 이어지고 성공(0)으로 끝난다. 리스너 오류는 업무의 실패다.
+- `Run`은 SIGINT, SIGTERM 또는 리스너 오류까지 돌아오지 않는다. 신호를 받으면 새 요청과 접속을 받지 않고 처리 중인 요청과 메시지를 10초까지 기다린 뒤 돌아온다. WebSocket 연결은 코드 1001로 닫는다. 이때 명령은 다음 단계로 이어지고 성공(0)으로 끝난다. 리스너 오류는 업무의 실패다.
 - `Run` 앞 단계에서 시작한 사용자 백그라운드 작업은 맥락의 Go context가 취소될 때 끝내면 된다. 같은 신호에 취소된다.
 - `Run`을 부르는 업무에는 트랜잭션을 열지 않는다. 서버가 도는 동안 열려 있게 되기 때문이다.
 - features의 `publish`·`topics`가 쓰는 프로세스 안 큐는 `Run`이 시작하고 정리한다. `Run`이 돌지 않는 명령에서 발행하면 실패한다.
@@ -61,7 +61,7 @@ commands:
 
 `exitCodes`는 명령별 선언, global 선언, 기본값 순으로 찾는다.
 기본 종료 코드는 성공 0, 사용법 오류 2, 실행 오류 1, 취소 130이다.
-취소 신호는 SIGINT다. HTTP API도 있는 프로젝트의 명령은 SIGTERM도 받는다.
+취소 신호는 SIGINT다. 서버 계약(`openapi`, `asyncapi`)도 있는 프로젝트의 명령은 SIGTERM도 받는다.
 
 | 업무 오류 | OpenCLI status |
 |---|---|

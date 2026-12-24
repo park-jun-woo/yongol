@@ -14,7 +14,7 @@ yongol/
 ├── internal/            # 공용: 사용자 Go 패키지
 └── <app>/               # app 하나(예 admin, public)
     ├── features.yaml    #   그 app의 features 카탈로그(아래 "features")
-    ├── api/openapi.yaml #   OpenAPI 선택 시. OpenCLI는 api/opencli.yaml. 여러 계약이면 app마다 하나 이상
+    ├── api/openapi.yaml #   OpenAPI 선택 시. OpenCLI는 api/opencli.yaml, AsyncAPI는 api/asyncapi.yaml. 여러 계약이면 app마다 하나 이상
     ├── services/        #   그 app의 TANGDOWN 문서
     ├── frontend/        #   그 app의 STML(components/ 포함)
     ├── style.css        #   그 app의 시트(공용 시트는 없다)
@@ -138,21 +138,23 @@ backend:
   tangdown: ko
 ```
 
-- app 폴더마다 선언한 계약 가운데 하나 이상을 둔다(한 app이 둘 다 가져도 된다). 선언한 계약마다 그것을 가진 app이 하나 이상 있어야 한다. 어기면 MFV-077이다(명세 폴더를 함께 검사할 때).
+- app 폴더마다 선언한 계약 가운데 하나 이상을 둔다(한 app이 여럿을 가져도 된다). 선언한 계약마다 그것을 가진 app이 하나 이상 있어야 한다. 어기면 MFV-077이다(명세 폴더를 함께 검사할 때).
 - `framework`는 적지 않는다(계약마다 다르다). 적으면 MFV-005다.
 - `frontend.enabled: false`가 필요하다(MFV-076). `auth`와 `rate_limit.Login`은 `openapi`가 있을 때 필수다. `rate_limit`의 키는 HTTP path를 가진 op여야 한다(FTMFV-001).
 - `extends`와 함께 쓰지 않는다. 상속은 `opencli` 하나일 때만 된다.
 - 어느 op가 어느 계약으로 나가는지는 features의 `path`가 정한다(features GRAMMAR.md "복합에서의 path").
-- `yongl gen`은 백엔드 하나에 다음을 만든다. `cmd/main.go`는 만들지 않는다.
+- `yongl gen`은 백엔드 하나에 다음을 만든다.
 
   | 생성물 | 내용 |
   |---|---|
+  | `cmd/main.go` | `opencli`를 선언하지 않았을 때의 진입점. HTTP 서버와 WebSocket 서버를 한 프로세스에서 띄운다 |
   | `cmd/<info.binary>/main.go` | OpenCLI 계약이 있는 app마다 명령 진입점 하나. SIGINT와 SIGTERM에 업무의 Go context를 취소한다 |
-  | `internal/serve/` | 명령이 띄우는 서버. TANGDOWN에서 `yongol/serve`로 참조한다 |
+  | `internal/serve/` | 서버를 띄우고 끝내는 패키지. `opencli`가 있으면 TANGDOWN에서 `yongol/serve`로 참조한다 |
   | `internal/api/<app>/`, `internal/service/`, `internal/middleware/`, `tests/<app>/` | OpenAPI 계약이 있는 app의 HTTP 산출물과 Hurl 사본. 계약이 `openapi` 하나일 때와 같다 |
+  | `internal/async/`, `internal/async/<app>/`, `internal/service/` | AsyncAPI 서버 문서(`ws`·`wss`)가 있는 app의 WebSocket 산출물(asyncapi GRAMMAR.md "생성되는 서버"). 그 밖의 protocol은 검사만 하고 만들지 않는다 |
 
-- 서버는 저절로 뜨지 않는다. 명령 하나의 업무가 `yongol/serve`.`Run`을 불러야 한다. 없으면 OCTGV-002다(opencli GRAMMAR.md "서버를 띄우는 명령").
-- `backend.http`, `auth`, `rate_limit`과 앱의 `route_prefix`·`domains`·`roles`는 `Run`이 띄우는 HTTP 서버에 그대로 적용된다. `auth`의 토큰 설정은 모든 명령에도 적용되므로 명령이 낸 토큰을 서버가 받는다. `Run`은 비밀 값(`auth.secret_env`)이 32자보다 짧으면 시작하지 않고 실패한다.
+- `opencli`가 있으면 서버는 저절로 뜨지 않는다. 명령 하나의 업무가 `yongol/serve`.`Run`을 불러야 한다. 없으면 OCTGV-002다(opencli GRAMMAR.md "서버를 띄우는 명령").
+- `backend.http`, `auth`, `rate_limit`과 앱의 `route_prefix`·`domains`·`roles`는 `Run`이 띄우는 HTTP 서버에 그대로 적용된다. WebSocket 서버에는 `auth`, `route_prefix`·`domains`·`roles`와 `http`의 `body_limit`(프레임 상한)·`trusted_proxies`가 적용되고 `rate_limit`과 `cors`는 적용되지 않는다. `auth`의 토큰 설정은 모든 명령에도 적용되므로 명령이 낸 토큰을 서버가 받는다. `Run`은 비밀 값(`auth.secret_env`)이 32자보다 짧으면 시작하지 않고 실패한다.
 
 ```yaml
 apiVersion: yongol/v1
@@ -175,7 +177,7 @@ frontend:
 | `controller` | `openapi` / `opencli` / `asyncapi` / 이들의 목록 | 기본 `openapi`. 목록은 서로 다른 둘 이상(MFV-075) |
 | `framework` | `gin` / `cobra` | OpenAPI는 `gin`, OpenCLI는 `cobra`. 생략하면 자동 선택한다. 계약이 여럿이거나 `asyncapi`가 있으면 적지 않는다(MFV-005) |
 | `middleware` | 문자열 목록 | 미들웨어 이름(예: OpenAPI securitySchemes 키 `bearerAuth`) |
-| `auth` | 맵, OpenAPI에서 필수 | 아래 "인증" |
+| `auth` | 맵, OpenAPI에서 필수. AsyncAPI 서버가 `bearer`를 쓰면 필수(AAMFV-001) | 아래 "인증" |
 | `rate_limit` | 맵: operationId → 항목, OpenAPI에서 필수 | 아래 "rate_limit" |
 | `cors` | 맵 | 아래 "CORS" |
 | `http` | 맵 | 아래 "HTTP" |
@@ -287,10 +289,10 @@ AsyncAPI 서버 문서(`protocol: ws`/`wss`)의 WebSocket 리스너다. HTTP 서
 
 | 키 | 값 | 기본값·뜻 |
 |---|---|---|
-| `port` | 정수 1..65535, 필수 | 기본값이 없다. HTTP 서버의 포트와 다르다(MFV-080) |
+| `port` | 정수 1..65535, 필수 | 기본값이 없다. HTTP 서버의 포트와 다르다(MFV-080). 실행할 때 환경 변수 `BACKEND_WS_PORT`로 바꿀 수 있다 |
 | `tls` | 맵 | 있으면 `wss`로만 연다. 아래 "TLS" |
 
-`asyncapi`를 선언하지 않고 `ws`를 적으면 MFV-080이다. 프레임 크기의 상한은 `http.body_limit`을 함께 쓴다.
+`asyncapi`를 선언하지 않고 `ws`를 적으면 MFV-080이다. 프레임 크기의 상한은 `http.body_limit`을 함께 쓴다(기본 8 MiB). protocol이 `wss`면 `tls`를 적고 `ws`면 적지 않는다(AAMFV-001).
 
 ### TLS (`backend.http.tls`, `backend.ws.tls`)
 
@@ -298,11 +300,13 @@ AsyncAPI 서버 문서(`protocol: ws`/`wss`)의 WebSocket 리스너다. HTTP 서
 |---|---|
 | `cert_env` | 서버 인증서(PEM) 파일의 경로를 담은 환경 변수의 이름. 필수 |
 | `key_env` | 그 개인 키(PEM) 파일의 경로를 담은 환경 변수의 이름. 필수 |
-| `client_ca_env` | 클라이언트 인증서를 발급한 CA(PEM) 파일의 경로를 담은 환경 변수의 이름. 적으면 상호 TLS다 |
+| `client_ca_env` | 클라이언트 인증서를 발급한 CA(PEM) 파일의 경로를 담은 환경 변수의 이름. 적으면 클라이언트 인증서를 이 CA로 확인한다(상호 TLS) |
 
 - 경로나 키를 manifest에 적지 않는다. 환경 변수 이름 꼴이 아니면 MFV-079이고, 메시지는 적힌 값을 되풀이하지 않는다.
 - `cert_env`나 `key_env`가 없거나, `client_ca_env`를 빈 값으로 적거나, 그 서버를 여는 계약을 선언하지 않았으면 MFV-078이다.
-- TLS를 적은 서버는 평문으로 내려가지 않는다.
+- 최소 버전은 TLS 1.3이다. 바꾸는 키는 없다.
+- TLS를 적은 서버는 평문으로 내려가지 않는다. 실행할 때 환경 변수가 비었거나 파일을 읽지 못하면 시작하지 않고 실패한다.
+- `http.tls.client_ca_env`를 적으면 모든 HTTP 요청에 클라이언트 인증서가 있어야 한다. WebSocket은 AsyncAPI 서버의 `security`를 따른다: `X509`뿐이면 인증서가 있어야 하고, `bearer`도 있으면 인증서 없이 토큰으로 접속할 수 있다.
 
 ```yaml
 backend:
@@ -409,7 +413,7 @@ TANGDOWN 문서가 `tangstd/session`·`tangstd/cache`·`tangstd/file`을 참조�
 | 값 | 기본 |
 |---|---|
 | `backend.controller` | `openapi` |
-| `backend.lang` / `framework` | `go` / OpenAPI는 `gin`, OpenCLI는 `cobra`, 여러 계약이면 없음 |
+| `backend.lang` / `framework` | `go` / OpenAPI는 `gin`, OpenCLI는 `cobra`, 여러 계약이거나 `asyncapi`면 없음 |
 | `auth.secret_env` | `JWT_SECRET` |
 | `auth.mode` | `bearer` |
 | `auth.access_token_ttl` / `refresh_token_ttl` | `15m` / `168h` |
