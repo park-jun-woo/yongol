@@ -202,6 +202,9 @@ func TestRefusal(t *testing.T) {
 		{join("x"), `{"type":"rejected","status":400,"code":"","message":"Invalid message: at '/user_name': minLength: got 1, want 2","request_id":"r"}`},
 		{`{"type":"join","version":1,"request_id":5,"user_name":"kim"}`, `{"type":"rejected","status":400,"code":"","message":"Invalid message: at '/request_id': got number, want string"}`},
 		{`{"type":"join","n":1e999999999}`, `{"type":"rejected","status":400,"code":"","message":"Invalid message: number out of range"}`},
+		{`{"type":"join","request_id":"r","body":{"n":1e999}}`, `{"type":"rejected","status":400,"code":"","message":"Invalid message: number out of range","request_id":"r"}`},
+		{`{"type":"join","request_id":"r","body":{"n":18446744073709551615}}`, `{"type":"rejected","status":400,"code":"","message":"Invalid message: number out of range","request_id":"r"}`},
+		{`{"type":"join","request_id":1e999999999}`, `{"type":"rejected","status":400,"code":"","message":"Invalid message: number out of range"}`},
 		{`{"type":"join","n":1e-999999999}`, `{"type":"rejected","status":400,"code":"","message":"Invalid message: number out of range"}`},
 		{`{"type":"join","n":` + strings.Repeat("9", 1001) + `}`, `{"type":"rejected","status":400,"code":"","message":"Invalid message: number out of range"}`},
 	} {
@@ -311,6 +314,17 @@ func TestSend(t *testing.T) {
 	expectClose(t, c, 4001, "revoked")
 	if gone := receive(t, closed); gone.ID != id || gone.Facts["connection"] != id || gone.Claim["id"] != int64(7) {
 		t.Errorf("OnClose: %+v", gone)
+	}
+}
+
+// The log gets the error of a payload that does not fit, never its values.
+func TestMisfitHidesValues(t *testing.T) {
+	hub := async.NewHub(nil, map[string]*async.Message{
+		"Code": async.NewMessage("code", "", "{}", `{"type":"object","properties":{"pin":{"type":"string","pattern":"^[0-9]+$"}}}`),
+	})
+	_, err := hub.Send(limited(t), "nobody", "Code", map[string]any{"pin": "TOPSECRET"})
+	if err == nil || strings.Contains(err.Error(), "TOPSECRET") || !strings.Contains(err.Error(), "/pin") || !strings.Contains(err.Error(), "pattern") {
+		t.Error(err)
 	}
 }
 

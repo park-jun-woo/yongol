@@ -74,8 +74,8 @@ func (m *Message) encode(payload map[string]any, id any) ([]byte, error) {
 	if m.correlation != "" && id != nil {
 		out[m.correlation] = id
 	}
-	if err := m.validate(out); err != nil {
-		return nil, fmt.Errorf("message %s: %w", m.name, err)
+	if err := m.schema.Validate(out); err != nil {
+		return nil, fmt.Errorf("message %s: %s", m.name, place(err))
 	}
 	var buf bytes.Buffer
 	e := json.NewEncoder(&buf)
@@ -106,14 +106,34 @@ func (m *Message) refusal(r *Refusal, id any) ([]byte, error) {
 	return data, err
 }
 
-// detail describes the first failure of a validation in one line.
-func detail(err error) string {
+// first returns the first failure of a validation, nil when err is none.
+func first(err error) *jsonschema.ValidationError {
 	var failure *jsonschema.ValidationError
 	if !errors.As(err, &failure) {
-		return err.Error()
+		return nil
 	}
 	for len(failure.Causes) > 0 && !alternatives(failure.ErrorKind) {
 		failure = failure.Causes[0]
+	}
+	return failure
+}
+
+// place says where a payload of ours fails its schema and by which keyword.
+// It goes to the log, so it does not hold the value.
+func place(err error) string {
+	failure := first(err)
+	if failure == nil {
+		return "the payload does not fit the schema"
+	}
+	return fmt.Sprintf("at '/%s': does not fit %s", strings.Join(failure.InstanceLocation, "/"), strings.Join(failure.ErrorKind.KeywordPath(), "/"))
+}
+
+// detail describes the first failure of a validation in one line, for the
+// client that sent the payload.
+func detail(err error) string {
+	failure := first(err)
+	if failure == nil {
+		return err.Error()
 	}
 	text := (&jsonschema.ValidationError{SchemaURL: failure.SchemaURL, InstanceLocation: failure.InstanceLocation, ErrorKind: failure.ErrorKind}).Error()
 	if len(text) > maxDetail {
@@ -156,7 +176,8 @@ func mustObject(what, text string) map[string]any {
 
 // plain copies a JSON value with its numbers as int64 (1.0 and 1e3 too) or
 // float64, the shape of the TANGDOWN context. A number neither can hold is
-// an error.
+// an error, and so is a whole number (no fraction or exponent) beyond int64,
+// which float64 would change.
 func plain(v any) (any, error) {
 	switch x := v.(type) {
 	case json.Number:
@@ -191,7 +212,7 @@ func number(n json.Number) (any, error) {
 	}
 	f, err := n.Float64()
 	digits, _, _ := strings.Cut(strings.ToLower(n.String()), "e")
-	if err != nil || len(n) > maxNumber || f == 0 && strings.ContainsAny(digits, "123456789") {
+	if err != nil || len(n) > maxNumber || !strings.ContainsAny(n.String(), ".eE") || f == 0 && strings.ContainsAny(digits, "123456789") {
 		return nil, errors.New("number out of range")
 	}
 	const exact = 1 << 53 // every integer up to here is a float64

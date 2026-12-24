@@ -140,7 +140,7 @@ func (c *connection) process(raw map[string]any, handle Handler) (reply []byte, 
 	}()
 	value, err := plain(raw)
 	if err != nil {
-		return nil, nil, &Refusal{http.StatusBadRequest, "", "Invalid message: " + err.Error()}
+		return nil, c.correlation(raw), &Refusal{http.StatusBadRequest, "", "Invalid message: " + err.Error()}
 	}
 	body := value.(map[string]any)
 	op := c.match(body)
@@ -166,6 +166,22 @@ func (c *connection) process(raw map[string]any, handle Handler) (reply []byte, 
 		return nil, id, fmt.Errorf("%s: reply: %w", name, err)
 	}
 	return reply, id, nil
+}
+
+// correlation returns the correlation id of a frame with a number that
+// cannot be read, nil when the rest does not tell.
+func (c *connection) correlation(raw map[string]any) any {
+	body := map[string]any{}
+	for name, value := range raw {
+		if v, err := plain(value); err == nil {
+			body[name] = v
+		}
+	}
+	op := c.match(body)
+	if op == nil {
+		return nil
+	}
+	return body[op.Message.correlation]
 }
 
 // match returns the operation whose signature the payload carries, nil when

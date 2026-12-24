@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"log/slog"
 	"maps"
 	"net/http"
 	"slices"
@@ -202,6 +203,7 @@ func (h *Hub) Shutdown(ctx context.Context) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	slog.Error("async: shutdown ran out of time, cutting connections", "connections", len(h.serving))
 	for c := range h.serving {
 		c.cancel()
 		if c.up != nil {

@@ -372,7 +372,7 @@ OpenAPI에서 키는 operationId다(어느 app의 features op여야 한다, 대�
 | `port` | 정수 1..65535 | 기본 8080(0도 기본) |
 | `body_limit`, `multipart_limit`, `header_limit` | 크기 문자열 | 바이트 수 또는 수+`B`/`KB`/`MB`/`GB`/`TB`/`KiB`/`MiB`/`GiB`/`TiB`(대소문자 무관) |
 | `trusted_proxies` | 문자열 목록 | IP 또는 CIDR |
-| `overrides` | 맵: operationId → `{body_limit, multipart_limit}` | 작업별 크기 한도 |
+| `overrides` | 맵: operationId → `{body_limit, multipart_limit}` | 작업별 크기 한도. HTTP 요청에만 적용되고 WebSocket 프레임에는 적용되지 않는다 |
 | `tls` | 맵 | 있으면 HTTPS로만 연다. 아래 "TLS" |
 
 생성된 Gin 서버는 본문 8 MiB, 멀티파트 요청 전체 32 MiB, 헤더 1 MiB를 기본으로 한다. 본문 한도만 지정하면 멀티파트에도 적용한다. 작업별로 지정한 값이 우선이다. 길이를 알 수 없는 본문은 한도까지 메모리에서 확인하고 처리한다. 초과 시 본문은 413, 헤더는 431이다. 헤더 읽기 10초, 요청 읽기 2분, 유휴 90초 제한을 둔다. 요청 제한 저장소가 오류를 반환하면 503으로 중단한다.
@@ -403,6 +403,7 @@ AsyncAPI 서버 문서(`protocol: ws`/`wss`)의 WebSocket 리스너다. HTTP 서
 - 최소 버전은 TLS 1.3이다. 바꾸는 키는 없다.
 - TLS를 적은 서버는 평문으로 내려가지 않는다. 실행할 때 환경 변수가 비었거나 파일을 읽지 못하면 시작하지 않고 실패한다.
 - `http.tls.client_ca_env`를 적으면 모든 HTTP 요청에 클라이언트 인증서가 있어야 한다. WebSocket은 AsyncAPI 서버의 `security`를 따른다: `X509`뿐이면 인증서가 있어야 하고, `bearer`도 있으면 인증서 없이 토큰으로 접속할 수 있다.
+- 모든 app이 `ws.port` 하나와 그 TLS 설정을 함께 쓴다. `X509`를 쓰는 app이 하나도 없는데 `ws.tls.client_ca_env`를 적으면 모든 접속에 인증서를 요구한다. `X509` app이 하나라도 있으면 app마다 자기 `security`만 본다. 그래서 `bearer`만 쓰는 app에 `X509` app을 더하면 `bearer` app에는 인증서 없이도 토큰으로 접속할 수 있게 된다.
 
 ```yaml
 backend:
