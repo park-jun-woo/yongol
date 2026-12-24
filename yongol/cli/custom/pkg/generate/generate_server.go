@@ -31,7 +31,11 @@ func generateServer(backend, module string, m *manifest.Manifest, apps []backend
 	auth := authFor(m, docs, module)
 	if auth != nil {
 		auth.Detached = packaged
-		auth.APIKey = apiKeyFor(m, apps, module)
+		keys, err := apiKeyFor(m, apps, module)
+		if err != nil {
+			return mainData{}, err
+		}
+		auth.APIKey, auth.OwnKeys = keys, keys != nil && keys.Query == ""
 		if err := generateAPIKey(backend, auth.APIKey); err != nil {
 			return mainData{}, err
 		}

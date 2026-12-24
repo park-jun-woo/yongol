@@ -1,0 +1,225 @@
+package serve
+
+import (
+	"context"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gin-gonic/gin"
+)
+
+func TestRoom(t *testing.T) {
+	r := &room{size: 10, free: 10}
+	live := context.Background()
+	if !r.take(live, 6) || !r.take(live, 0) || !r.take(live, -1) {
+		t.Fatal("free room refused")
+	}
+	// The large one waits first, so the small one behind it waits too.
+	got := make(chan string, 2)
+	ctx, cancel := context.WithCancel(live)
+	go func() {
+		if !r.take(ctx, 8) {
+			got <- "gone"
+		}
+	}()
+	waiting := func(n int) {
+		for range 200 {
+			r.mu.Lock()
+			k := len(r.queue)
+			r.mu.Unlock()
+			if k == n {
+				return
+			}
+			time.Sleep(time.Millisecond)
+		}
+		t.Fatal("not waiting:", n)
+	}
+	waiting(1)
+	go func() {
+		if r.take(live, 4) {
+			got <- "small"
+		}
+	}()
+	waiting(2)
+	cancel()
+	if a, b := <-got, <-got; a+b != "gonesmall" && a+b != "smallgone" {
+		t.Fatal(a, b)
+	}
+	r.give(6)
+	r.give(4)
+	if r.free != 10 || len(r.queue) != 0 {
+		t.Fatal(r.free, len(r.queue))
+	}
+}
+
+func small(t *testing.T, raw, values int64) {
+	oldRaw, oldValues := rawBodies, bodyValues
+	rawBodies, bodyValues = &room{size: raw, free: raw}, &room{size: values, free: values}
+	t.Cleanup(func() { rawBodies, bodyValues = oldRaw, oldValues })
+}
+
+// quick shortens the waits.
+func quick(t *testing.T, wait, grace time.Duration) {
+	oldWait, oldGrace := bodyWait, bodyGrace
+	bodyWait, bodyGrace = wait, grace
+	t.Cleanup(func() { bodyWait, bodyGrace = oldWait, oldGrace })
+}
+
+func post(h http.Handler, ctx context.Context, body io.Reader) *httptest.ResponseRecorder {
+	r := httptest.NewRequest("POST", "/login", body).WithContext(ctx)
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("X-CSRF-Token", "t")
+	r.Header.Set("Cookie", "__Host-csrf=t")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w
+}
+
+// Full rooms: 503 with Retry-After after bodyWait, at once for a client that
+// has gone, and everything is given back.
+func TestFull(t *testing.T) {
+	prepare(t)
+	h := httpServer(stub{}).Handler
+	small(t, 1<<20, 1<<20)
+	quick(t, 50*time.Millisecond, time.Second)
+	bodyValues.free = 0
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	w := post(h, ctx, strings.NewReader(`{"name":"n"}`))
+	if w.Code != 503 || w.Header().Get("Retry-After") == "" || !strings.Contains(w.Body.String(), "service_unavailable") {
+		t.Error(w.Code, w.Header(), w.Body)
+	}
+	if rawBodies.free != rawBodies.size || len(bodyValues.queue) != 0 {
+		t.Error("room was not given back")
+	}
+	bodyValues.free, rawBodies.free = bodyValues.size, 0
+	if w := post(h, ctx, strings.NewReader(`{"name":"n"}`)); w.Code != 503 {
+		t.Error(w.Code)
+	}
+	rawBodies.free = rawBodies.size
+	if w := post(h, context.Background(), strings.NewReader(`{"name":"n"}`)); w.Code != 200 {
+		t.Error(w.Code)
+	}
+	// Larger than all of the room: it takes all and passes.
+	small(t, 100, 100)
+	if w := post(h, context.Background(), strings.NewReader(`{"name":"`+strings.Repeat("n", 9000)+`"}`)); w.Code != 200 {
+		t.Error(w.Code)
+	}
+	if rawBodies.free != 100 || bodyValues.free != 100 {
+		t.Error("room was not given back", rawBodies.free, bodyValues.free)
+	}
+}
+
+// A panic of the operation gives its room back too.
+func TestPanic(t *testing.T) {
+	prepare(t)
+	e := gin.New()
+	e.Use(gin.CustomRecoveryWithWriter(io.Discard, func(c *gin.Context, _ any) { c.AbortWithStatus(500) }), func(c *gin.Context) {
+		defer leaveBody(c)
+		if limitBody(c, "Login") && enterBody(c) {
+			panic("x")
+		}
+	})
+	e.POST("/login", func(*gin.Context) {})
+	small(t, 1<<20, 1<<20)
+	if w := post(e, context.Background(), strings.NewReader(`{"name":"n"}`)); w.Code != 500 || rawBodies.free != 1<<20 || bodyValues.free != 1<<20 {
+		t.Error(w.Code, rawBodies.free, bodyValues.free)
+	}
+}
+
+// A body that has not arrived holds the first buffer, not its length.
+func TestSlowBody(t *testing.T) {
+	prepare(t)
+	s := httptest.NewServer(httpServer(stub{}).Handler)
+	defer s.Close()
+	small(t, 1<<20, 1<<20)
+	conn, err := net.Dial("tcp", s.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	io.WriteString(conn, "POST /login HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nX-CSRF-Token: t\r\nCookie: __Host-csrf=t\r\nContent-Length: 1000000\r\n\r\n{")
+	free := func() int64 {
+		rawBodies.mu.Lock()
+		defer rawBodies.mu.Unlock()
+		return rawBodies.free
+	}
+	until := func(want int64) {
+		t.Helper()
+		for range 2000 {
+			if free() == want {
+				return
+			}
+			time.Sleep(time.Millisecond)
+		}
+		t.Fatal("free room", free(), "want", want)
+	}
+	until(1<<20 - bodyFirst)
+	conn.Close()
+	until(1 << 20)
+}
+
+// A body that stops coming is cut and its room given back; an operation
+// that takes longer than the body may is not.
+func TestStalledBody(t *testing.T) {
+	prepare(t)
+	quick(t, time.Second, 100*time.Millisecond)
+	small(t, 1<<20, 1<<20)
+	e := gin.New()
+	e.POST("/login", func(c *gin.Context) {
+		defer leaveBody(c)
+		if !limitBody(c, "Login") || !enterBody(c) {
+			return
+		}
+		select {
+		case <-c.Request.Context().Done():
+			c.Status(500)
+		case <-time.After(300 * time.Millisecond):
+			c.Status(200)
+		}
+	})
+	s := httptest.NewServer(e)
+	t.Cleanup(s.Close)
+	for body, want := range map[string]string{"{": "HTTP/1.1 400", "{}": "HTTP/1.1 200"} {
+		conn, err := net.Dial("tcp", s.Listener.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		conn.SetDeadline(time.Now().Add(3 * time.Second))
+		io.WriteString(conn, "POST /login HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\n\r\n"+body)
+		got := make([]byte, len(want))
+		if _, err := io.ReadFull(conn, got); err != nil || string(got) != want {
+			t.Errorf("%q: %q %v", body, got, err)
+		}
+	}
+	if rawBodies.free != 1<<20 || bodyValues.free != 1<<20 {
+		t.Error("room was not given back")
+	}
+}
+
+func TestMemoryFor(t *testing.T) {
+	for limit, want := range map[string]int64{"134217728\n": 107374180, "max\n": 0, "": 0} {
+		if got := memoryFor(limit); got != want {
+			t.Errorf("%q: %d", limit, got)
+		}
+	}
+}
+
+func TestDecodedSize(t *testing.T) {
+	size := func(s, typ string) int64 { return decodedSize(strings.NewReader(s), typ) }
+	text := size(`"`+strings.Repeat("a", 1<<20)+`"`, "application/json")
+	if text < 1<<22 || text > 5<<20 {
+		t.Error("text", text)
+	}
+	if n := size("["+strings.Repeat(`{"":0},`, 1<<17)+"0]", "application/json"); n < 40<<20 {
+		t.Error("objects", n)
+	}
+	if size("a&b\n", "application/json") >= size("a&b\n", "application/x-www-form-urlencoded") {
+		t.Error("form")
+	}
+}

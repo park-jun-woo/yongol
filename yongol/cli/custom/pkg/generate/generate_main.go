@@ -8,7 +8,7 @@ import "path/filepath"
 // cmd/main.go runs the server.
 func generateMain(backend string, d mainData) error {
 	dir := filepath.Join(backend, "cmd")
-	if err := renderTemplate("validate_request.go.tmpl", filepath.Join(dir, "validate_request.go"), "main"); err != nil {
+	if err := generateRequests(dir, "main", d.Policy); err != nil {
 		return err
 	}
 	return renderTemplate("main.go.tmpl", filepath.Join(dir, "main.go"), d)

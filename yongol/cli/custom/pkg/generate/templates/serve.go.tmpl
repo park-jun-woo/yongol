@@ -40,6 +40,9 @@ import (
 {{- if .WS}}
 	"{{.Module}}/internal/async"
 {{- end}}
+{{- if and .Auth .Auth.OwnKeys}}
+	"{{.Module}}/internal/apikey"
+{{- end}}
 {{- if and .Auth .Auth.OIDC}}
 	"{{.Module}}/internal/oidc"
 {{- end}}

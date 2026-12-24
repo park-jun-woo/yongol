@@ -8,7 +8,8 @@ package generate
 // the role claims (Role, Roles: the app roles middleware reads them) and
 // the public operations of every app. Detached says that the middleware must
 // not import internal/service (generateServer). APIKey is nil without
-// backend.auth.api_key.
+// backend.auth.api_key unless an operation takes keys the project looks up
+// itself (OwnKeys, apiKeyFor).
 type authData struct {
 	Module        string
 	SecretEnv     string
@@ -23,6 +24,7 @@ type authData struct {
 	PublicOps     []string
 	Detached      bool
 	APIKey        *apiKeyData
+	OwnKeys       bool     // a user package sets apikey.Lookup
 	OIDC          bool     // manifest backend.auth.oidc: the servers check its settings
 	MFA           *mfaData // nil without two-factor login
 }
