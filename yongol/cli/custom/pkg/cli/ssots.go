@@ -2,6 +2,7 @@ package cli
 
 import (
 	"github.com/park-jun-woo/stml"
+	"github.com/park-jun-woo/yongol/pkg/asyncapi"
 	"github.com/park-jun-woo/yongol/pkg/features"
 	"github.com/park-jun-woo/yongol/pkg/hurl"
 	"github.com/park-jun-woo/yongol/pkg/manifest"
@@ -13,7 +14,7 @@ import (
 	"github.com/park-jun-woo/yongol/pkg/tangdown"
 )
 
-// ssots are the ten SSOTs in the order of pkg/README.md.
+// ssots are the eleven SSOTs in the order of pkg/README.md.
 var ssots = []ssot{
 	{
 		Name: "features", Title: "<app>/features.yaml — app의 기능, op, 테이블 데이터·상태 전이",
@@ -49,6 +50,11 @@ var ssots = []ssot{
 		Name: "opencli", Title: "<app>/api/opencli.yaml — CLI 계약",
 		Path:     "OpenCLI 파일, app 폴더 또는 명세 폴더(각 app의 api/opencli.yaml)",
 		Prefixes: []string{"OC"}, Grammar: opencli.Grammar, Codes: opencli.CodeInfos, ReadCode: opencli.CodeRead, Check: checkOpenCLI,
+	},
+	{
+		Name: "asyncapi", Title: "<app>/api/asyncapi.yaml — 메시지 계약(WebSocket)",
+		Path:     "AsyncAPI 파일, app 폴더 또는 명세 폴더(api/asyncapi.yaml이 있는 app마다, 그리고 app끼리 WebSocket 경로 중복 AAV-014)",
+		Prefixes: []string{"AA"}, Grammar: asyncapi.Grammar, Codes: asyncapi.CodeInfos, ReadCode: asyncapi.CodeRead, Check: checkAsyncAPI,
 	},
 	{
 		Name: "tangdown", Title: "<app>/services/**/*.md — 서비스 흐름, 권한, 상태 전이(TANGDOWN)",

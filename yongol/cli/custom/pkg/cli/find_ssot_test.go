@@ -5,12 +5,12 @@ package cli
 import "testing"
 
 func TestFindSSOT(t *testing.T) {
-	for _, name := range []string{"features", "manifest", "hurl", "style", "stml", "openapi", "opencli", "tangdown", "ddl", "models"} {
+	for _, name := range []string{"features", "manifest", "hurl", "style", "stml", "openapi", "opencli", "asyncapi", "tangdown", "ddl", "models"} {
 		if s := findSSOT(name); s == nil || s.Name != name {
 			t.Errorf("%s: %v", name, s)
 		}
 	}
-	if len(ssots) != 10 || findSSOT("ssac") != nil {
+	if len(ssots) != 11 || findSSOT("ssac") != nil {
 		t.Errorf("%d ssots", len(ssots))
 	}
 }

@@ -75,6 +75,14 @@ features:
         path: yongl opencli check
         desc: CLI 계약 단독 검사
         public: true
+      - op: Asyncapi
+        path: yongl asyncapi
+        desc: 메시지 계약 명령과 경로 안내
+        public: true
+      - op: AsyncapiCheck
+        path: yongl asyncapi check
+        desc: 메시지 계약 단독 검사
+        public: true
       - op: Tangdown
         path: yongl tangdown
         desc: TANGDOWN 업무와 판정 명령과 경로 안내
@@ -198,6 +206,18 @@ features:
       - op: OpencliCodes
         path: yongl opencli codes
         desc: CLI 계약 진단 코드 목록
+        public: true
+      - op: AsyncapiHelp
+        path: yongl asyncapi help
+        desc: 메시지 계약 사용법
+        public: true
+      - op: AsyncapiGrammar
+        path: yongl asyncapi grammar
+        desc: 메시지 계약 문법서
+        public: true
+      - op: AsyncapiCodes
+        path: yongl asyncapi codes
+        desc: 메시지 계약 진단 코드 목록
         public: true
       - op: TangdownHelp
         path: yongl tangdown help

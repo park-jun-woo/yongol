@@ -36,6 +36,7 @@ yongl gen yongol artifacts
 | manifest | [manifest.yaml](yongol/manifest.yaml) | 모듈, 컨트롤러, 인증, 역할과 인프라 |
 | features | `<app>/features.yaml` | 기능과 작업, 데이터와 상태 전이 |
 | opencli | `<app>/api/opencli.yaml` | 명령, 인자, 옵션 |
+| asyncapi | `<app>/api/asyncapi.yaml` | WebSocket으로 받고 답하고 보내는 메시지 |
 | openapi | `<app>/api/openapi.yaml` | HTTP API 계약 |
 | tangdown | `<app>/services/**/*.md` | 업무 순서와 판단 규칙 |
 | custom | `<app>/custom/pkg/` | TANGDOWN에서 호출하는 사용자 Go 패키지와 테스트 |

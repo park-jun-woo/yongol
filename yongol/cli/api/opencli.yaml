@@ -105,6 +105,16 @@ commands:
       - {name: paths, type: string, variadic: true}
     flags:
       - {name: json, type: boolean, summary: 진단을 JSON 배열로 출력}
+  yongl asyncapi:
+    kind: action
+    summary: 메시지 계약 명령과 경로 안내
+  yongl asyncapi check:
+    kind: action
+    summary: 메시지 계약 단독 검사
+    args:
+      - {name: paths, type: string, variadic: true}
+    flags:
+      - {name: json, type: boolean, summary: 진단을 JSON 배열로 출력}
   yongl tangdown:
     kind: action
     summary: TANGDOWN 업무와 판정 명령과 경로 안내
@@ -213,6 +223,15 @@ commands:
   yongl opencli codes:
     kind: action
     summary: CLI 계약 진단 코드 목록
+  yongl asyncapi help:
+    kind: action
+    summary: 메시지 계약 사용법
+  yongl asyncapi grammar:
+    kind: action
+    summary: 메시지 계약 문법서
+  yongl asyncapi codes:
+    kind: action
+    summary: 메시지 계약 진단 코드 목록
   yongl tangdown help:
     kind: action
     summary: TANGDOWN 업무와 판정 사용법
