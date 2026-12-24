@@ -26,6 +26,7 @@ func generateCLI(backend, module string, apps []backendApp, db bool, m *manifest
 		data.LocalFileRoot = mainFor(m, module, db, nil, nil, false, nil, nil).LocalFileRoot
 		data.Server = server
 		data.Serves = server != nil && usesServe(app.App.Services)
+		data.Dials = app.dials()
 		data.MemorySession = m.Session != nil && m.Session.Backend == "memory"
 		if err := renderTemplate("cli.go.tmpl", filepath.Join(backend, "cmd", binary, "main.go"), data); err != nil {
 			return err

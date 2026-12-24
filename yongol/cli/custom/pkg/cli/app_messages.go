@@ -1,5 +1,5 @@
 //ff:func feature=cli type=util control=iteration dimension=1
-//ff:what appMessages — app 이름 → AsyncAPI 서버 문서(ws·wss). 바깥 중개자 문서와 문서 없는 app은 뺀다
+//ff:what appMessages — app 이름 → AsyncAPI 서버 문서(ws·wss). 바깥 서버의 클라이언트 문서와 문서 없는 app은 뺀다
 package cli
 
 import (

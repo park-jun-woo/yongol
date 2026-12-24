@@ -17,6 +17,9 @@ func (r *reader) readServer(e entry) (Server, Role) {
 	protocol, security := find(body, "protocol").val, find(body, "security").key
 	s.Host, s.Protocol = text(find(body, "host").val), text(protocol)
 	s.ProtocolPos, s.SecurityPos = r.pos(protocol), r.pos(or(security, e.key))
+	if (s.Protocol == "ws" || s.Protocol == "wss") && r.dials {
+		return s, RoleSocketClient
+	}
 	if s.Protocol == "ws" || s.Protocol == "wss" {
 		return s, RoleServer
 	}

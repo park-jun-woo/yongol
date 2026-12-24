@@ -5,8 +5,9 @@
 # A document is read in stages and a stage with problems ends the run: strict
 # YAML (AAP-002 to 005), version (AAP-006), official schema (AAV-001), role
 # (AAV-003), shape (AAV-002 to 010), payloads (AAV-010, AAV-013), channels
-# (AAV-009, AAV-011 to 013). A client document, whose servers are not ws or
-# wss, is held to AAV-001 to 003 only. AAV-014 compares apps (CheckApps).
+# (AAV-009, AAV-011 to 013). The document of a WebSocket client (ParseClientFile)
+# goes through the same stages. A document whose servers are not ws or wss is
+# held to AAV-001 to 003 only. AAV-014 compares apps (CheckApps).
 
 - code: AAP-001
   name: CodeRead
@@ -419,12 +420,17 @@
 
 - code: AAV-003
   name: CodeServer
-  summary: 'AsyncAPI servers do not settle whether this app is the WebSocket server, or declare it wrongly'
+  summary: 'AsyncAPI servers do not settle what this app is, or what the document says does not fit that side'
   explain: |
-    The protocol of servers decides the role: ws or wss means this app accepts
-    the connections, anything else that it connects to an outside broker. The
-    document must name a server, cannot mix the two roles, and a WebSocket server
-    document has exactly one server whose host is a host with an optional port.
+    With a ws or wss server the app accepts the connections when
+    backend.controller of manifest.yaml declares asyncapi, and connects to that
+    server when it does not; with any other protocol it connects to an outside
+    broker. The document must name a server, cannot mix ws or wss with another
+    protocol, and a ws or wss document has exactly one server whose host is a
+    host with an optional port. A document of the connecting side has no
+    x-yongol-error, uses X509 only over wss, and each of its channels is used:
+    a flow calls Frames of yongol/async with its address, or, when nothing is
+    received on it, one of its send operations.
   example:
     bad: |
       asyncapi: 3.1.0
@@ -711,11 +717,12 @@
 
 - code: AAV-008
   name: CodeOperationName
-  summary: 'AsyncAPI operation key is not PascalCase, or a send operation is named Funcs or Hub'
+  summary: 'AsyncAPI operation key is not PascalCase, or a send operation takes a name of the generated package'
   explain: |
     The operation key is the name of the features op and of the TANGDOWN flow
     (receive), or of the send function, so it must match ^[A-Z][A-Za-z0-9]*$.
-    A send operation cannot be Funcs or Hub: the generated package that holds
+    A send operation cannot be Funcs or Hub, and in an app that connects to an
+    outside server not Frames or Init either: the generated package that holds
     the send functions uses these names itself.
   example:
     bad: |
@@ -1249,11 +1256,11 @@
   name: CodeFeature
   summary: Features ops and AsyncAPI receive operations disagree
   explain: |
-    A receive operation of a ws or wss server document is one features op of
+    A receive operation of a ws or wss document is one features op of
     the same name whose path is RECEIVE and the address of its channel, and
     every op with such a path is a receive operation. Several ops may share
     one address: messages of one channel arrive on one connection. An app
-    whose features have such a path needs a server document in
+    whose features have such a path needs a ws or wss document in
     api/asyncapi.yaml; a document of an outside broker does not count. The
     in-process queue (publish, topics) is not part of this comparison.
   example:

@@ -16,6 +16,7 @@ type cliData struct {
 
 	Server *mainData
 	Serves bool
+	Dials  bool // the app is a WebSocket client: internal/service hands it the operations
 
 	Module   string
 	DB       bool

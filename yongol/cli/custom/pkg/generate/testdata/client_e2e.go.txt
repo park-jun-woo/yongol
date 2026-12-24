@@ -1,0 +1,114 @@
+// Package e2e runs the generated command of testdata/client against a fake
+// broker over mutual TLS.
+package e2e
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/json"
+	"encoding/pem"
+	"math/big"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+func pemFile(t *testing.T, kind string, der []byte) string {
+	path := filepath.Join(t.TempDir(), "pem")
+	if err := os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: kind, Bytes: der}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestClient(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+	defer cancel()
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	tpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "worker"}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth, x509.ExtKeyUsageServerAuth}, IPAddresses: []net.IP{net.IPv4(127, 0, 0, 1)}}
+	der, err := x509.CreateCertificate(rand.Reader, tpl, tpl, key.Public(), key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, _ := x509.ParseCertificate(der)
+	pool := x509.NewCertPool()
+	pool.AddCert(cert)
+
+	type exchange struct{ send, want string }
+	var failures []string
+	done := make(chan struct{})
+	broker := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer close(done)
+		if r.URL.Path != "/ws" || len(r.TLS.PeerCertificates) != 1 {
+			failures = append(failures, "connection: "+r.URL.Path)
+		}
+		c, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			failures = append(failures, err.Error())
+			return
+		}
+		defer c.CloseNow()
+		for _, x := range []exchange{
+			{"", `{"topic":"work.started","type":"publish","worker_name":"w1"}`},
+			{`{"type":"accepted"}`, ""},
+			{`{"type":"delivery","topic":"work.requested","id":"a1","subject":"build","payload":{"job_name":"build"}}`, `{"payload":{"job":{"job_name":"build"},"outcome":"done"},"reply_to":"a1","topic":"work.done","type":"publish"}`},
+			{`{"type":"delivery","topic":"work.requested","id":"a2","subject":"build","payload":{}}`, ""},                     // schema
+			{`{"type":"delivery","topic":"work.requested","id":"a3","subject":"unknown","payload":{"job_name":"unknown"}}`, ""}, // refused by the flow
+			{`{"type":"delivery","topic":"other","id":"a4","payload":{}}`, ""},                              // not in the contract
+			{`[1]`, ""},
+			{`{"type":"delivery","topic":"work.canceled","id":"a5"}`, `{"id":"a5","type":"ack"}`},
+		} {
+			if x.send != "" {
+				if err := c.Write(ctx, websocket.MessageText, []byte(x.send)); err != nil {
+					failures = append(failures, err.Error())
+					return
+				}
+			}
+			if x.want == "" {
+				continue
+			}
+			_, got, err := c.Read(ctx)
+			if err != nil || string(got) != x.want || !json.Valid(got) {
+				failures = append(failures, "after "+x.send+": "+string(got))
+			}
+		}
+		c.Close(websocket.StatusNormalClosure, "")
+	}))
+	broker.TLS = &tls.Config{MinVersion: tls.VersionTLS13, ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: pool, Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}}
+	broker.StartTLS()
+	defer broker.Close()
+
+	bin := filepath.Join(t.TempDir(), "worker")
+	if out, err := exec.CommandContext(ctx, "go", "build", "-mod=mod", "-o", bin, "./cmd/worker").CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	private, _ := x509.MarshalPKCS8PrivateKey(key)
+	cmd := exec.CommandContext(ctx, bin, "serve")
+	cmd.Env = append(os.Environ(), "BROKER_URL="+strings.Replace(broker.URL, "https", "wss", 1)+"/ws", "BROKER_CA="+pemFile(t, "CERTIFICATE", der), "BROKER_CERT="+pemFile(t, "CERTIFICATE", der), "BROKER_KEY="+pemFile(t, "PRIVATE KEY", private))
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	<-done
+	if len(failures) > 0 {
+		t.Errorf("%s\n%s", strings.Join(failures, "\n"), out)
+	}
+	for _, want := range []string{"accepted\n", "refused 400 Invalid message: ", "refused 422 모르는 일\n", "refused 400 Unknown message\n", "refused 400 Not a JSON object\n"} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("no %q in\n%s", want, out)
+		}
+	}
+}

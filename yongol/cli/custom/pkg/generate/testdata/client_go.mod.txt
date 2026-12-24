@@ -1,0 +1,9 @@
+module example.org/worker
+
+go 1.27.5
+
+require (
+	github.com/coder/websocket v1.8.17
+	github.com/tangine/tangine/go v1.0.2
+	github.com/tangine/tangstd/go v1.0.2
+)

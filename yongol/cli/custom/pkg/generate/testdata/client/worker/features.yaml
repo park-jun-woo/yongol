@@ -1,0 +1,13 @@
+features:
+  - id: job
+    name: 일
+    desc: 바깥 중개자가 배달한 일을 한다
+    ops:
+      - {op: Work, path: RECEIVE /ws, desc: 일 하나를 하고 결과를 발행한다}
+      - {op: Cancel, path: RECEIVE /ws, desc: 일을 거두고 받았다고 확인한다}
+      - {op: Accepted, path: RECEIVE /ws, desc: 중개자가 발행을 접수했다}
+  - id: link
+    name: 연결
+    desc: 중개자에 붙어 있는다
+    ops:
+      - {op: Serve, path: worker serve, desc: 중개자에 접속해 메시지를 주고받는다, public: true}

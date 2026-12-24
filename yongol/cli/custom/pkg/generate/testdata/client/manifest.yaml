@@ -1,0 +1,9 @@
+apiVersion: yongol/v1
+kind: Project
+metadata: {name: worker, version: '0.1.0'}
+roles: []
+backend:
+  module: example.org/worker
+  controller: opencli
+  tangdown: ko
+frontend: {enabled: false}

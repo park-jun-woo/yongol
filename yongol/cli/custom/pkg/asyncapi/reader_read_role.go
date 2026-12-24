@@ -1,5 +1,5 @@
 //ff:func feature=asyncapi type=parser control=iteration dimension=1
-//ff:what reader.readRole — servers를 읽고 protocol로 역할을 정한다. 서버가 없거나 두 쪽이 섞이면 AAV-003
+//ff:what reader.readRole — servers를 읽고 protocol로 역할을 정한다(ws·wss의 어느 쪽인지는 부른 쪽이 정한다). 서버가 없거나 두 쪽이 섞이면 AAV-003
 package asyncapi
 
 import "github.com/tangine/tangstd/go/pkg/diagnostic"
@@ -20,7 +20,7 @@ func (r *reader) readRole() {
 		if r.doc.Role != "" && role != "" && role != r.doc.Role {
 			at := s.ProtocolPos
 			r.diags = append(r.diags, diagnostic.Diagnostic{Pos: at, Phase: diagnostic.PhaseValidate, Level: diagnostic.LevelCheck, Code: CodeServer,
-				Message: "one document cannot mix ws or wss servers (this app accepts connections) with other protocols (this app connects to a broker)"})
+				Message: "one document cannot mix ws or wss servers with other protocols (this app connects to a broker)"})
 			continue
 		}
 		r.doc.Servers = append(r.doc.Servers, s)

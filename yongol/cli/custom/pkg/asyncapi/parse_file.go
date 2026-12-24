@@ -10,7 +10,7 @@ import (
 
 // ParseFile reads the AsyncAPI document at path and checks it on its own:
 // strict YAML, the official AsyncAPI 3.1.0 JSON Schema, then the subset
-// yongol reads. The Document is nil whenever there is a diagnostic. A stage
+// yongol reads. A ws or wss server is this app's own. The Document is nil whenever there is a diagnostic. A stage
 // that finds problems ends the run, so later stages never report the
 // consequences of an earlier one.
 func ParseFile(path string) (*Document, []diagnostic.Diagnostic) {

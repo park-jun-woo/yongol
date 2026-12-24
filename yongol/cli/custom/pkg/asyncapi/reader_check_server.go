@@ -1,5 +1,5 @@
 //ff:func feature=asyncapi type=rule control=iteration dimension=1
-//ff:what reader.checkServer — 서버 문서의 서버는 정확히 하나(AAV-003), 부분집합 키와 host 꼴, 인증 대안
+//ff:what reader.checkServer — ws·wss 문서의 서버는 정확히 하나(AAV-003), 부분집합 키와 host 꼴, 인증 대안
 package asyncapi
 
 import (
@@ -10,7 +10,7 @@ import (
 func (r *reader) checkServer() {
 	for i, e := range entries(find(r.root, "servers").val) {
 		if i > 0 {
-			r.report(CodeServer, e.key, fmt.Sprintf("server %q: a WebSocket server document has exactly one server", e.key.Value), "The ports the app listens on belong to manifest backend.ws")
+			r.report(CodeServer, e.key, fmt.Sprintf("server %q: a ws or wss document has exactly one server", e.key.Value), "The ports the app listens on belong to manifest backend.ws, the address a client dials to its own settings")
 			continue
 		}
 		if !r.inPlace(e.val, "a server") {
@@ -23,5 +23,6 @@ func (r *reader) checkServer() {
 		for _, s := range items(find(e.val, "security").val) {
 			r.readSecurity(s)
 		}
+		r.checkClientSecurity()
 	}
 }

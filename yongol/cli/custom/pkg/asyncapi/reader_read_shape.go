@@ -1,5 +1,5 @@
 //ff:func feature=asyncapi type=parser control=sequence
-//ff:what reader.readShape — 역할에 맞게 문서의 꼴을 읽는다: 클라이언트 선언은 참조만, 서버 문서는 부분집합 규칙까지
+//ff:what reader.readShape — 역할에 맞게 문서의 꼴을 읽는다: ws·wss가 아닌 중개자의 선언은 참조만, ws·wss 문서는 부분집합 규칙까지
 package asyncapi
 
 func (r *reader) readShape() {

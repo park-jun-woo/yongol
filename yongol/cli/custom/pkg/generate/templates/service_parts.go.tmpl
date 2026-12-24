@@ -1,0 +1,32 @@
+{{- /* What internal/service has with and without a server of its own: server.go.tmpl
+and service_client.go.tmpl share it. renderTemplate adds this file to each
+template; it writes nothing by itself. */ -}}
+
+{{define "flow-context"}}// flowContext is the TANGDOWN context of one request. It is a tangine.Context
+// (Get/Set of the 맥락 keys) and a context.Context (the request's), so
+// tangine.GoContext hands do funcs the request context.
+type flowContext struct {
+	context.Context
+	*tangine.MapContext
+}{{end}}
+
+{{define "run-flow"}}// runFlow runs one operation flow in the request's context.
+func runFlow(fc *flowContext, flow func(tangine.Context, tangine.Backing) error) error {
+	return flow(fc, nil)
+}{{end}}
+
+{{define "error-status"}}// errorStatus maps transport-neutral service failures at the HTTP boundary.
+// Unknown errors remain private and take the generic 500 path.
+func errorStatus(code string) int {
+	switch code {
+	case "unauthorized":
+		return http.StatusUnauthorized
+	case "not_found":
+		return http.StatusNotFound
+	case "bad_request":
+		return http.StatusBadRequest
+	case "payload_too_large":
+		return http.StatusRequestEntityTooLarge
+	}
+	return 0
+}{{end}}

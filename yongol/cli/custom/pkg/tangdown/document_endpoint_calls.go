@@ -27,6 +27,7 @@ func (d *Document) endpointCalls(ep ast.Endpoint) []endpointCall {
 			Caller: caseKey(d.packageKey(), ep.Name),
 			Callee: caseKey(filepath.Join(d.packageKey(), filepath.FromSlash(p)), e.Func.Name),
 			Serve:  p == PathServe && e.Func.Name == "Run",
+			Frames: p == PathAsync && e.Func.Name == "Frames",
 			MFA:    mfa,
 		})
 	}

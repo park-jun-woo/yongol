@@ -33,10 +33,10 @@ func parseApp(fs *Fullstack, name string, m *manifest.Manifest, eff *manifest.Ef
 	app.Features = feats
 	fs.ParseDiagnostics = append(fs.ParseDiagnostics, diags...)
 
+	fs.ParseDiagnostics = append(fs.ParseDiagnostics, app.readContracts(fs.SpecsDir, name, m, eff)...)
 	if feats != nil {
-		feats.Mode = PathMode(eff)
+		feats.Mode = PathMode(m, dir)
 	}
-	fs.ParseDiagnostics = append(fs.ParseDiagnostics, app.readContracts(fs.SpecsDir, name, eff)...)
 	// Hurl tests call the OpenAPI operations of the app.
 	if eff.Has(manifest.ControllerOpenAPI) && (!eff.Mixed() || app.Opens(features.DoorHTTP)) {
 		app.Presences[KindHurl] = at(manifest.AppTestsDir)

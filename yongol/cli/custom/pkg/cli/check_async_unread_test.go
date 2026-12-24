@@ -33,7 +33,8 @@ func TestCheckAsyncUnread(t *testing.T) {
 		{"broken document", asyncSpecs, old, "AAP-006", ""},
 		{"broken document and another package", asyncSpecs, slices.Concat(old, []string{say, see, see + "- `없음` 은 `consumer/pkg/none` 에서 참조한다\n"}), "AAP-006 YGV-034", "consumer/pkg/none"},
 		{"broken document and another app", two, old, "AAP-006 YGV-034", "or backend.controller does not declare asyncapi"},
-		{"undeclared contract", asyncSpecs, []string{man, "[opencli, asyncapi]", "[opencli, openapi]", man, ws, ""}, "FTAAV-001 FTAAV-001 YGV-034", "its app has no api/asyncapi.yaml, or backend.controller does not declare asyncapi"},
+		{"undeclared contract", asyncSpecs, []string{man, "[opencli, asyncapi]", "[opencli, openapi]", man, ws, ""}, "AAV-003 YGV-034 YGV-034", "backend.controller does not declare asyncapi, so this app is a client"},
+		{"undeclared contract with its listener", asyncSpecs, []string{man, "[opencli, asyncapi]", "[opencli, openapi]"}, "FTAAV-001 FTAAV-001 YGV-034", "its app has no api/asyncapi.yaml, or backend.controller does not declare asyncapi"},
 	} {
 		ds := checkAll(yongol.ParseAll(writeTree(t, editedSpecs(t, c.specs, c.edit))), "")
 		ds = slices.DeleteFunc(ds, func(d diagnostic.Diagnostic) bool { return strings.HasPrefix(d.Code, "MF") })

@@ -1,0 +1,4 @@
+opencliVersion: 1.0.0-alpha.16
+info: {title: Worker, binary: worker, version: "0.1.0"}
+commands:
+  worker serve: {kind: action, x-tangdown: Serve}

@@ -14,7 +14,8 @@ import (
 // flow runs in a transaction when there is a database (db), it calls a
 // writing query (writes) and the app's features entry does not say
 // transaction: false. A flow that runs the servers (tangdown.Set.ServingOps)
-// opens none: it would stay open as long as they do. A flow that calls a do
+// opens none, nor does one that takes the frames of a client
+// (FramingOps): it would stay open as long as they do. A flow that calls a do
 // of yongol/mfa that changes the enrollment counts as writing, but one that
 // checks a code (Verify, UseBackupCode) opens none: the rejection of a wrong
 // code would roll its count of tries back. It returns whether any generated code imports the
@@ -25,14 +26,15 @@ func generateAppFlows(apps []backendApp, specs, backend, module string, db bool,
 	for i := range apps {
 		a := &apps[i]
 		txOff := txOffOps(a.App.Features)
-		var serving, tries, stores map[string]bool
+		var serving, framing, tries, stores map[string]bool
 		if a.App.Services != nil {
 			serving = a.App.Services.ServingOps()
+			framing = a.App.Services.FramingOps()
 			tries = a.App.Services.MFAOps("Verify", "UseBackupCode")
 			stores = a.App.Services.MFAOps("Start", "Confirm", "RegenerateBackupCodes", "Disable")
 		}
 		tx := func(doc *ast.Document, ep ast.Endpoint) bool {
-			return db && !txOff[ep.Name] && !serving[ep.Name] && !tries[ep.Name] && (stores[ep.Name] || callsWrite(doc, ep, writes))
+			return db && !txOff[ep.Name] && !serving[ep.Name] && !framing[ep.Name] && !tries[ep.Name] && (stores[ep.Name] || callsWrite(doc, ep, writes))
 		}
 		flows, needs, err := generateFlows(a.App.Services, filepath.Join(specs, a.Name, "services"), backend, module, a.Pkg, tx)
 		if err != nil {

@@ -18,6 +18,8 @@ require (
 {{- end}}
 {{- if .WS}}
 	github.com/coder/websocket v1.8.17
+{{- end}}
+{{- if or .WS .Client}}
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 {{- end}}
 	github.com/tangine/tangine/go v1.0.2

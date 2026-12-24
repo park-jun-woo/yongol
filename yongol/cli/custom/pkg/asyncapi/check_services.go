@@ -1,5 +1,5 @@
 //ff:func feature=asyncapi type=rule control=iteration dimension=1
-//ff:what CheckServices — 서버 문서의 receive마다 업무가 하나인지(AATGV-001), 읽는 요청 키(002), 답(003), 서버가 먼저 보내는 메시지(004)
+//ff:what CheckServices — ws·wss 문서의 receive마다 업무가 하나인지(AATGV-001), 읽는 요청 키(002), 답(003), 먼저 보내는 메시지(004), 클라이언트면 프레임을 받는 업무(AAV-003)
 package asyncapi
 
 import (
@@ -9,7 +9,7 @@ import (
 	"github.com/tangine/tangstd/go/pkg/diagnostic"
 )
 
-// CheckServices compares the server document doc with the TANGDOWN
+// CheckServices compares doc, a document of ws or wss, with the TANGDOWN
 // documents of its app. catalogs tells the ops that declare diagnostics in
 // features.yaml: the bridge gives them request["catalog"].
 func CheckServices(doc *Document, services *tangdown.Set, catalogs map[string]bool) []diagnostic.Diagnostic {
@@ -26,5 +26,7 @@ func CheckServices(doc *Document, services *tangdown.Set, catalogs map[string]bo
 	}
 	out = append(out, reservedCatalogs(doc, catalogs)...)
 	out = append(out, readFindings(ops, requestReads(doc, services), catalogs)...)
-	return append(out, sendFindings(doc, services.PackageExecs(tangdown.PathAsync))...)
+	execs := services.PackageExecs(tangdown.PathAsync)
+	out = append(out, sendFindings(doc, execs)...)
+	return append(out, unusedClient(doc, execs)...)
 }
