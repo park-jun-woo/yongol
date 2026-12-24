@@ -39,7 +39,7 @@ func TestKeepDefaultModules(t *testing.T) {
 		}
 		src, err := os.ReadFile(target)
 		got := string(src)
-		if err != nil || !strings.Contains(got, want+"\n") || strings.Contains(got, "// default") || strings.Contains(got, "gin-contrib/cors") || strings.Contains(got, "jackc/pgx") {
+		if err != nil || !strings.Contains(got, want+"\n") || strings.Contains(got, "// default") || strings.Contains(got, "gin-contrib/cors") || strings.Contains(got, "coder/websocket") {
 			t.Errorf("%s: want %q in\n%s (%v)", line, want, got, err)
 		}
 	}
