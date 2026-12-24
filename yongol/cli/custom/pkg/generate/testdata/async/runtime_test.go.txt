@@ -224,8 +224,9 @@ func TestRefusal(t *testing.T) {
 	expect(t, c, `{"type":"rejected","status":400,"code":"","message":"Not a text frame"}`)
 }
 
-// The numbers and keys of an object the schema leaves open come and go as
-// they were written; the ones TANGDOWN can hold are int64 and float64.
+// The numbers of an object the schema leaves open are int64 and float64, so
+// that 1.0 equals 1 in a rule; one neither can hold exactly stays as it was
+// written. The keys do too.
 func TestNumbers(t *testing.T) {
 	calls := make(chan async.Call, 1)
 	_, url := serve(t, func(_ context.Context, call async.Call) (map[string]any, error) {
@@ -233,17 +234,18 @@ func TestNumbers(t *testing.T) {
 		return map[string]any{"user-name": "kim", "body": call.Request()["body"]}, nil
 	})
 	c := dial(t, url+"/ws")
-	body := `{"Key_a":18446744073709551616,"b":[1.50,1e3,-0,7,2.5,1e400],"c":{"a":1,"b":{"a":1}}}`
+	body := `{"Key_a":18446744073709551616,"b":[1.50,1.0,1e3,-0,7,2.5,1E+30,1e400,0.1234567890123456789,9007199254740993.0],"c":{"a":1,"b":{"a":1}}}`
 	write(t, c, `{"type":"join","version":1,"request_id":"r","user_name":"kim","body":`+body+`}`)
 	want := map[string]any{
 		"Key_a": json.Number("18446744073709551616"),
-		"b":     []any{json.Number("1.50"), json.Number("1e3"), json.Number("-0"), int64(7), 2.5, json.Number("1e400")},
+		"b":     []any{1.5, int64(1), int64(1000), int64(0), int64(7), 2.5, 1e30, json.Number("1e400"), json.Number("0.1234567890123456789"), json.Number("9007199254740993.0")},
 		"c":     map[string]any{"a": int64(1), "b": map[string]any{"a": int64(1)}},
 	}
 	if got := receive(t, calls).Request()["body"]; !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %#v\nwant %#v", got, want)
 	}
-	if _, data, err := c.Read(limited(t)); err != nil || !strings.Contains(string(data), `"body":`+body) {
+	back := `{"Key_a":18446744073709551616,"b":[1.5,1,1000,0,7,2.5,1e+30,1e400,0.1234567890123456789,9007199254740993.0],"c":{"a":1,"b":{"a":1}}}`
+	if _, data, err := c.Read(limited(t)); err != nil || !strings.Contains(string(data), `"body":`+back) {
 		t.Errorf("%s %v", data, err)
 	}
 }

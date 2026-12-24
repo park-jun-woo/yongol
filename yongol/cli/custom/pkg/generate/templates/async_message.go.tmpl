@@ -61,8 +61,9 @@ func (m *Message) validate(payload map[string]any) error {
 // encode turns a payload with kebab-case keys into a frame: declared
 // properties get their names back, missing const properties are filled in,
 // the correlation id is set and the result is checked. payload is not
-// changed. A json.RawMessage that is a property of its own goes out byte for
-// byte but for the white space between its tokens, with the keys it has.
+// changed. A json.RawMessage that is a property of the payload goes out byte
+// for byte but for the white space between its tokens, with the keys it has;
+// one key twice in an object is an error, as in a received frame.
 func (m *Message) encode(payload map[string]any, id any) ([]byte, error) {
 	out := maps.Clone(m.consts)
 	raw := map[string]json.RawMessage{}
@@ -83,6 +84,9 @@ func (m *Message) encode(payload map[string]any, id any) ([]byte, error) {
 		}
 		if text = bytes.TrimSpace(text); !json.Valid(text) || !utf8.Valid(text) {
 			return nil, fmt.Errorf("message %s: %s is not JSON", m.name, key)
+		}
+		if unique, _ := scan(text); !unique {
+			return nil, fmt.Errorf("message %s: %s has a duplicate key", m.name, key)
 		}
 		value, _, err := m.value(text, m.property(name))
 		if err != nil {

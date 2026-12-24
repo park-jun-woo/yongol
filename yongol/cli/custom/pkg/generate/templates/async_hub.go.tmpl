@@ -14,6 +14,7 @@ import (
 	"runtime/debug"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -28,6 +29,7 @@ type Hub struct {
 	sends      map[string]*Message
 	limits     limits
 	upgrading  chan struct{} // a token per request before its upgrade
+	backlog    atomic.Int64  // bytes that wait to be written, of all connections
 
 	mu        sync.Mutex
 	serving   map[*connection]struct{} // every running Serve
@@ -89,7 +91,7 @@ func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, ch *Channel, limit i
 	c := &connection{
 		hub: h, client: Client{ID: id, Facts: facts, Claim: claim}, channel: ch,
 		ctx: ctx, cancel: cancel, stop: make(chan closing, 1),
-		out: newOutbox(), wrote: make(chan struct{}), gone: make(chan struct{}),
+		out: newOutbox(&h.backlog, h.limits.backlog), wrote: make(chan struct{}), gone: make(chan struct{}),
 	}
 	if !h.enter(c) {
 		http.Error(w, http.StatusText(http.StatusServiceUnavailable), http.StatusServiceUnavailable)
@@ -137,6 +139,11 @@ func (h *Hub) upgrade(c *connection, w http.ResponseWriter, r *http.Request) boo
 		return false
 	}
 	defer func() { <-h.upgrading }()
+	asked := &trial{}
+	if _, err := websocket.Accept(asked, r, nil); err != nil && asked.status != http.StatusNotImplemented {
+		_, _ = websocket.Accept(w, r, nil) // refuses it again, to the client
+		return false
+	}
 	if err := h.admit(c, r); err != nil {
 		var no *Refusal
 		if !errors.As(err, &no) || no == nil || no.Status < 400 || no.Status > 599 {
@@ -157,9 +164,31 @@ func (h *Hub) upgrade(c *connection, w http.ResponseWriter, r *http.Request) boo
 	if err != nil {
 		return false // Accept has answered
 	}
-	h.connected(c, conn, up)
+	if !h.connected(c, conn, up) {
+		_ = conn.CloseNow()
+		return false
+	}
 	return true
 }
+
+// trial is a response writer that cannot be hijacked. websocket.Accept looks
+// at the whole request before it answers 501 for that, so any other status
+// is of a request that cannot become a connection.
+type trial struct {
+	header http.Header
+	status int
+}
+
+func (t *trial) Header() http.Header {
+	if t.header == nil {
+		t.header = http.Header{}
+	}
+	return t.header
+}
+
+func (t *trial) Write(p []byte) (int, error) { return len(p), nil }
+
+func (t *trial) WriteHeader(status int) { t.status = status }
 
 func (h *Hub) admit(c *connection, r *http.Request) error {
 	h.mu.Lock()
@@ -186,7 +215,9 @@ func (h *Hub) admit(c *connection, r *http.Request) error {
 //
 // With the context of a transaction (model.Tx) the message goes into the
 // line after the commit, in the order of the calls and before the reply;
-// without a commit it never does.
+// without a commit it never does. The messages of another transaction may
+// come between or before them. After the commit nothing waits for room: a
+// client whose line is full is cut at once.
 func (h *Hub) Send(ctx context.Context, to, operation string, payload map[string]any) (bool, error) {
 	m := h.sends[operation]
 	if m == nil {
@@ -206,21 +237,21 @@ func (h *Hub) Send(ctx context.Context, to, operation string, payload map[string
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	kept, err := hold(ctx, len(data), h.limits.held, func() { _, _ = h.line(context.WithoutCancel(ctx), to, data) })
+	kept, err := hold(ctx, len(data), h.limits.held, func() { _, _ = h.line(context.WithoutCancel(ctx), to, data, 0) })
 	if kept || err != nil {
 		return kept, err
 	}
-	return h.line(ctx, to, data)
+	return h.line(ctx, to, data, h.limits.room)
 }
 
 // line puts data in the line of the connection to, and cuts a connection
-// whose line stays full.
-func (h *Hub) line(ctx context.Context, to string, data []byte) (bool, error) {
+// whose line is still full after wait.
+func (h *Hub) line(ctx context.Context, to string, data []byte, wait time.Duration) (bool, error) {
 	c := h.find(to)
 	if c == nil {
 		return false, nil
 	}
-	taken, err := c.out.put(ctx, data, h.limits.waiting, h.limits.room)
+	taken, err := c.out.put(ctx, data, h.limits.waiting, wait)
 	if errors.Is(err, errFull) {
 		slog.Warn("async: client does not keep up, connection cut", "channel", c.channel.Address, "connection", c.client.ID)
 		h.forget(to)
@@ -276,10 +307,12 @@ func (h *Hub) Close(id string, code int, reason string) bool {
 // Register them before the server runs.
 
 // OnUpgrade registers f to be asked before a request becomes a connection,
-// after the security of the AsyncAPI server has let it pass. An error
-// refuses it without an upgrade: a *Refusal with its status, any other one
-// is logged and answered with 503. What f adds to client is what the
-// operations see as Call.Client. The context of r ends when f takes too
+// after the security of the AsyncAPI server has let it pass. A request that
+// cannot become one (no upgrade, another origin) is refused before. The
+// connection may still not come about: hold nothing for it before OnOpen.
+// An error refuses it without an upgrade: a *Refusal with its status, any
+// other one is logged and answered with 503. What f adds to client is what
+// the operations see as Call.Client. The context of r ends when f takes too
 // long.
 func (h *Hub) OnUpgrade(f func(r *http.Request, client map[string]any) error) {
 	h.mu.Lock()
@@ -375,11 +408,16 @@ func (h *Hub) settle() {
 	}
 }
 
-func (h *Hub) connected(c *connection, conn *websocket.Conn, up *upgrade) {
+// connected lets Send reach c. It is false when Shutdown has given up on c.
+func (h *Hub) connected(c *connection, conn *websocket.Conn, up *upgrade) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if c.ctx.Err() != nil {
+		return false
+	}
 	c.conn, c.up = conn, up
 	h.open[c.client.ID] = c
+	return true
 }
 
 func (h *Hub) forget(id string) {

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -16,8 +17,9 @@ type limits struct {
 	upgrading   int           // before the upgrade at once
 	upgrade     time.Duration // the OnUpgrade functions of one request
 	waiting     int           // bytes that wait to be written to one connection
+	backlog     int64         // the same of all connections, with what is being written
 	held        int           // bytes one transaction holds back
-	room        time.Duration // a sender's wait for room in a full line
+	room        time.Duration // a sender's wait for room in a full line, outside a transaction
 	write       time.Duration // the client takes one frame
 	closing     time.Duration // the client takes what is left, and again its closing handshake
 	ping        time.Duration // between two pings
@@ -26,7 +28,7 @@ type limits struct {
 
 var standard = limits{
 	connections: 10_000, upgrading: 256, upgrade: 10 * time.Second,
-	waiting: 8 << 20, held: 32 << 20, room: 2 * time.Second, write: 30 * time.Second, closing: 5 * time.Second,
+	waiting: 8 << 20, backlog: 256 << 20, held: 32 << 20, room: 2 * time.Second, write: 30 * time.Second, closing: 5 * time.Second,
 	ping: 30 * time.Second, silence: 75 * time.Second,
 }
 
@@ -43,24 +45,29 @@ type outgoing struct {
 // outbox is the line of the frames to one connection, in the order they go
 // out. One goroutine takes them, so who sends does not wait for the client.
 type outbox struct {
-	mu     sync.Mutex
-	frames []outgoing
-	size   int
-	ended  bool
-	more   chan struct{} // holds a token when there may be something to take
-	room   chan struct{} // closed when a frame leaves
+	all  *atomic.Int64 // bytes in the lines of the hub and being written
+	most int64         // of all; past it only a client that has taken everything gets a frame
+
+	mu      sync.Mutex
+	frames  []outgoing
+	size    int
+	writing int // bytes of the frame taken last, until the next take
+	ended   bool
+	dropped bool
+	more    chan struct{} // holds a token when there may be something to take
+	room    chan struct{} // closed when a frame leaves or has been written
 }
 
-func newOutbox() *outbox {
-	return &outbox{more: make(chan struct{}, 1), room: make(chan struct{})}
+func newOutbox(all *atomic.Int64, most int64) *outbox {
+	return &outbox{all: all, most: most, more: make(chan struct{}, 1), room: make(chan struct{})}
 }
 
 var errFull = errors.New("async: the client does not keep up")
 
-// put adds data to the line. When the line would hold more than limit bytes
-// it waits for room, and gives up with errFull after wait. A frame larger
-// than limit goes into an empty line. taken is false without an error when
-// the line has ended.
+// put adds data to the line. When the line would hold more than limit bytes,
+// or all lines too much, it waits for room, and gives up with errFull after
+// wait. A frame larger than limit goes into an empty line. taken is false
+// without an error when the line has ended.
 func (o *outbox) put(ctx context.Context, data []byte, limit int, wait time.Duration) (taken bool, err error) {
 	var late <-chan time.Time
 	for {
@@ -69,13 +76,16 @@ func (o *outbox) put(ctx context.Context, data []byte, limit int, wait time.Dura
 			o.mu.Unlock()
 			return false, nil
 		}
-		if len(o.frames) == 0 || o.size+len(data)+overhead <= limit {
+		if o.fits(len(data)+overhead, limit) {
 			o.add(outgoing{data: data})
 			o.mu.Unlock()
 			return true, nil
 		}
 		room := o.room
 		o.mu.Unlock()
+		if wait <= 0 {
+			return false, errFull
+		}
 		if late == nil {
 			late = time.After(wait)
 		}
@@ -89,16 +99,26 @@ func (o *outbox) put(ctx context.Context, data []byte, limit int, wait time.Dura
 	}
 }
 
+func (o *outbox) fits(size, limit int) bool {
+	if len(o.frames) == 0 && o.writing == 0 {
+		return true
+	}
+	return (len(o.frames) == 0 || o.size+size <= limit) && o.all.Load()+int64(size) <= o.most
+}
+
 // push adds an answer. A connection has one at a time, so it needs no room.
 func (o *outbox) push(f outgoing) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	o.add(f)
+	if !o.dropped {
+		o.add(f)
+	}
 }
 
 func (o *outbox) add(f outgoing) {
 	o.frames = append(o.frames, f)
 	o.size += len(f.data) + overhead
+	o.all.Add(int64(len(f.data) + overhead))
 	o.wake()
 }
 
@@ -109,17 +129,22 @@ func (o *outbox) wake() {
 	}
 }
 
-// take waits for the next frame. ok is false when the line has ended and is
-// empty.
+// take waits for the next frame; the one before has been written. ok is
+// false when the line has ended and is empty.
 func (o *outbox) take() (f outgoing, ok bool) {
 	for {
 		o.mu.Lock()
+		if o.writing > 0 {
+			o.all.Add(-int64(o.writing))
+			o.writing = 0
+			o.left()
+		}
 		if len(o.frames) > 0 {
 			f, o.frames[0] = o.frames[0], outgoing{}
 			o.frames = o.frames[1:]
-			o.size -= len(f.data) + overhead
-			close(o.room)
-			o.room = make(chan struct{})
+			o.writing = len(f.data) + overhead
+			o.size -= o.writing
+			o.left()
 			o.mu.Unlock()
 			return f, true
 		}
@@ -130,6 +155,12 @@ func (o *outbox) take() (f outgoing, ok bool) {
 		}
 		<-o.more
 	}
+}
+
+// left wakes who waits for room.
+func (o *outbox) left() {
+	close(o.room)
+	o.room = make(chan struct{})
 }
 
 // end takes no more frames; those in line are still written.
@@ -144,9 +175,9 @@ func (o *outbox) end() {
 func (o *outbox) drop() {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	o.ended, o.frames, o.size = true, nil, 0
-	close(o.room)
-	o.room = make(chan struct{})
+	o.all.Add(-int64(o.size + o.writing))
+	o.ended, o.dropped, o.frames, o.size, o.writing = true, true, nil, 0, 0
+	o.left()
 	o.wake()
 }
 
@@ -163,8 +194,8 @@ type held struct {
 
 // Hold returns a context whose Hub.Send holds the messages back until the
 // function it also returns is called: with true, after the commit, they go
-// out in the order they were sent; with false they are forgotten. Only the
-// first call counts. model.Tx calls it.
+// out in the order they were sent; with false they are forgotten. Nothing is
+// said of the order of two transactions. Only the first call counts. model.Tx calls it.
 func Hold(ctx context.Context) (context.Context, func(commit bool)) {
 	h := &held{}
 	return context.WithValue(ctx, heldKey{}, h), h.end

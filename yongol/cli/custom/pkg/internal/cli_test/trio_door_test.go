@@ -1,8 +1,9 @@
 //ff:func feature=cli type=test control=iteration dimension=1
-//ff:what TestTrioDoor — 프로젝트가 접속을 판정하는 서버: 같은 실행 파일이 wss+인증서와 루프백 ws+토큰으로 뜨고, 거절은 101 없이 그 상태로 끝나며, 새 접속이 옛 접속을 닫는다. TLS 없는 문은 루프백과 OnUpgrade가 있어야 열린다
+//ff:what TestTrioDoor — 프로젝트가 접속을 판정하는 서버: 같은 실행 파일이 wss+인증서와 루프백 ws+토큰으로 뜨고, 거절은 101 없이 그 상태로 끝나며, 새 접속이 옛 접속을 닫는다. TLS 없는 문은 루프백과 OnUpgrade가 있어야 열리고 WARN을 남긴다. 웹소켓이 될 수 없는 요청은 OnUpgrade 앞에서 426이다
 package cli_test
 
 import (
+	"bytes"
 	"crypto/tls"
 	"net/http"
 	"os"
@@ -29,7 +30,7 @@ func TestTrioDoor(t *testing.T) {
 	}
 	enter(s.ws, pki.good, "", "office")
 	client := &http.Client{Transport: &http.Transport{TLSClientConfig: pki.good}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	for path, want := range map[string]int{"/ws": 403, "/ws/": 404} {
+	for path, want := range map[string]int{"/ws": 426, "/ws/": 404} {
 		req, _ := http.NewRequest("GET", "https://"+s.ws+path, nil)
 		req.Header.Set("Origin", "https://"+s.ws)
 		res, err := client.Do(req)
@@ -51,10 +52,18 @@ func TestTrioDoor(t *testing.T) {
 	// The same binary without TLS, and without the files of the certificates.
 	addr := freeAddress(t)
 	plain := start("DOOR_URL=ws://"+addr, "BACKEND_HTTP_PORT="+strings.TrimPrefix(s.http, "127.0.0.1:"))
+	var log bytes.Buffer
+	plain.Stdout, plain.Stderr = &log, &log
 	if err := plain.Start(); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { plain.Process.Kill(); plain.Wait() }()
+	defer func() {
+		plain.Process.Kill()
+		plain.Wait()
+		if !strings.Contains(log.String(), "without authentication") {
+			t.Errorf("no warning that only OnUpgrade decides:\n%s", log.String())
+		}
+	}()
 	awaitListener(t, addr)
 	enter(addr, nil, "office", "stranger")
 	enter(addr, nil, "office", "")

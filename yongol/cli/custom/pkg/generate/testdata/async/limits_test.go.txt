@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -222,7 +223,8 @@ func TestHeldLimit(t *testing.T) {
 }
 
 func TestOutboxRoom(t *testing.T) {
-	o := newOutbox()
+	var all atomic.Int64
+	o := newOutbox(&all, 10_000)
 	put := func(ctx context.Context, n int, wait time.Duration) (bool, error) {
 		return o.put(ctx, make([]byte, n), 1000, wait)
 	}
@@ -257,6 +259,45 @@ func TestOutboxRoom(t *testing.T) {
 	}
 	if _, ok := o.take(); ok {
 		t.Error("take after the end")
+	}
+	if n := all.Load(); n != 0 {
+		t.Errorf("%d bytes are left over", n)
+	}
+}
+
+// Past the bound of all lines a client that has something to take gets no
+// more; one that has taken everything still does.
+func TestBacklog(t *testing.T) {
+	var all atomic.Int64
+	a, b := newOutbox(&all, 3000), newOutbox(&all, 3000)
+	put := func(o *outbox, n int) error {
+		ok, err := o.put(context.Background(), make([]byte, n), 1<<20, 0)
+		if ok == (err != nil) {
+			t.Error(ok, err)
+		}
+		return err
+	}
+	if put(a, 1000) != nil || put(a, 1000) != nil {
+		t.Error("below the bound")
+	}
+	if put(a, 1000) == nil {
+		t.Error("above the bound")
+	}
+	if put(b, 1000) != nil || put(b, 1) == nil {
+		t.Error("the other line")
+	}
+	a.take() // still being written
+	if put(b, 1) == nil {
+		t.Error("what is being written does not count")
+	}
+	a.drop()
+	a.push(outgoing{data: make([]byte, 1000)})
+	if put(b, 1000) != nil {
+		t.Error("what is dropped counts")
+	}
+	b.drop()
+	if n := all.Load(); n != 0 {
+		t.Errorf("%d bytes are left over", n)
 	}
 }
 
@@ -301,7 +342,7 @@ func TestDenseFrame(t *testing.T) {
 	}
 	got := read()
 	items := got["body"].(map[string]any)["n"].([]any)
-	if len(items) != 1<<17+1 || items[0].(map[string]any)["a"] != int64(1) || items[1<<17].(map[string]any)["a"] != json.Number("1.0") || got["pair"].(map[string]any)["a-b"] != int64(1) {
+	if len(items) != 1<<17+1 || items[0].(map[string]any)["a"] != int64(1) || items[1<<17].(map[string]any)["a"] != int64(1) || got["pair"].(map[string]any)["a-b"] != int64(1) {
 		t.Errorf("request: %d items", len(items))
 	}
 	for text, want := range map[string]string{
@@ -315,6 +356,137 @@ func TestDenseFrame(t *testing.T) {
 		}
 		if names := r.values["names"].([]any); len(names) != 1 {
 			t.Errorf("%d names after one that does not fit", len(names))
+		}
+	}
+}
+
+// stall fills the line of a client that reads nothing: one frame is being
+// written and one waits.
+func stall(t *testing.T, hub *Hub, id string) {
+	t.Helper()
+	out := hub.find(id).out
+	big := map[string]any{"body": strings.Repeat("x", 16<<20)}
+	for range 2 {
+		if sent, err := hub.Send(within(t, 5*time.Second), id, "Tell", big); !sent || err != nil {
+			t.Fatal(sent, err)
+		}
+		for range 100 { // the writer takes the first
+			out.mu.Lock()
+			waiting := len(out.frames)
+			out.mu.Unlock()
+			if waiting == 0 {
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+}
+
+// After the commit nobody waits for a client that does not keep up: it is
+// cut, and the others get their messages in the order of the calls.
+func TestCommitDoesNotWait(t *testing.T) {
+	hub, url, opened, closed := small(t, func(l *limits) { l.waiting, l.room = 1<<20, 2*time.Second }, nil)
+	good := dial(t, url)
+	goodID := next(t, opened)
+	var ids []string
+	for range 3 {
+		dial(t, url)
+		id := next(t, opened)
+		stall(t, hub, id)
+		ids = append(ids, id)
+	}
+	tx, end := Hold(context.Background())
+	for _, id := range append(ids, goodID, goodID) {
+		if sent, err := hub.Send(tx, id, "Tell", map[string]any{"to": id}); !sent || err != nil {
+			t.Fatal(sent, err)
+		}
+	}
+	begin := time.Now()
+	end(true)
+	if took := time.Since(begin); took > time.Second {
+		t.Errorf("the commit waited %v", took)
+	}
+	for range 2 {
+		if _, data, err := good.Read(within(t, 5*time.Second)); err != nil || string(data) != `{"to":"`+goodID+`"}` {
+			t.Errorf("%s %v", data, err)
+		}
+	}
+	for range ids {
+		if next(t, closed) == goodID {
+			t.Error("the client that keeps up was cut")
+		}
+	}
+}
+
+// OnUpgrade hears of no request that cannot become a connection.
+func TestNoConnection(t *testing.T) {
+	hub, url, opened, _ := small(t, func(*limits) {}, nil)
+	asked := 0
+	hub.OnUpgrade(func(*http.Request, map[string]any) error { asked++; return nil })
+	_, res, err := websocket.Dial(within(t, 5*time.Second), url, &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {"https://evil.example"}}})
+	if err == nil || res == nil || res.StatusCode != http.StatusForbidden {
+		t.Errorf("another origin: %v %v", res, err)
+	}
+	res, err = http.Get("http" + strings.TrimPrefix(url, "ws"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusUpgradeRequired || res.Header.Get("Upgrade") != "websocket" {
+		t.Errorf("no upgrade: %d %v", res.StatusCode, res.Header)
+	}
+	if asked != 0 {
+		t.Errorf("OnUpgrade ran %d times", asked)
+	}
+	dial(t, url)
+	next(t, opened)
+	if asked != 1 {
+		t.Errorf("OnUpgrade ran %d times for a connection", asked)
+	}
+}
+
+// A request OnUpgrade still decides on when Shutdown gives up opens nothing.
+func TestShutdownWhileUpgrading(t *testing.T) {
+	hub, url, opened, closed := small(t, func(*limits) {}, nil)
+	inside, release := make(chan string, 1), make(chan bool)
+	hub.OnUpgrade(func(*http.Request, map[string]any) error {
+		inside <- ""
+		<-release
+		return nil
+	})
+	ended := make(chan string, 1)
+	go func() {
+		c, _, err := websocket.Dial(within(t, 5*time.Second), url, nil)
+		if err == nil {
+			_, _, err = c.Read(within(t, 5*time.Second))
+		}
+		ended <- err.Error()
+	}()
+	next(t, inside)
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	hub.Shutdown(ctx)
+	close(release)
+	next(t, ended)
+	select {
+	case <-hub.drained:
+	case <-time.After(5 * time.Second):
+		t.Error("the request is still served")
+	}
+	if len(opened) != 0 || len(closed) != 0 {
+		t.Error("OnOpen or OnClose ran after Shutdown")
+	}
+}
+
+// A json.RawMessage is held to what a received frame is.
+func TestRawTwice(t *testing.T) {
+	m := NewMessage("open", "", "{}", `{"type":"object","properties":{"d":{"type":"object"}}}`)
+	for text, ok := range map[string]bool{`{"z":1.50,"a":"\u0041"}`: true, `{"a":1,"a":2}`: false, `{"b":[{"a":1,"\u0061":2}]}`: false} {
+		for _, key := range []string{"d", "undeclared"} {
+			data, err := m.encode(map[string]any{"": "keep", key: json.RawMessage(text)}, nil)
+			if (err == nil) != ok || ok && string(data) != `{"":"keep","`+key+`":`+text+`}` {
+				t.Errorf("%s %s: %s %v", key, text, data, err)
+			}
 		}
 	}
 }

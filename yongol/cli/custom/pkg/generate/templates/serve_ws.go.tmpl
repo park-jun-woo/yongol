@@ -53,7 +53,8 @@ var hubs = []*async.Hub{ {{- range $i, $a := .WS.Apps}}{{if $i}}, {{end}}async{{
 // certificates included. Plain has the WebSocket server of a contract with
 // TLS (wss) speak without it, on a loopback address only. No client has a
 // certificate then: where the contract asks for one, OnUpgrade of the hub
-// decides in its place, and without such a function Run fails.
+// decides in its place (a nil lets in without authentication), and without
+// such a function Run fails.
 type Listener struct {
 	Name, Addr    string
 	Plain, Closed bool
@@ -127,6 +128,9 @@ func wsServer(server Handlers, l *Listener) *http.Server {
 {{- range $a := .WS.Apps}}{{if $a.Cert}}
 	if l.Plain && !async{{$a.Pkg}}.Hub.Guarded() {
 		fail("listen ws", errors.New("without TLS there is no client certificate, and no OnUpgrade to decide in its place"))
+	}
+	if l.Plain {
+		slog.Warn("ws: without TLS a connection is open without authentication unless OnUpgrade refuses it", "app", {{printf "%q" $a.Pkg}}, "addr", l.Addr)
 	}
 {{- end}}{{end}}
 {{- end}}
