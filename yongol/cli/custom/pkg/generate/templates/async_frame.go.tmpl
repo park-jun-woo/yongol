@@ -343,8 +343,7 @@ func owned(v any) any {
 }
 
 // numbers copies a payload with the numbers its schema describes as plain
-// makes them. The other ones are the client's own: they stay as they were
-// written (json.Number) unless int64 or float64 writes them the same way.
+// makes them, and the other ones as own does.
 func (m *Message) numbers(payload map[string]any) (map[string]any, error) {
 	v, err := m.numbersOf(payload, []any{m.root})
 	if err != nil {
@@ -390,13 +389,43 @@ func (m *Message) numbersOf(v any, schemas []any) (any, error) {
 	return v, nil
 }
 
+// own is a number the schema does not describe: the int64 or float64 of the
+// same value, so that a rule finds 1.0 equal to 1, and n itself when neither
+// has it.
 func own(n json.Number) any {
 	v, err := number(n)
 	if err != nil {
 		return n
 	}
-	if text, err := json.Marshal(v); err != nil || string(text) != n.String() {
+	text, err := json.Marshal(v)
+	if err != nil {
+		return n
+	}
+	if string(text) == n.String() {
+		return v
+	}
+	digits, exponent := decimal(n.String())
+	if d, e := decimal(string(text)); d != digits || e != exponent {
 		return n
 	}
 	return v
+}
+
+// decimal returns the value of a JSON number as its digits, with the sign
+// and without zeros at either end, and the power of ten they are times.
+func decimal(text string) (digits string, exponent int) {
+	mantissa, e, _ := strings.Cut(strings.ToLower(text), "e")
+	exponent, _ = strconv.Atoi(e)
+	mantissa, negative := strings.CutPrefix(mantissa, "-")
+	whole, fraction, _ := strings.Cut(mantissa, ".")
+	all := strings.TrimLeft(whole+fraction, "0")
+	digits = strings.TrimRight(all, "0")
+	if digits == "" {
+		return "0", 0
+	}
+	exponent += len(all) - len(digits) - len(fraction)
+	if negative {
+		digits = "-" + digits
+	}
+	return digits, exponent
 }

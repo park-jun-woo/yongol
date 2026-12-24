@@ -151,7 +151,7 @@ backend:
   | `cmd/<info.binary>/main.go` | OpenCLI 계약이 있는 app마다 명령 진입점 하나. SIGINT와 SIGTERM에 업무의 Go context를 취소한다 |
   | `internal/serve/` | 서버를 띄우고 끝내는 패키지. `opencli`가 있으면 TANGDOWN에서 `yongol/serve`로 참조한다 |
   | `internal/api/<app>/`, `internal/service/`, `internal/middleware/`, `tests/<app>/` | OpenAPI 계약이 있는 app의 HTTP 산출물과 Hurl 사본. 계약이 `openapi` 하나일 때와 같다 |
-  | `internal/async/`, `internal/async/<app>/`, `internal/service/` | AsyncAPI 서버 문서(`ws`·`wss`)가 있는 app의 WebSocket 산출물(asyncapi GRAMMAR.md "생성되는 서버"). 그 밖의 protocol은 검사만 하고 만들지 않는다. `asyncapi`를 선언하지 않은 프로젝트의 클라이언트 문서(`ws`·`wss`)는 메시지를 읽고 쓰는 코드만 만든다 |
+  | `internal/async/`, `internal/async/<app>/`, `internal/service/` | AsyncAPI 서버 문서(`ws`·`wss`)가 있는 app의 WebSocket 산출물(asyncapi GRAMMAR.md "11. 생성되는 코드"). 그 밖의 protocol은 검사만 하고 만들지 않는다. `asyncapi`를 선언하지 않은 프로젝트의 클라이언트 문서(`ws`·`wss`)는 메시지를 읽고 쓰는 코드만 만든다 |
 
 - `opencli`가 있으면 서버는 저절로 뜨지 않는다. 명령 하나의 업무가 `yongol/serve`.`Run`을 불러야 한다. 없으면 OCTGV-002다(opencli GRAMMAR.md "서버를 띄우는 명령").
 - `backend.http`, `auth`, `rate_limit`과 앱의 `route_prefix`·`domains`·`roles`는 `Run`이 띄우는 HTTP 서버에 그대로 적용된다. WebSocket 서버에는 `auth`, `route_prefix`·`domains`·`roles`와 `http`의 `body_limit`(프레임 상한)·`trusted_proxies`가 적용되고 `rate_limit`과 `cors`는 적용되지 않는다. `auth`의 토큰 설정은 모든 명령에도 적용되므로 명령이 낸 토큰을 서버가 받는다. `Run`은 비밀 값(`auth.secret_env`)이 32자보다 짧으면 시작하지 않고 실패한다.

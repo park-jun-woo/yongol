@@ -24,8 +24,8 @@ import "context"
 // every time: properties the
 // schema declares have lower kebab-case keys (the root correlation and const
 // properties included), other keys stay as they came, and integers are
-// int64. A number the schema does not describe is a json.Number when int64
-// or float64 would not write it the way it came. {{if .Dials}}Claim and Client are of a server and stay nil.{{else}}Claim is the token the connection was opened with, nil without
+// int64. A number the schema does not describe is a json.Number when neither
+// int64 nor float64 has its value (Frame has it as it was written). {{if .Dials}}Claim and Client are of a server and stay nil.{{else}}Claim is the token the connection was opened with, nil without
 // one. Client describes the connection; "connection" is its id.{{end}}
 type Call struct {
 	Operation     string
