@@ -1,17 +1,17 @@
 # 용골 (Yongol)
 
-[![version](https://img.shields.io/badge/version-v1.0.2-blue)](https://github.com/park-jun-woo/yongol/releases)
+[![version](https://img.shields.io/badge/version-v1.1.0-blue)](https://github.com/park-jun-woo/yongol/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 용골은 애플리케이션의 기능, 외부 계약, 업무 흐름과 데이터 구조를 명세로 관리하고, 서로 맞는지 검사한 뒤 코드를 생성한다. 실행 명령은 `yongl`이다.
 
 이 저장소 자체가 용골로 만든 CLI 프로젝트다. 예를 들어 `check`가 받는 인자는 [OpenCLI 계약](yongol/cli/api/opencli.yaml)에, 수행할 작업은 [기능 목록](yongol/cli/features.yaml)에, 실행 순서와 실패 조건은 [Check.md](yongol/cli/services/project/Check.md)와 [Diagnostics.md](yongol/cli/services/project/Diagnostics.md)에 있다. 용골은 이 명세들로 자신의 Go 소스를 다시 생성한다.
 
-v1.0.2부터 모든 프로젝트에서 `metadata.version`이 필수다. 기존 명세의 `metadata`에 프로젝트의 실제 버전을 문자열로 추가한다. v1.0.1은 이 필드를 인식하지 못하므로 용골과 용골코어를 함께 v1.0.2로 업데이트한다.
+v1.0.2부터 모든 프로젝트에서 `metadata.version`이 필수다. 기존 명세의 `metadata`에 프로젝트의 실제 버전을 문자열로 추가한다. v1.0.1은 이 필드를 인식하지 못하므로 용골과 용골코어를 함께 v1.1.0으로 업데이트한다.
 
 ## 첫 프로젝트
 
-`yongl --version`이 `yongl version 1.0.2`을 출력하는지 확인한다. 처음 설치한다면 [소스에서 설치](#소스에서-설치)를 먼저 따른다.
+`yongl --version`이 `yongl version 1.1.0`을 출력하는지 확인한다. 처음 설치한다면 [소스에서 설치](#소스에서-설치)를 먼저 따른다.
 
 ```sh
 yongl init demo
