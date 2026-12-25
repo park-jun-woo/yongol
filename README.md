@@ -22,6 +22,20 @@ v1.0.2부터 모든 프로젝트에서 `metadata.version`이 필수다. 기존 �
 | 진단 확인 | `yongl explain TGV-027`로 최종 주장 개수와 순환 관계의 오류 원인, 수정 전후 예시를 확인한다. |
 | 옵션 생략과 빈 값 구분 | OpenCLI 문자열 옵션에 `default`를 적지 않으면 생략과 `--recipient ""`를 구분한다. `default: ""`를 적으면 두 경우 모두 빈 문자열이다. |
 
+### 화면에서만 쓰는 URL 쿼리
+
+예를 들어 확인 화면이 `GET /confirm?user_code=ABC`에서 기기 코드를 읽는다면 이름과 자료형, 길이, 필수 여부는 OpenAPI에 한 번 선언한다. 같은 앱의 STML 화면은 그 값을 읽어 컴포넌트에 전달한다.
+
+```html
+<main data-route="/confirm">
+  <section data-component="confirmation" data-in='{code: ctx["query"]["user_code"]}'></section>
+</main>
+```
+
+생성된 React 컴포넌트는 `code`로 값을 받는다. 쿼리를 생략하면 `undefined`, `?user_code=`로 보내면 빈 문자열이다. `features.yaml`에 쿼리 목록을 중복해서 적을 필요가 없다.
+
+`OATGL-001`이 나오면 업무의 TANGDOWN 입력과 [같은 GET 경로의 STML 참조](yongol/cli/custom/pkg/openapi/GRAMMAR.md#화면이-읽는-url-쿼리)를 확인한다. 다른 화면에서 읽은 값이나 고정 HTML에 직접 쓴 JavaScript는 이 검사에서 집계하지 않는다. 참조 여부 검사는 요청자의 권한과 값의 유효성을 보장하지 않는다.
+
 ## 첫 프로젝트
 
 `yongl --version`이 `yongl version 1.2.1`을 출력하는지 확인한다. 처음 설치한다면 [소스에서 설치](#소스에서-설치)를 먼저 따른다.
@@ -66,6 +80,8 @@ yongl gen yongol artifacts
 | iPhone | `yongol/phone/custom/ios/**/*.swift` | `artifacts/ios/phone/` | macOS에서 생성한 `.xcodeproj`를 Xcode로 열고 iPhone 시뮬레이터로 빌드 |
 
 사용자 코드는 원본에서 변경한다. 다시 생성하면 선택한 플랫폼의 `custom/`에 원본 파일을 복사한다. 직접 만든 화면으로 시작하려면 플랫폼 원본 폴더에 [YongolApp.kt 또는 YongolApp.swift](yongol/cli/custom/pkg/manifest/GRAMMAR.md#앱의-시작-화면)를 둔다. 생성만으로 기기 실행이나 배포 서명이 검증되지는 않는다. 앱별 로그인 연동, 기기별 권한과 백그라운드 작업은 별도로 설계하고 시험한다.
+
+Android에서 추가 권한, 수신기 또는 백그라운드 서비스를 선언해야 한다면 생성 후 빌드 과정에서 Gradle 매니페스트 병합을 별도로 구성한다. 현재 `custom/android/`의 Kotlin 파일 복사만으로는 이 선언을 추가할 수 없다. 재생성 때 보존할 원본은 출력 폴더 밖에 둔다.
 
 ## 빌드 직후 AuditMan 기준 자료 만들기
 

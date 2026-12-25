@@ -16,6 +16,8 @@ metadata:
 
 ## 변경할 명세 찾기
 
+- URL 쿼리 계약은 OpenAPI에 둔다. STML에서 읽을 때는 같은 앱의 GET에 대응하는 `data-route` 페이지에서 `data-in='{code: ctx["query"]["user_code"]}'`처럼 실제 값을 연결한다. `OATGL-001`이 남으면 경로의 대소문자·끝 슬래시·쿼리 이름과 STML 진단을 확인한다. 고정 HTML의 JavaScript는 검사 범위 밖이다. 미사용 경고를 지우려고 읽지 않는 입력을 참조하거나 명세를 중복하지 않는다.
+
 - 동적 HTTP·WSS 경로를 관측할 때는 OpenAPI의 `x-yongol-observe`에 경로와 메서드를 정확히 적는다. 인증은 계속 서비스에서 검사한다. Bearer WSS는 별도 허브의 `ServeBearerRelay`와 `Shutdown`을 함께 사용한다. mTLS 경로는 `OnRelay`를 유지한다.
 - 민감한 JSON 한 건은 OpenCLI의 `x-yongol-stdin`으로 받는다. 1 MiB 한도와 오류 메시지를 확인한다. 옵션 생략과 빈 값이 다르면 `default`를 적지 않는다. TANGDOWN 사안의 최종 주장이나 순환 문제는 `yongl explain TGV-027`을 확인한다.
 
