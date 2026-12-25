@@ -10,6 +10,9 @@ import (
 )
 
 func (cmd *Command) bind(item map[string]any) error {
+	if err := cmd.bindStdin(item); err != nil {
+		return err
+	}
 	v, provided := item["x-tangdown"]
 	if cmd.Kind == spec.CommandKindGroup {
 		if provided {

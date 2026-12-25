@@ -2,6 +2,10 @@
 package main
 
 import (
+{{- if .Stdin}}
+	"bytes"
+	"cmp"
+{{- end}}
 	"context"
  {{- if .MemorySession}}
  "github.com/tangine/tangmodel/go/pkg/session"
@@ -10,6 +14,9 @@ import (
  {{if .LocalFileRoot}}"github.com/tangine/tangmodel/go/pkg/file"{{end}}
 	"errors"
 	"fmt"
+{{- if .Stdin}}
+	"io"
+{{- end}}
 	"math"
 {{- if .Auth}}
 	"net/http"
@@ -24,6 +31,9 @@ import (
 {{- end}}
 {{- if .Auth}}
 	"time"
+{{- end}}
+{{- if .Stdin}}
+	"unicode/utf8"
 {{- end}}
 
 	"github.com/spf13/cobra"
@@ -168,6 +178,98 @@ func readArgs(inputs []input, args []string, dash int, out map[string]any) error
 	return nil
 }
 
+{{- if .Stdin}}
+
+// stdinLimit bounds the document a command takes from standard input.
+const stdinLimit = 1 << 20
+
+const stdinHelp = "Standard input: exactly one JSON document in UTF-8, at most 1 MiB (1048576 bytes).\nEmpty input, several documents and duplicate object keys are refused.\nPositional arguments are not accepted."
+
+// readStdin returns the document on standard input as it was written. Its
+// errors never quote the input. A canceled command does not wait for it.
+func readStdin(cmd *cobra.Command) (string, error) {
+	type result struct {
+		data []byte
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		data, err := io.ReadAll(io.LimitReader(cmd.InOrStdin(), stdinLimit+1))
+		done <- result{data, err}
+	}()
+	var got result
+	select {
+	case <-cmd.Context().Done():
+		return "", cmd.Context().Err()
+	case got = <-done:
+	}
+	switch {
+	case len(got.data) > stdinLimit:
+		return "", errors.New("standard input exceeds 1 MiB")
+	case got.err != nil:
+		return "", errors.New("cannot read standard input")
+	case len(bytes.TrimSpace(got.data)) == 0:
+		return "", errors.New("standard input is empty: expected one JSON document")
+	case !utf8.Valid(got.data):
+		return "", errors.New("standard input is not valid UTF-8")
+	case !json.Valid(got.data):
+		return "", errors.New("standard input is not exactly one valid JSON document")
+	case repeatsKey(got.data):
+		return "", errors.New("standard input has a duplicate object key")
+	}
+	return string(got.data), nil
+}
+
+// repeatsKey reports whether an object of the valid document data has two
+// members of the same decoded name.
+func repeatsKey(data []byte) bool {
+	type level struct {
+		keys map[string]bool // nil in an array
+		name bool            // the next token is a member name
+	}
+	var open []level
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return err != io.EOF
+		}
+		if tok == json.Delim('}') || tok == json.Delim(']') {
+			open = open[:len(open)-1]
+			continue
+		}
+		if n := len(open); n > 0 && open[n-1].keys != nil {
+			top := &open[n-1]
+			named := top.name
+			top.name = !named
+			if key, _ := tok.(string); named {
+				if top.keys[key] {
+					return true
+				}
+				top.keys[key] = true
+				continue
+			}
+		}
+		switch tok {
+		case json.Delim('{'):
+			open = append(open, level{keys: map[string]bool{}, name: true})
+		case json.Delim('['):
+			open = append(open, level{})
+		}
+	}
+}
+
+// quietFlag drops the value a number or boolean parser quotes in its error.
+func quietFlag(err error) error {
+	var bad *strconv.NumError
+	if errors.As(err, &bad) {
+		return errors.New("invalid flag value; see --help")
+	}
+	return err
+}
+{{- end}}
+
 type exitCode struct {
 	status string
 	code int
@@ -180,6 +282,9 @@ type command struct {
 	args, flags []input
 	flow func(tangine.Context, tangine.Backing) error
 	tx bool
+{{- if .Stdin}}
+	stdin bool // the only argument is the document on standard input
+{{- end}}
 	exits []exitCode
 }
 
@@ -317,6 +422,9 @@ func run() int {
 			flow: {{.Alias}}.{{.Func}}, tx: {{.Tx}},
 			{{- end}}
 			{{- end}}
+			{{- range .ArgsModifiers}}{{if eq . "<stdin>"}}
+			stdin: true,
+			{{- end}}{{end}}
 			exits: []exitCode{
 				{{- range .ExitCodes}}
 				{ {{printf "%q" .Status}}, {{.Code}} },
@@ -372,7 +480,30 @@ func run() int {
 		for i := range c.flags {
 			c.flags[i].bind(cmd.Flags())
 		}
+		{{- if .Stdin}}
+		if c.stdin {
+			cmd.Long = strings.TrimSpace(cmp.Or(cmd.Long, cmd.Short) + "\n\n" + stdinHelp)
+			cmd.Args = func(_ *cobra.Command, args []string) error {
+				if len(args) > 0 {
+					return errors.New("positional arguments are not accepted: write the JSON document to standard input")
+				}
+				return nil
+			}
+			cmd.SetFlagErrorFunc(func(failed *cobra.Command, err error) error {
+				{{- if $help.UsageError}}
+				badFlag = true
+				{{- end}}
+				if failed != cmd {
+					return err // a subcommand that takes its own arguments
+				}
+				return errors.New("invalid flag; see --help")
+			})
+		}
+		{{- end}}
 		for _, arg := range c.args {
+			{{- if .Stdin}}
+			if c.stdin { break }
+			{{- end}}
 			name := arg.name
 			if arg.many { name += "..." }
 			if !arg.required { name = "[" + name + "]" }
@@ -386,15 +517,30 @@ func run() int {
 		cmd.RunE = func(cmd *cobra.Command, args []string) error {
 			flags := map[string]any{}
 			if err := readFlags(cmd, global, flags); err != nil {
+				{{- if .Stdin}}
+				if c.stdin { return quietFlag(err) }
+				{{- end}}
 				return err
 			}
 			if err := readFlags(cmd, c.flags, flags); err != nil {
+				{{- if .Stdin}}
+				if c.stdin { return quietFlag(err) }
+				{{- end}}
 				return err
 			}
 			req := map[string]any{}
 			for key, value := range flags { req[key] = value }
+			{{- if .Stdin}}
+			if c.stdin {
+				document, err := readStdin(cmd)
+				if err != nil {
+					return err
+				}
+				args = []string{document}
+			}
+			{{- end}}
 			if err := readArgs(c.args, args, cmd.ArgsLenAtDash(), req); err != nil {
-				{{if $help.UsageError}}trailing = args{{end}}
+				{{if $help.UsageError}}{{if .Stdin}}if !c.stdin { trailing = args }{{else}}trailing = args{{end}}{{end}}
                 return err
             }
             {{if $help.UsageError}}entered=true{{end}}

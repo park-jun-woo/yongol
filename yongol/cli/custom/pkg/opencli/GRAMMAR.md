@@ -29,6 +29,52 @@ commands:
 도움말과 버전에 쓰는 --help, -h, --version, -v는 예약되어 있다.
 alternativeSources에는 현재 $ENV만 사용할 수 있다.
 
+### 생략과 빈값을 구분하는 옵션
+
+옵션을 생략한 것 자체에 뜻이 있으면 `default`를 적지 않는다. `default: ""`를 적으면 생략해도 빈 문자열이 들어가 `--recipient ""`와 구분할 수 없다.
+
+```yaml
+commands:
+  tool compose:
+    kind: action
+    flags:
+      - {name: recipient, type: string}          # 생략하면 값이 없다
+      - {name: title, type: string, default: ""} # 생략해도 ""다
+```
+
+| 실행 | 맥락["request"]["recipient"] | 맥락["request"]["title"] |
+|---|---|---|
+| `tool compose` | 키가 없음(읽으면 null) | `""` |
+| `tool compose --recipient ""` | `""` | `""` |
+| `tool compose --recipient a` | `"a"` | `""` |
+
+기본값이 없어도 생략하면 `false`가 들어가는 `boolean`과, `alternativeSources`의 환경 변수가 있는 옵션은 다르다. 환경 변수가 빈 문자열로 설정되어 있으면 빈값을 준 것으로 본다.
+
+## 표준 입력으로 JSON 받기
+
+위치 인자는 프로세스 목록과 셸 기록에 남을 수 있다. 민감한 JSON을 받는 action에는 `x-yongol-stdin`에 인자 이름을 적는다. 그 인자는 이 명령의 유일한 인자이고 `type: string`, `required: true`여야 하며 `variadic`과 `passthrough`는 쓸 수 없다. 어기면 OCP-002다.
+
+```yaml
+commands:
+  tool check:
+    kind: action
+    x-yongol-stdin: input
+    args:
+      - {name: input, type: string, required: true}
+```
+
+```sh
+tool check < event.json
+```
+
+- 업무는 전과 같이 맥락["request"]["input"]에서 문자열로 읽는다. 앞뒤 공백과 숫자 표기를 포함해 받은 원문 그대로다.
+- 생성한 명령은 위치 인자를 받지 않는다. 옵션은 그대로 쓴다. 옵션의 값은 여전히 프로세스 목록에 남는다.
+- 표준 입력은 UTF-8 JSON 문서 하나다. 빈 입력(공백뿐인 입력 포함), 문서 여러 개, 같은 객체 안의 중복 키를 거절한다. 키는 이스케이프를 푼 이름으로 비교한다. `null`과 `{}`는 유효한 문서다.
+- 한도는 앞뒤 공백을 포함해 1 MiB(1048576바이트)이고 그 크기까지 받는다. 넘으면 나머지를 기다리지 않고 거절한다.
+- 거절은 업무를 시작하기 전의 사용법 오류(BAD_USER_INPUT_ERROR, 기본 종료 코드 2)다. 이때의 오류 문구와 루트 help에 전달하는 `usage-error`에는 입력과 인자의 원문을 싣지 않는다. 업무가 직접 만드는 오류와 출력은 업무가 책임진다.
+- `--help`에 입력 형식과 한도가 표시된다. 아래 "명령 사용법 오류"처럼 직접 만든 help가 `--help`를 맡는 CLI에서는 그 help가 안내한다.
+- `x-yongol-stdin`을 적지 않은 명령은 바뀌지 않는다.
+
 ## 서버를 띄우는 명령
 
 `backend.controller`에 `opencli`와 함께 `openapi`나 `asyncapi`가 있는 프로젝트에서는 명령이 서버를 띄운다. 내장 참조 `yongol/serve`의 `Run`을 부르는 업무를 명령에 잇는다. 이름은 자유다.
