@@ -54,6 +54,10 @@ func TestGeneratedTongmun(t *testing.T) {
 			t.Errorf("%s: the JWT middleware was written (%v)", controller, err)
 		}
 		entry := filepath.Join(dir, "cmd", "main.go")
+		if more == nil {
+			placeFile(t, "oplog_test.go.txt", filepath.Join(dir, "internal", "oplog", "oplog_test.go"))
+			goIn(t, dir, nil, "test", "-mod=mod", "-count=1", "-timeout=20s", "./internal/oplog")
+		}
 		if more != nil {
 			entry = filepath.Join(dir, "internal", "serve", "http.go")
 			placeFile(t, "tongmun_test.go.txt", filepath.Join(dir, "internal", "serve", "tongmun_test.go"))
@@ -63,7 +67,7 @@ func TestGeneratedTongmun(t *testing.T) {
 		if err != nil || !strings.Contains(string(src), "middleware.Tongmun(),") || strings.Contains(string(src), "tangauth") || strings.Contains(string(src), "__Host-csrf") {
 			t.Errorf("%s: %v\n%s", controller, err, src)
 		}
-		if s := string(src); !strings.Contains(s, "gin.LoggerConfig{SkipQueryString: true}), recovery())") || strings.Contains(s, "gin.Logger()") || strings.Contains(s, `"err", err, "stack"`) {
+		if s := string(src); !strings.Contains(s, "observe(\"http\"), recovery())") || strings.Contains(s, "gin.Logger()") || strings.Contains(s, `"err", err, "stack"`) {
 			t.Errorf("%s: the log may show a query, a header or the value of a panic\n%s", controller, s)
 		}
 		goIn(t, dir, nil, "vet", "-mod=mod", "./internal/...", "./cmd/...")

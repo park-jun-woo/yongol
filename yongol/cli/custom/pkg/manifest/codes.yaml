@@ -1202,8 +1202,8 @@
   why: "단순: 선언한 컨트롤러의 허용값을 검사한다"
   basis: "컨트롤러 종류에 따라 app의 명세 파일과 생성 프레임워크가 결정된다. 여러 계약은 목록으로 적고, 같은 뜻을 두 꼴로 적지 않으므로 하나짜리 목록은 받지 않는다"
 - code: MFV-076
-  summary: "manifest.yaml frontend.enabled is true with the OpenCLI controller, or without the OpenAPI one"
-  explain: "The OpenCLI controller does not yet support frontend generation, alone or in a list with openapi. The generated frontend calls OpenAPI operations, so a project without that contract has none either."
+  summary: "manifest.yaml frontend.enabled is true without the OpenAPI controller"
+  explain: "The generated frontend calls OpenAPI operations. An OpenCLI or AsyncAPI controller can coexist with the frontend when the project also includes OpenAPI."
   example:
     bad: |
       backend: {controller: opencli}
@@ -1211,9 +1211,9 @@
     good: |
       backend: {controller: opencli}
       frontend: {enabled: false}
-  fix: "Set frontend.enabled to false for a project with opencli in backend.controller, or without openapi."
+  fix: "Include openapi in backend.controller or set frontend.enabled to false."
   invariant: I-FRONT
-  why: "단순: OpenCLI에서 프런트엔드 활성화를 임시로 제한한다"
+  why: "단순: 프런트엔드에 필요한 OpenAPI 계약의 존재를 확인한다"
   basis: "현재 프런트엔드 생성기는 OpenAPI를 입력으로 사용한다"
 - code: MFV-077
   summary: "an app folder has none of the contracts backend.controller declares, or a declared contract is in no app"

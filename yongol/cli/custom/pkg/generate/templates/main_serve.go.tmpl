@@ -3,13 +3,13 @@
 package main
 
 import (
+  "{{.Module}}/internal/oplog"
 {{- if .DB}}
 	"context"
 {{- end}}
 {{- if and .DB .Auth}}
 	"fmt"
 {{- end}}
-	"log/slog"
 	"os"
 {{- if and .DB .Auth}}
 	"time"
@@ -35,7 +35,8 @@ import (
 )
 
 func main() {
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
+	oplog.Server()
+ defer oplog.Flush()
 	if err := run(); err != nil {
 		fail("server", err)
 	}
@@ -70,8 +71,9 @@ func run() error {
 }
 
 func fail(stage string, err error) {
-	slog.Error("server stopped", "stage", stage, "err", err)
-	os.Exit(1)
+	oplog.Startup(stage)
+	oplog.Flush()
+ os.Exit(1)
 }
 {{- if and .DB .Auth}}
 

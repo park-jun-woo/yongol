@@ -3,6 +3,7 @@
 package serve
 
 import (
+  "{{.Module}}/internal/oplog"
 {{- if .Policy.CSRF}}
 	"crypto/rand"
 {{- end}}
@@ -54,7 +55,13 @@ func httpServer(server Handlers) *http.Server {
 			fail("http", fmt.Errorf("a function of OnHTTP returned no handler"))
 		}
 	}
-	return srv
+    if len(onHTTP)>0 {
+        outer:=srv.Handler
+        srv.Handler=http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
+            outer.ServeHTTP(w,oplog.Begin(r,{{if .Tongmun}}true{{else}}false{{end}}))
+        })
+    }
+    return srv
 }
 
 {{template "http-policy" .}}

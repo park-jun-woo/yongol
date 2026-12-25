@@ -29,7 +29,7 @@
 - `이중 인증을 명시적으로 끔` 은 {value: 맥락["mfa"], target: "false"} 을 기준으로 하는 `expression`.`Equals` 쓰는 규칙이다
 - `이중 인증 선언` 은 {value: 맥락["mfaDeclared"]} 을 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
 - `실효 컨트롤러 지정` 은 {value: 맥락["controllers"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
-- `OpenCLI 계약 없음` 은 {value: "opencli", list: 맥락["controllers"]} 을 기준으로 하는 `expression`.`IsNotIn` 쓰는 규칙이다
+- `OpenAPI 계약 있음` 은 {value: "openapi", list: 맥락["controllers"]} 을 기준으로 하는 `expression`.`IsIn` 쓰는 규칙이다
 - `우선순위 간선의 시작 규칙` 은 {value: 맥락["source"], list: "MFV-006,MFV-010,MFV-023,MFV-046"} 을 기준으로 하는 `expression`.`IsIn` 쓰는 규칙이다
 
 ## tangdown:사안
@@ -65,12 +65,10 @@
 
 - `X-FRONT-OFF` 의 경우에
   1. `실효 컨트롤러 지정` 은 일반 규칙이다
-  2. `OpenCLI 계약 없음` 은 예외 규칙이다
-  3. `OpenAPI 계약 없음` 은 예외 규칙이다
-  4. `프런트엔드 비활성` 은 예외 규칙이다
-  5. `OpenCLI 계약 없음` 이면 `실효 컨트롤러 지정` 무효다
-  6. `OpenAPI 계약 없음` 이면 `OpenCLI 계약 없음` 무효다
-  7. `프런트엔드 비활성` 이면 `OpenCLI 계약 없음` 무효다
+  2. `OpenAPI 계약 있음` 은 예외 규칙이다
+  3. `프런트엔드 비활성` 은 예외 규칙이다
+  4. `OpenAPI 계약 있음` 이면 `실효 컨트롤러 지정` 무효다
+  5. `프런트엔드 비활성` 이면 `OpenAPI 계약 있음` 무효다
 
 - `X-TONGMUN` 의 경우에
   1. `통문 인증` 은 일반 규칙이다

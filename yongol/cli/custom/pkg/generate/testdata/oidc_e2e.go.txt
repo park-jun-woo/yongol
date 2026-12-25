@@ -98,14 +98,14 @@ func TestSignIn(t *testing.T) {
 		return cmd
 	}
 
-	// A setting without a value stops the start; the message has its name only.
+	// A setting without a value stops the start; the reason is fixed.
 	for _, name := range []string{"OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_REDIRECT_URL"} {
 		var log bytes.Buffer
 		cmd := server(&log, name+"=")
 		stop := time.AfterFunc(10*time.Second, func() { cmd.Process.Kill() })
 		err := cmd.Wait()
 		stop.Stop()
-		if out := log.String(); err == nil || !strings.Contains(out, name+" must be set") || strings.Contains(out, "client-") || strings.Contains(out, "app.example") {
+		if out := log.String(); err == nil || !strings.Contains(out, "startup_failed") || strings.Contains(out, name) || strings.Contains(out, "client-") || strings.Contains(out, "app.example") {
 			t.Errorf("without %s: %v\n%s", name, err, out)
 		}
 	}
@@ -187,7 +187,7 @@ func TestSignIn(t *testing.T) {
 		t.Errorf("after SIGTERM: %v", err)
 	}
 	out := log.String()
-	if !strings.Contains(out, `"/callback"`) {
+	if !strings.Contains(out, `"operation":"OidcCallback"`) || strings.Contains(out, `"/callback"`) {
 		t.Errorf("no access log of the callback\n%s", out)
 	}
 	for _, s := range []string{"callback-code", asked.Get("state"), login, "client-id", "client-secret", "xample.com", "eyJ"} {

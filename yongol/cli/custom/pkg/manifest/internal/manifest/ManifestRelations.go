@@ -3,10 +3,11 @@
 package manifest
 
 import (
-	expression "github.com/tangine/tangstd/go/pkg/expression"
 	tangine "github.com/tangine/tangine/go/pkg/tangine"
+	expression "github.com/tangine/tangstd/go/pkg/expression"
 )
 
+// Tangdown case "ManifestExemption"
 func CheckingManifestExemption(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(manifestExemptionGraph, ctx)
 	if err != nil {
@@ -19,6 +20,7 @@ func CheckingManifestExemption(ctx tangine.Context, backing tangine.Backing) (fl
 	return v, results
 }
 
+// Tangdown case "ManifestPriority"
 func CheckingManifestPriority(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(manifestPriorityGraph, ctx)
 	if err != nil {
@@ -31,6 +33,7 @@ func CheckingManifestPriority(ctx tangine.Context, backing tangine.Backing) (flo
 	return v, results
 }
 
+// Tangdown case "ManifestPrioritySource"
 func CheckingManifestPrioritySource(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(manifestPrioritySourceGraph, ctx)
 	if err != nil {
@@ -43,6 +46,7 @@ func CheckingManifestPrioritySource(ctx tangine.Context, backing tangine.Backing
 	return v, results
 }
 
+// Tangdown case "X-COOKIE"
 func CheckingXCOOKIE(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(xCOOKIEGraph, ctx)
 	if err != nil {
@@ -55,6 +59,7 @@ func CheckingXCOOKIE(ctx tangine.Context, backing tangine.Backing) (float64, any
 	return v, results
 }
 
+// Tangdown case "X-CORS-OFF"
 func CheckingXCORSOFF(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(xCORSOFFGraph, ctx)
 	if err != nil {
@@ -67,6 +72,7 @@ func CheckingXCORSOFF(ctx tangine.Context, backing tangine.Backing) (float64, an
 	return v, results
 }
 
+// Tangdown case "X-FRONT-OFF"
 func CheckingXFRONTOFF(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(xFRONTOFFGraph, ctx)
 	if err != nil {
@@ -79,6 +85,7 @@ func CheckingXFRONTOFF(ctx tangine.Context, backing tangine.Backing) (float64, a
 	return v, results
 }
 
+// Tangdown case "X-MFA-OFF"
 func CheckingXMFAOFF(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(xMFAOFFGraph, ctx)
 	if err != nil {
@@ -91,6 +98,7 @@ func CheckingXMFAOFF(ctx tangine.Context, backing tangine.Backing) (float64, any
 	return v, results
 }
 
+// Tangdown case "X-NO-COOKIE"
 func CheckingXNOCOOKIE(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(xNOCOOKIEGraph, ctx)
 	if err != nil {
@@ -103,6 +111,7 @@ func CheckingXNOCOOKIE(ctx tangine.Context, backing tangine.Backing) (float64, a
 	return v, results
 }
 
+// Tangdown case "X-OPENCLI"
 func CheckingXOPENCLI(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(xOPENCLIGraph, ctx)
 	if err != nil {
@@ -115,6 +124,7 @@ func CheckingXOPENCLI(ctx tangine.Context, backing tangine.Backing) (float64, an
 	return v, results
 }
 
+// Tangdown case "X-PROXY"
 func CheckingXPROXY(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(xPROXYGraph, ctx)
 	if err != nil {
@@ -127,6 +137,7 @@ func CheckingXPROXY(ctx tangine.Context, backing tangine.Backing) (float64, any)
 	return v, results
 }
 
+// Tangdown case "X-TONGMUN"
 func CheckingXTONGMUN(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(xTONGMUNGraph, ctx)
 	if err != nil {
@@ -139,6 +150,7 @@ func CheckingXTONGMUN(ctx tangine.Context, backing tangine.Backing) (float64, an
 	return v, results
 }
 
+// Tangdown case "X-TRACE-OFF"
 func CheckingXTRACEOFF(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(xTRACEOFFGraph, ctx)
 	if err != nil {
@@ -229,12 +241,10 @@ var xTRACEOFFGraph = newXTRACEOFFGraph()
 func newXFRONTOFFGraph() *tangine.Graph {
 	g := tangine.NewGraph("X-FRONT-OFF")
 	silhyoKeonteurolreoJijeong := g.Rule(expression.IsNotEmpty).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"controllers"}}})
-	openCLIGyeyakEopeum := g.Except(expression.IsNotIn).With(tangine.InSpec{Name: "value", Value: "opencli"}).With(tangine.InSpec{Name: "list", Value: tangine.CtxRef{Path: []string{"controllers"}}})
-	openAPIGyeyakEopeum := g.Except(expression.IsNotIn).With(tangine.InSpec{Name: "value", Value: "openapi"}).With(tangine.InSpec{Name: "list", Value: tangine.CtxRef{Path: []string{"controllers"}}})
+	openAPIGyeyakIteum := g.Except(expression.IsIn).With(tangine.InSpec{Name: "value", Value: "openapi"}).With(tangine.InSpec{Name: "list", Value: tangine.CtxRef{Path: []string{"controllers"}}})
 	peureonteuendeuBihwalseong := g.Except(expression.Equals).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"frontend"}}}).With(tangine.InSpec{Name: "target", Value: "false"})
-	openCLIGyeyakEopeum.Attacks(silhyoKeonteurolreoJijeong)
-	openAPIGyeyakEopeum.Attacks(openCLIGyeyakEopeum)
-	peureonteuendeuBihwalseong.Attacks(openCLIGyeyakEopeum)
+	openAPIGyeyakIteum.Attacks(silhyoKeonteurolreoJijeong)
+	peureonteuendeuBihwalseong.Attacks(openAPIGyeyakIteum)
 
 	return g
 }

@@ -77,6 +77,7 @@ func TestGenerateFrontend(t *testing.T) {
 	}
 
 	// One app still goes to frontend/<app>.
+	m.Backend.ControllerList = []string{"opencli", "openapi"}
 	one := t.TempDir()
 	only := &yongol.Fullstack{SpecsDir: specs, Manifest: fs.Manifest, Apps: map[string]*yongol.App{"shop": fs.Apps["shop"]}}
 	if err := generateFrontend(only, one); err != nil {

@@ -29,9 +29,7 @@ func TestRecovery(t *testing.T) {
 	if w.Code != 500 || strings.Contains(got, "secret-") {
 		t.Errorf("%d, %s", w.Code, got)
 	}
-	for _, want := range []string{"/items/:id", "boom", "TestRecovery"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("no %s in %s", want, got)
-		}
+	if !strings.Contains(got, "panic") || strings.Contains(got, "boom") || strings.Contains(got, "TestRecovery") || strings.Contains(got, "/items/") {
+		t.Errorf("expected a fixed panic event without path, stack or value: %s", got)
 	}
 }

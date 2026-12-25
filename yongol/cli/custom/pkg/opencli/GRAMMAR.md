@@ -1,6 +1,6 @@
 # OpenCLI
 
-프로젝트의 manifest.yaml에 `backend.controller: opencli`와 `frontend.enabled: false`를 적는다.
+CLI 전용 프로젝트의 manifest.yaml에 `backend.controller: opencli`와 `frontend.enabled: false`를 적는다. OpenAPI를 함께 선언하면 `frontend.enabled: true`로 STML 화면도 생성할 수 있다.
 HTTP API나 WebSocket 서버도 있는 프로젝트는 `backend.controller: [openapi, opencli]`, `[opencli, asyncapi]`처럼 목록으로 적고, 명령을 내는 app에만 `api/opencli.yaml`을 둔다. features에서는 명령 path를 가진 op만 이 계약과 맞춘다([features 문법](../features/GRAMMAR.md)의 "복합에서의 path").
 앱마다 `api/opencli.yaml` 파일 하나를 둔다. 명세는 https://opencli.dev/specification 의 1.0.0-alpha.16이다.
 

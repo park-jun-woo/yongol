@@ -3,10 +3,11 @@
 package manifest
 
 import (
-	expression "github.com/tangine/tangstd/go/pkg/expression"
 	tangine "github.com/tangine/tangine/go/pkg/tangine"
+	expression "github.com/tangine/tangstd/go/pkg/expression"
 )
 
+// Tangdown case "MFV-076"
 func CheckingMFV076(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(mFV076Graph, ctx)
 	if err != nil {
@@ -22,10 +23,8 @@ func CheckingMFV076(ctx tangine.Context, backing tangine.Backing) (float64, any)
 func newMFV076Graph() *tangine.Graph {
 	g := tangine.NewGraph("MFV-076")
 	mFV076FrontendEnabled := g.Rule(expression.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"enabled"}}})
-	mFV076NoOpenCLI := g.Except(expression.IsNotIn).With(tangine.InSpec{Name: "value", Value: "opencli"}).With(tangine.InSpec{Name: "list", Value: tangine.CtxRef{Path: []string{"controllers"}}})
-	mFV076NoOpenAPI := g.Except(expression.IsNotIn).With(tangine.InSpec{Name: "value", Value: "openapi"}).With(tangine.InSpec{Name: "list", Value: tangine.CtxRef{Path: []string{"controllers"}}})
-	mFV076NoOpenCLI.Attacks(mFV076FrontendEnabled)
-	mFV076NoOpenAPI.Attacks(mFV076NoOpenCLI)
+	mFV076HasOpenAPI := g.Except(expression.IsIn).With(tangine.InSpec{Name: "value", Value: "openapi"}).With(tangine.InSpec{Name: "list", Value: tangine.CtxRef{Path: []string{"controllers"}}})
+	mFV076HasOpenAPI.Attacks(mFV076FrontendEnabled)
 
 	return g
 }

@@ -2,6 +2,7 @@
 package main
 
 import (
+  "{{.Module}}/internal/oplog"
 {{- if .Stdin}}
 	"bytes"
 	"cmp"
@@ -29,9 +30,7 @@ import (
 {{- if .Server}}
 	"syscall"
 {{- end}}
-{{- if .Auth}}
-	"time"
-{{- end}}
+"time"
 {{- if .Stdin}}
 	"unicode/utf8"
 {{- end}}
@@ -349,13 +348,16 @@ func main() {
 {{- if .Serves}}
 	serve.Init(&handlers.Server{})
 {{- end}}
-	os.Exit(run())
+	status:=run()
+    oplog.Flush()
+    os.Exit(status)
 }
 {{- if .Auth}}
 
 func fail(stage string, err error) {
 	fmt.Fprintln(os.Stderr, stage+":", err)
-	os.Exit(1)
+	oplog.Flush()
+ os.Exit(1)
 }
 
 {{template "duration" .}}
@@ -385,7 +387,10 @@ func failure(err error) string {
 }
 
 {{- $help := index .Flows (print .Document.Info.Binary " help") }}
-func run() int {
+func run() (code int) {
+    start:=time.Now()
+    operation:={{printf "%q" .Document.Info.Binary}}
+    defer func(){oplog.Command(operation,code,start)}()
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt{{if .Server}}, syscall.SIGTERM{{end}})
 	defer cancel()
 	global := []input{
@@ -515,6 +520,7 @@ func run() int {
 			continue
 		}
 		cmd.RunE = func(cmd *cobra.Command, args []string) error {
+            operation=c.path
 			flags := map[string]any{}
 			if err := readFlags(cmd, global, flags); err != nil {
 				{{- if .Stdin}}

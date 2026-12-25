@@ -3,14 +3,14 @@ name: yongol
 description: "용골(Yongol) 프로젝트의 명세를 작성하거나 yongl로 검사·생성할 때 사용한다. Use for yongl init, check, gen, import, diagnostic fixes, and changes to OpenCLI, OpenAPI, AsyncAPI, TANGDOWN, STML or database specs in a Yongol project."
 metadata:
   author: park-jun-woo
-  version: "1.2.1"
+  version: "1.2.2"
 ---
 
 # 용골
 
 ## 작업 위치와 버전 확인
 
-1. 저장소 지침과 기존 빌드 명령을 확인한다. `yongl --version`으로 실행 파일을 확인한다. 이 안내는 1.2.1 기준이다. 이전 버전이 설치돼 있으면 프로젝트에서 지정한 1.2.1 실행 파일을 찾거나 용골 저장소의 README에 따라 빌드한다.
+1. 저장소 지침과 기존 빌드 명령을 확인한다. `yongl --version`으로 실행 파일을 확인한다. 이 안내는 1.2.2 기준이다. 이전 버전이 설치돼 있으면 프로젝트에서 지정한 1.2.2 실행 파일을 찾거나 용골 저장소의 README에 따라 빌드한다.
 2. `manifest.yaml`에서 `apiVersion: yongol/v1`, `kind: Project`, `metadata.name`, `metadata.version`을 확인한다. 모든 프로젝트에서 이름과 버전은 필수다. 이 파일이 있는 폴더가 검사 입력이다. 아래 예제의 `yongol`과 `artifacts`는 실제 프로젝트 경로로 바꾼다.
 3. 새 CLI를 요청받은 경우에만 `yongl init demo`처럼 시작한다. 폴더 이름은 소문자로 시작하고 소문자, 숫자, 하이픈, 밑줄만 사용한다. 기존 프로젝트에서 초기화를 반복하지 않는다.
 

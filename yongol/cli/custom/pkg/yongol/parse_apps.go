@@ -50,7 +50,8 @@ func parseApp(fs *Fullstack, name string, m *manifest.Manifest, eff *manifest.Ef
 	app.HurlFiles, diags = parseHurl(dir, app.Presences[KindHurl])
 	fs.ParseDiagnostics = append(fs.ParseDiagnostics, diags...)
 
-	if !eff.Frontend {
+	// In mixed projects only apps with an OpenAPI contract generate a site.
+	if !eff.Frontend || (eff.Mixed() && app.Presences[KindOpenAPI] == SSOTAbsent) {
 		return app
 	}
 	site, sds := stml.ParseDir(filepath.Join(dir, manifest.AppFrontendDir))

@@ -3,6 +3,7 @@
 package main
 
 import (
+  "{{.Module}}/internal/oplog"
 	"context"
     "mime"
     {{if .Policy.CSRF}}"crypto/rand"{{end}}
@@ -19,9 +20,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-{{- if or .Tongmun (and .Auth (or .Auth.APIKey .Auth.OIDC .Auth.MFA))}}
-	"runtime/debug"
-{{- end}}
+
 	"strconv"
 	"strings"
 	"syscall"
@@ -66,7 +65,8 @@ import (
 )
 
 func main() {
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
+	oplog.Server()
+ defer oplog.Flush()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
     _ = ctx
@@ -107,7 +107,7 @@ func main() {
 
 {{template "http-server" .}}
 	go func() {
-		slog.Info("server starting", "addr", addr)
+		slog.Info("server starting", "yongol.generated", true)
 		if err := srv.{{if .TLS}}ListenAndServeTLS("", ""){{else}}ListenAndServe(){{end}}; err != nil && !errors.Is(err, http.ErrServerClosed) {
 			fail("server", err)
 		}
@@ -119,20 +119,18 @@ func main() {
 	shutdownCtx, stop := context.WithTimeout(context.Background(), 10*time.Second)
 	defer stop()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
-		slog.Error("server shutdown", "err", err)
+		slog.Error("server shutdown", "yongol.generated", true)
 	}
 }
 
 func fail(stage string, err error) {
-	slog.Error("bootstrap failed", "stage", stage, "err", err)
-	os.Exit(1)
+	oplog.Startup(stage)
+	oplog.Flush()
+ os.Exit(1)
 }
 
 {{template "duration" .}}
-{{- if or .Tongmun (and .Auth (or .Auth.APIKey .Auth.OIDC .Auth.MFA))}}
-
 {{template "recovery" .}}
-{{- end}}
 {{- if .TLS}}
 
 {{template "tls" .}}

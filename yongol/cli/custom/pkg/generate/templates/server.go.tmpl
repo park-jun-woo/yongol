@@ -241,18 +241,12 @@ func failure(op string, err error) (int, map[string]any) {
 		if msg == "" {
 			msg = http.StatusText(status)
 		}
-		if status >= 500 {
-			slog.Error("handler: 5xx", "op", op, "status", status, "err", err)
-		} else {
-			slog.Warn("handler: 4xx", "op", op, "status", status, "message", msg)
-		}
 		body := map[string]any{"code": code, "error": msg}
 		if len(se.Details) > 0 {
 			body["details"] = se.Details
 		}
 		return status, body
 	}
-	slog.Error("handler: 5xx", "op", op, "status", http.StatusInternalServerError, "err", err)
 	return http.StatusInternalServerError, map[string]any{"code": "internal_error", "error": "Internal error"}
 }
 
@@ -306,7 +300,7 @@ func writeDirect(ctx context.Context, op string, status int, body map[string]any
 	if !ok {
 		return fmt.Errorf("%s: status %d has no response type and the request is not a gin request", op, status)
 	}
-	slog.Warn("status not declared in OpenAPI", "op", op, "status", status)
+	slog.Warn("status not declared in OpenAPI", "yongol.generated", true)
 	if body == nil {
 		gc.AbortWithStatus(status)
 		return nil

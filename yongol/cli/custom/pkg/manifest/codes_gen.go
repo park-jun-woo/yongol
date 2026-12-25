@@ -85,7 +85,7 @@ const (
 	CodeMFV073     = "MFV-073" // manifest.yaml roles declares the same role id twice
 	CodeMFV074     = "MFV-074" // manifest.yaml <app>.roles is an empty list, repeats a role, or names a role that is neither declared under roles nor guest, signed or admin
 	CodeMFV075     = "MFV-075" // manifest.yaml backend.controller is declared but is neither openapi, opencli, asyncapi nor a list of two or more different ones
-	CodeMFV076     = "MFV-076" // manifest.yaml frontend.enabled is true with the OpenCLI controller, or without the OpenAPI one
+	CodeMFV076     = "MFV-076" // manifest.yaml frontend.enabled is true without the OpenAPI controller
 	CodeMFV077     = "MFV-077" // an app folder has none of the contracts backend.controller declares, or a declared contract is in no app
 	CodeMFV078     = "MFV-078" // manifest.yaml tls block names no certificate or key, writes an empty client_ca_env, or belongs to a server no declared contract opens
 	CodeMFV079     = "MFV-079" // manifest.yaml tls value is not an environment variable name ([A-Za-z_][A-Za-z0-9_]*)

@@ -41,6 +41,9 @@ func clearArts(specs, arts string) error {
 		if entry.Type().IsRegular() && strings.HasSuffix(name, "-manual.md") {
 			continue
 		}
+		if entry.Type().IsRegular() && name == "authz.json" && generatedAuthz(filepath.Join(arts, name)) {
+			continue
+		}
 		return fmt.Errorf("ARTS %s contains unrecognized content; use a dedicated output directory", arts)
 	}
 	return os.RemoveAll(arts)

@@ -14,6 +14,6 @@ const (
 	XMFAOff   Cond = "X-MFA-OFF"   // 2FA absent or disabled
 	XCORSOff  Cond = "X-CORS-OFF"  // CORS middleware not emitted
 	XTraceOff Cond = "X-TRACE-OFF" // tracing not enabled
-	XFrontOff Cond = "X-FRONT-OFF" // frontend disabled or unsupported by the controller
+	XFrontOff Cond = "X-FRONT-OFF" // frontend disabled or no OpenAPI contract declared
 	XTongmun  Cond = "X-TONGMUN"   // auth.type tongmun: no token, so no user table, claims or Login operation
 )

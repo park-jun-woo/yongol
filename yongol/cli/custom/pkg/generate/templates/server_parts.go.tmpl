@@ -40,33 +40,27 @@ each template; it writes nothing by itself. */ -}}
 {{- end}}
 {{template "auth-config" .}}{{end}}
 
-{{- /* for the engine with one of these auth blocks or behind Tongmun, and the WebSocket server; needs gin, slog, net/http, runtime/debug */ -}}
-{{define "recovery"}}// recovery answers a panic with 500 and logs it by the route. gin.Recovery
-// would log the request, whose headers and query may hold an API key, a
-// cookie or a sign-in code.
-{{- if .Tongmun}} The value of the panic is not logged either: it may
-// hold what the request asked for. The stack shows where it was.
-{{- end}}
+{{define "recovery"}}// Never log the request, panic value or stack.
 func recovery() gin.HandlerFunc {
-	return gin.CustomRecoveryWithWriter(nil, func(c *gin.Context, {{if .Tongmun}}_{{else}}err{{end}} any) {
-		slog.Error("panic", "method", c.Request.Method, "path", c.FullPath(){{if not .Tongmun}}, "err", err{{end}}, "stack", string(debug.Stack()))
-		c.AbortWithStatus(http.StatusInternalServerError)
-	})
+    return gin.CustomRecoveryWithWriter(nil, func(c *gin.Context, _ any) {
+        slog.Error("panic", "yongol.generated", true)
+        c.AbortWithStatus(http.StatusInternalServerError)
+    })
+}
+
+func observe(event string) gin.HandlerFunc {
+    return func(c *gin.Context) {
+        start:=time.Now()
+        c.Request=oplog.Begin(c.Request,{{if .Tongmun}}event=="http"{{else}}false{{end}})
+        ctx:=c.Request.Context()
+        c.Next()
+        oplog.Request(ctx,event,c.GetString("yongol.operation"),c.Writer.Status(),start)
+    }
 }{{end}}
 
-{{- /* makes r, the gin engine with the policies of every request */ -}}
-{{define "engine"}}	r := gin.New()
-{{- if and .Auth .Auth.OIDC}}
-	// The query of the sign-in callback holds the code: no log line shows a query.
-	r.Use(gin.LoggerWithConfig(gin.LoggerConfig{SkipQueryString: true}), recovery())
-{{- else if .Tongmun}}
-	// A query may hold search words or a document path: no log line shows it.
-	r.Use(gin.LoggerWithConfig(gin.LoggerConfig{SkipQueryString: true}), recovery())
-{{- else if and .Auth (or .Auth.APIKey .Auth.MFA)}}
-	r.Use(gin.Logger(), recovery())
-{{- else}}
-	r.Use(gin.Logger(), gin.Recovery())
-{{- end}}
+{{define "engine"}} gin.SetMode(gin.ReleaseMode)
+ r := gin.New()
+ r.Use(observe("http"), recovery())
     r.Use(browserPolicy)
 	if err := r.SetTrustedProxies(envList("BACKEND_HTTP_TRUSTED_PROXIES", {{.TrustedProxies}})); err != nil {
 		fail("trusted_proxies", err)
@@ -81,7 +75,7 @@ func recovery() gin.HandlerFunc {
 		MaxAge:           duration("{{.CORS.MaxAge}}"),
 	}))
 {{- end}}
-	r.GET("/health", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"status": "ok"}) }){{end}}
+	r.GET("/health", func(c *gin.Context) { c.Set("yongol.operation","health"); c.JSON(http.StatusOK, gin.H{"status": "ok"}) }){{end}}
 
 {{- /* one route group per app on r; needs server (the operations of every app) */ -}}
 {{define "routes"}}{{range .Apps}}
@@ -122,13 +116,13 @@ func recovery() gin.HandlerFunc {
 {{- end}}
 	go func() {
 		if err := queue.Start(ctx); err != nil {
-			slog.Error("queue start", "err", err)
+			slog.Error("queue start", "yongol.generated", true)
 		}
 	}(){{end}}
 
 {{- /* makes addr and srv from r */ -}}
 {{define "http-server"}}	addr := fmt.Sprintf(":%d", envInt("BACKEND_HTTP_PORT", {{.Port}}))
-	srv := &http.Server{Addr: addr, Handler: r, MaxHeaderBytes:{{.Policy.Header}},ReadHeaderTimeout:10*time.Second,ReadTimeout:2*time.Minute,IdleTimeout:90*time.Second}
+	srv := &http.Server{Addr: addr, Handler: r, ErrorLog: oplog.ServerErrors(), MaxHeaderBytes:{{.Policy.Header}},ReadHeaderTimeout:10*time.Second,ReadTimeout:2*time.Minute,IdleTimeout:90*time.Second}
 {{- with .TLS}}
 	srv.TLSConfig = {{template "tls-call" .}}
 {{- end}}{{end}}

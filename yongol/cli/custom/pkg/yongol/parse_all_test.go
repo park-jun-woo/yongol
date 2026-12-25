@@ -31,4 +31,17 @@ func TestParseAll(t *testing.T) {
 	if a := on.Apps["account"]; a == nil || a.Style == nil || a.Frontend == nil {
 		t.Fatalf("frontend on: %+v", on.Apps)
 	}
+	mixed := ParseAll(writeTree(t, withFiles(map[string]string{
+		"manifest.yaml":               backendManifest + "  controller: [opencli, openapi]\n" + onFrontend,
+		"account/style.css":           "@import \"tailwindcss\";\n",
+		"account/frontend/index.html": "<main data-route=\"/\"></main>\n",
+		"tools/features.yaml":         "features: []\n",
+		"tools/api/opencli.yaml":      "opencliVersion: 1.0.0-alpha.16\ninfo: {title: Tools, binary: tools, version: 1.0.0}\ncommands:\n  tools serve: {kind: action}\n",
+	})))
+	if a := mixed.Apps["account"]; a == nil || a.Frontend == nil || a.Style == nil {
+		t.Fatalf("missing mixed project frontend: %v", mixed.ParseDiagnostics)
+	}
+	if a := mixed.Apps["tools"]; a == nil || a.OpenCLI == nil || a.Frontend != nil || a.Style != nil || len(mixed.ParseDiagnostics) != 0 {
+		t.Fatalf("unexpected CLI-only frontend: %v", mixed.ParseDiagnostics)
+	}
 }

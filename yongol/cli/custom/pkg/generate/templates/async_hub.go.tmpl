@@ -11,7 +11,6 @@ import (
 	"log/slog"
 	"maps"
 	"net/http"
-	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -174,7 +173,7 @@ func (h *Hub) ServeBearerRelay(w http.ResponseWriter, r *http.Request, limit int
 	mixed := h.onRelay != nil
 	h.mu.Unlock()
 	if mixed || authorize == nil || relay == nil || limit <= 0 {
-		slog.Error("async: ServeBearerRelay needs a hub without OnRelay, authorize, relay and a limit", "channel", r.URL.Path)
+		slog.Error("async: relay misconfigured", "yongol.generated", true)
 		deny(w, &Refusal{Status: http.StatusServiceUnavailable, Code: "unavailable"})
 		return
 	}
@@ -295,9 +294,9 @@ func (h *Hub) upgrade(c *connection, w http.ResponseWriter, r *http.Request) boo
 		var no *Refusal
 		if !errors.As(err, &no) || no == nil || no.Status < 400 || no.Status > 599 {
 			if c.authorize != nil { // the error may hold the token
-				slog.Error("async: authorize failed", "channel", c.channel.Address, "type", fmt.Sprintf("%T", err))
+				slog.Error("async: authorize failed", "yongol.generated", true)
 			} else {
-				slog.Error("async: OnUpgrade failed", "channel", c.channel.Address, "err", err)
+				slog.Error("async: OnUpgrade failed", "yongol.generated", true)
 			}
 			no = &Refusal{Status: http.StatusServiceUnavailable, Code: "unavailable"}
 		}
@@ -419,7 +418,7 @@ func (h *Hub) line(ctx context.Context, to string, data []byte, wait time.Durati
 	}
 	taken, err := c.out.put(ctx, data, h.limits.waiting, wait)
 	if errors.Is(err, errFull) {
-		slog.Warn("async: client does not keep up, connection cut", "channel", c.channel.Address, "connection", c.client.ID)
+		slog.Warn("async: client does not keep up, connection cut", "yongol.generated", true)
 		h.forget(to)
 		c.cut()
 		return false, nil
@@ -568,7 +567,7 @@ func (h *Hub) Shutdown(ctx context.Context) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	slog.Error("async: shutdown ran out of time, cutting connections", "connections", len(h.serving))
+	slog.Error("async: shutdown ran out of time, cutting connections", "yongol.generated", true)
 	for c := range h.serving {
 		c.cancel()
 		if c.up != nil {
@@ -674,7 +673,7 @@ func (c *connection) view() Client {
 func (c *connection) calls(f func()) (ok bool) {
 	defer func() {
 		if p := recover(); p != nil {
-			slog.Error("async: registered function failed", "channel", c.channel.Address, "connection", c.client.ID, "err", p, "stack", string(debug.Stack()))
+			slog.Error("async: registered function failed", "yongol.generated", true)
 		}
 	}()
 	f()

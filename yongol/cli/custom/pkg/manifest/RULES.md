@@ -72,7 +72,7 @@ go test ./pkg/manifest/...
 | X-MFA-OFF | `backend.auth.mfa` 블록이 없거나 `enabled: false`다 |
 | X-CORS-OFF | `backend.cors.enabled`가 `true`가 아니다(생성기가 CORS 미들웨어를 내지 않는다) |
 | X-TRACE-OFF | `backend.observability.tracing.enabled`가 `true`가 아니다 |
-| X-FRONT-OFF | `frontend.enabled: false`이거나, 선언한 계약에 `opencli`가 있거나 `openapi`가 없다. `lang`·`framework`가 비었거나 `enabled`·블록이 없다고 꺼진 것으로 보지 않는다(`enabled` 없음은 MFV-058) |
+| X-FRONT-OFF | `frontend.enabled: false`이거나, 선언한 계약에 `openapi`가 없다. `lang`·`framework`가 비었거나 `enabled`·블록이 없다고 꺼진 것으로 보지 않는다(`enabled` 없음은 MFV-058) |
 | X-TONGMUN | `backend.auth.type`이 `tongmun`이다. 토큰과 로그인이 없으므로 사용자 테이블, 클레임, 요청 제한의 의무를 면제한다(MFV-011, MFV-012, MFV-023, MFV-024) |
 
 ## 우선순위(supersedes)
@@ -108,7 +108,7 @@ ID는 `MF<P|V|L>-<세 자리 번호>`다(MF = manifest). 글자는 수준을 따
 | 내장 백엔드 | I-STORE | `MF-B` | MFV-044, MFL-014 |
 | app | I-APP | `MF-D` | MFV-045..047, MFV-066..070, MFV-074, MFV-077, MFV-087 |
 | 데이터베이스 | (없앰) | `MF-DB` | 없음 (MFV-048..051 은퇴: DB는 manifest가 아니라 `dbs/<이름>/` 폴더) |
-| 프런트엔드 | I-FRONT | `MF-FE` | MFV-052, MFV-058..059, MFV-076(OpenCLI 프런트엔드 지원 전까지 임시 제한) |
+| 프런트엔드 | I-FRONT | `MF-FE` | MFV-052, MFV-058..059, MFV-076(웹 화면을 켜려면 OpenAPI 필요) |
 | 파싱 진단 | — | `MF-P` | MFP-001..008 |
 
 레거시 `MFA-03`(계획)은 옛 ID일 뿐 이 체계가 아니다.

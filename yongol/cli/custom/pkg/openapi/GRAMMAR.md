@@ -6,6 +6,27 @@ yongol이 읽는 OpenAPI 파일을 처음부터 바르게 쓰기 위한 안내�
 
 OpenAPI는 백엔드 API 계약이다. endpoint마다 경로·메서드, 매개변수, 요청 본문 스키마, 응답 코드와 응답 스키마, 보안 요구를 정한다. 다른 SSOT가 이것을 기준으로 맞춘다.
 
+### 통문 인가 대상 목록
+
+v1.2.2부터 `yongl gen yongol artifacts`로 HTTP 백엔드를 생성하면 `artifacts/authz.json`에 OpenAPI 작업이 경로·메서드 순으로 기록된다. 서비스마다 이 파일을 통문에 공급한다. 통문은 인증 후 실제 요청과 일치한 작업을 찾아 RoleMan에 인가를 요청한다. 목록 자체에는 허용 여부나 사용자 권한이 없다.
+
+```json
+{
+  "schema": "yongol-authz/v1",
+  "service": "pushman",
+  "operations": [
+    {"method": "GET", "path": "/pushman/", "operation_id": "ManagePage"}
+  ]
+}
+```
+
+- `service`는 프로젝트의 `metadata.name`이다. 여러 app의 작업도 이 서비스 이름 아래 모인다.
+- `path`는 생성된 HTTP 라우터의 `route_prefix`와 OpenAPI 경로를 결합한다. `{id}` 같은 변수와 마지막 슬래시를 보존한다. `method`는 대문자이고 `operation_id`는 `operationId` 원문이다.
+- `security: []` 작업도 기록한다. `x-yongol-observe` 관측 항목, AsyncAPI 채널, OpenCLI 명령은 목록에 포함하지 않는다. 관측 경로와 WSS 연결은 통문에서 별도로 처리한다.
+- 같은 출력 폴더에서 다시 생성하면 제거한 작업은 사라진다. HTTP 작업이 없는 프로젝트에는 파일을 생성하지 않는다. 배포 때 성공한 생성 결과만 반영하고 이전 목록도 함께 교체한다.
+
+### 다른 명세와의 관계
+
 | 맞대는 SSOT | 무엇을 맞추나 |
 |---|---|
 | Features | 같은 app 안에서: features `op`마다 같은 `operationId`가 그 app의 OpenAPI에 있고, OpenAPI `operationId`마다 features op가 있다. op의 메서드·경로가 그 operation의 메서드·경로와 같다(경로 변수 이름은 무시, app `route_prefix`·`servers` 경로 접두사 허용). `public: true` op는 `security: []` |

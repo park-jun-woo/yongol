@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	stderrors "errors"
 	"fmt"
-	"log/slog"
 	"maps"
 	"net/http"
 	"reflect"
@@ -212,11 +211,6 @@ func refusal(op string, err error) error {
 	msg := se.Message
 	if msg == "" {
 		msg = http.StatusText(status)
-	}
-	if status >= 500 {
-		slog.Error("receive: 5xx", "op", op, "status", status, "err", err)
-	} else {
-		slog.Warn("receive: 4xx", "op", op, "status", status, "message", msg)
 	}
 	return &async.Refusal{Status: status, Code: se.Code, Message: msg}
 }

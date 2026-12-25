@@ -102,7 +102,7 @@ func judgeKey(c *gin.Context, op keyOp) (claims map[string]any, done bool) {
 	claims, presented, valid, err := APIKey(c.Request, op.header)
 	switch {
 	case err != nil:
-		slog.Error("API key", "err", err)
+		slog.Error("API key", "yongol.generated", true)
 {{- if .Query}}
 		c.AbortWithStatus(http.StatusServiceUnavailable)
 {{- else}}

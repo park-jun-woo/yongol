@@ -20,7 +20,7 @@ func Resolve(m *Manifest) *Effective {
 		e.Controller = stringOr(m.Backend.Controller, e.Controllers[0])
 	}
 	e.Framework = stringOr(m.Backend.Framework, e.framework())
-	e.Frontend = e.Has(ControllerOpenAPI) && !e.Has(ControllerOpenCLI) && !frontendOff(m.Frontend)
+	e.Frontend = e.Has(ControllerOpenAPI) && !frontendOff(m.Frontend)
 	if m.Frontend != nil && m.Frontend.Auth != nil {
 		e.FrontendStore = stringOr(m.Frontend.Auth.Store, DefaultFrontendStore)
 	}

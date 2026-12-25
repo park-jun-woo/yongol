@@ -64,3 +64,27 @@ func TestCustomResources(t *testing.T) {
 		}
 	}
 }
+
+func TestEmbeddedSubscriptionBytes(t *testing.T) {
+	const rule = "## tangdown:주제\r\n- 이 문서는 `policy` 의 `Subscription` 이다\r\n" +
+		"## tangdown:참조\r\n- `비교` 는 `tangstd/expression` 에서 참조한다\r\n" +
+		"## tangdown:규칙\r\n- `선택` 은 {value: 맥락[\"payload\"][\"ok\"]} 을 기준으로 하는 `비교`.`IsTrue` 쓰는 규칙이다\r\n" +
+		"## tangdown:사안\r\n- `수신` 의 경우에\r\n  1. `선택` 은 일반 규칙이다\r\n"
+	root := writeTree(t, map[string]string{
+		"cli/custom/pkg/home/inbox.go":                  "package home\nimport _ \"embed\"\n//go:embed subscriptions/decision.md\nvar decisionRule string\n",
+		"cli/custom/pkg/home/subscriptions/decision.md": rule,
+		"cli/custom/pkg/home/subscriptions/note.md":     "not embedded",
+	})
+	project := &yongol.Fullstack{SpecsDir: root, Manifest: &manifest.Document{Manifest: &manifest.Manifest{}}, Apps: map[string]*yongol.App{"cli": {}}}
+	out := t.TempDir()
+	if err := copyAppHosts(project, out); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(out, "pkg", "home", "subscriptions")
+	if b, err := os.ReadFile(filepath.Join(dir, "decision.md")); err != nil || string(b) != rule {
+		t.Fatalf("subscription bytes changed: %q, %v", b, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "note.md")); !os.IsNotExist(err) {
+		t.Fatalf("unexpected note: %v", err)
+	}
+}

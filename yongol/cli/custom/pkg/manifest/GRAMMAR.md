@@ -125,7 +125,7 @@ roles:                           # 필수(빈 목록 가능), 사용자가 가�
 
 `backend.controller`로 프로젝트 전체의 진입점을 고른다. 생략한 기존 프로젝트는 OpenAPI를 쓴다. 이 키는 빈 문자열이나 null로 두면 MFV-075다. AsyncAPI에서는 각 app의 `api/asyncapi.yaml`을 읽는다(asyncapi GRAMMAR.md). `asyncapi`를 선언하지 않은 프로젝트에서는 app이 바깥 서버에 접속하는 클라이언트일 때만 `ws`·`wss` 문서를 읽는다(그 문서 9절). OpenCLI에서는 각 app의 `api/opencli.yaml`을 읽는다. [opencli.dev](https://opencli.dev/specification)의 `1.0.0-alpha.16`을 사용한다.
 
-OpenCLI를 선택하면 현재는 `frontend.enabled: false`가 필요하다. `true`이면 MFV-076, `enabled`를 생략하면 MFV-058이다. HTTP 인증과 Login 요청 제한은 생략할 수 있다.
+OpenCLI만 쓰면 `frontend.enabled: false`를 지정한다. OpenAPI가 없는 프로젝트에서 웹 화면을 켜면 MFV-076, `enabled`를 생략하면 MFV-058이다. HTTP 인증과 Login 요청 제한은 생략할 수 있다.
 
 ### 여러 계약(복합)
 
@@ -140,7 +140,7 @@ backend:
 
 - app 폴더마다 선언한 계약 가운데 하나 이상을 둔다(한 app이 여럿을 가져도 된다). 선언한 계약마다 그것을 가진 app이 하나 이상 있어야 한다. 어기면 MFV-077이다(명세 폴더를 함께 검사할 때).
 - `framework`는 적지 않는다(계약마다 다르다). 적으면 MFV-005다.
-- `frontend.enabled: false`가 필요하다(MFV-076). `auth`와 `rate_limit.Login`은 `openapi`가 있을 때 필수다(`auth.type: tongmun`이면 `rate_limit`은 선택). `rate_limit`의 키는 HTTP path를 가진 op여야 한다(FTMFV-001).
+- `openapi`가 포함되면 `opencli` 및 `asyncapi`와 함께 웹 화면을 생성할 수 있다. `auth`와 `rate_limit.Login`은 `openapi`가 있을 때 필수다(`auth.type: tongmun`이면 `rate_limit`은 선택). `rate_limit`의 키는 HTTP path를 가진 op여야 한다(FTMFV-001).
 - `extends`와 함께 쓰지 않는다. 상속은 `opencli` 하나일 때만 된다.
 - 어느 op가 어느 계약으로 나가는지는 features의 `path`가 정한다(features GRAMMAR.md "복합에서의 path").
 - `yongl gen`은 백엔드 하나에 다음을 만든다.
@@ -633,7 +633,7 @@ dbs/
 
 | 키 | 값 | 기본값·뜻 |
 |---|---|---|
-| `enabled` | 불, 필수 | `true`면 app마다 프런트엔드를 만든다. `false`면 순수 백엔드(Style·STML을 쓰지 않는다). 안 쓰면(블록이 없어도) MFV-058. `true`면 app마다 `frontend/pages/`에 페이지가 하나 이상 있어야 한다(STMFV-004) |
+| `enabled` | 불, 필수 | `true`면 OpenAPI 앱마다 프런트엔드를 만든다. 해당 앱에 `style.css`와 `frontend/*.html` 페이지가 하나 이상 필요하다(STMFV-004). 복합 프로젝트에서 OpenAPI 계약이 없는 앱은 제외한다. `false`면 Style·STML을 읽지 않는다. 생략하면 MFV-058 |
 | `lang` | `typescript` | `enabled: true`면 필수(비면 MFV-059) |
 | `framework` | `react` | `enabled: true`면 필수(비면 MFV-059) |
 | `bundler` | `vite` | 비우면 `vite` |

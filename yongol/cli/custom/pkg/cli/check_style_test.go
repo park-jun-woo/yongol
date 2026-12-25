@@ -31,6 +31,15 @@ func TestCheckStyle(t *testing.T) {
 		t.Errorf("bad CLI: %v", diags)
 	}
 	off := writeTree(t, map[string]string{"manifest.yaml": offManifest, "shop/style.css": "@media x {}\n"})
+	mixed := writeTree(t, map[string]string{
+		"manifest.yaml":          strings.Replace(goodManifest, "backend:", "backend:\n  controller: [opencli, openapi]", 1),
+		"shop/api/openapi.yaml":  "openapi: 3.0.0\n",
+		"shop/style.css":         sheet,
+		"tools/api/opencli.yaml": "opencliVersion: 1.0.0-alpha.16\n",
+	})
+	if ds := checkStyle(mixed, true, checkOptions{}); !diagnostic.Generable(ds) || strings.Count(codesText(ds), style.CodeBuildSkipped) != 1 {
+		t.Errorf("only the HTTP app needs a sheet: %v", ds)
+	}
 	if diags := checkStyle(off, true, checkOptions{}); len(diags) != 0 {
 		t.Errorf("frontend off: %v", diags)
 	}

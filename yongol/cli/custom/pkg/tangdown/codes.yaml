@@ -28,6 +28,9 @@
     For OpenCLI and OpenAPI, place TANGDOWN documents anywhere under the app's
     services/ directory. Folder names need not match features. Keep Go
     implementations in pkg/ and ordinary Markdown outside services/.
+    The project check separately validates Korean policy.Subscription resources
+    embedded by a Go package from its subscriptions/*.md files. Only one
+    수신 case per file is permitted there.
   example:
     bad: |
       pkg/workflow/RunWorkflow.md

@@ -1,13 +1,31 @@
 # 용골 (Yongol)
 
-[![version](https://img.shields.io/badge/version-v1.2.1-blue)](https://github.com/park-jun-woo/yongol/releases)
+[![version](https://img.shields.io/badge/version-v1.2.2-blue)](https://github.com/park-jun-woo/yongol/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 용골은 애플리케이션의 기능, 외부 계약(OpenAPI, OpenCLI, AsyncAPI), 업무 흐름과 데이터 구조를 명세로 관리하고, 서로 맞는지 검사한 뒤 코드를 생성한다. 실행 명령은 `yongl`이다.
 
 이 저장소 자체가 용골로 만든 CLI 프로젝트다. 예를 들어 `check`가 받는 인자는 [OpenCLI 계약](yongol/cli/api/opencli.yaml)에, 수행할 작업은 [기능 목록](yongol/cli/features.yaml)에, 실행 순서와 실패 조건은 [Check.md](yongol/cli/services/project/Check.md)와 [Diagnostics.md](yongol/cli/services/project/Diagnostics.md)에 있다. 용골은 이 명세들로 자신의 Go 소스를 다시 생성한다.
 
-v1.0.2부터 모든 프로젝트에서 `metadata.version`이 필수다. 기존 명세의 `metadata`에 프로젝트의 실제 버전을 문자열로 추가한다. v1.0.1은 이 필드를 인식하지 못하므로 v1.2.1로 업데이트한다. v1.1.0부터 Go 엔진이 이 저장소에 들어 있다. 별도 저장소인 yongolcore는 v1.0.x에만 쓴다.
+v1.0.2부터 모든 프로젝트에서 `metadata.version`이 필수다. 기존 명세의 `metadata`에 프로젝트의 실제 버전을 문자열로 추가한다. v1.0.1은 이 필드를 인식하지 못하므로 v1.2.2로 업데이트한다. v1.1.0부터 Go 엔진이 이 저장소에 들어 있다. 별도 저장소인 yongolcore는 v1.0.x에만 쓴다.
+
+## v1.2.2에서 달라진 점
+
+- OpenAPI와 OpenCLI를 함께 사용하는 프로젝트에서 HTTP 앱에 STML 화면을 생성할 수 있다. CLI 전용 앱에는 화면과 스타일시트를 요구하지 않는다.
+- [통문 인가 대상 목록](yongol/cli/custom/pkg/openapi/GRAMMAR.md#통문-인가-대상-목록)을 생성하고, [구독 사안 원문](yongol/cli/custom/pkg/tangdown/GRAMMAR.md#구독-사안-원문)을 검증해 복사한다.
+- 새로 생성한 Go 서비스에 공통 운영 로그와 선택적인 OTLP 전송이 들어간다. 기존 앱은 원본 명세에서 다시 생성하고 빌드해야 적용된다.
+
+### 공통 운영 로그
+
+생성된 서버는 HTTP 요청과 WebSocket 연결·메시지 처리 결과를 표준 출력에 한 줄짜리 JSON으로 쓴다. 필드는 `timestamp`(UTC), `service`, `version`, `level`, `event`, `trace_id`, `operation`, `result`, `reason`, `duration_ms`다. 서비스 이름과 버전은 프로젝트의 metadata에서 가져온다. 요청 경로, 주소, 쿼리, 헤더 원문, 본문, 오류 문자열과 스택을 운영 로그에 담지 않는다. 명세에서 작업 이름을 찾지 못하면 `unknown`을 쓴다.
+
+통문 등 최초 진입점은 요청마다 추적 ID를 만든다. 서버 훅에서는 `internal/oplog.TraceID(r.Context())`로 읽는다. `backend.auth.type: tongmun`인 HTTP 서비스만 `X-Tongmun-Trace-Id` 헤더 하나를 받아들인다. 값은 소문자 16진수 32자리이며 0으로만 이뤄질 수 없다. 이 값은 인증 수단이 아니다. 서비스에 통문만 접근하도록 네트워크를 격리한다. 사용자 정의 OnHTTP가 라우터에 전달하지 않고 직접 끝낸 요청과 사용자 로그는 자동 수집 대상에서 빠진다.
+
+기본값은 외부 전송 끔이다. 수집하려면 프로세스를 실행하기 전에 `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`에 전체 URL을 지정한다. 예를 들어 같은 파드의 수집기는 `http://127.0.0.1:4318/v1/logs`로 연결한다. 경로는 정확히 `/v1/logs`다. HTTPS를 사용하고, HTTP는 루프백 주소와 localhost, Kubernetes의 `.svc`와 `.svc.cluster.local`로 끝나는 호스트에만 허용한다. URL 사용자 정보와 쿼리는 허용하지 않는다.
+
+- 일반 CLI는 표준 출력에 업무 결과만 남긴다. 전송을 켜면 선언한 명령 이름과 종료 상태를 포함한 처리 기록만 수집기로 보낸다. 인자와 옵션 값은 보내지 않는다.
+- OTLP/HTTP JSON 전송은 최대 1,024건을 대기시키고 128건 또는 1초마다 묶어 처리한다. 요청 제한은 5초다. 종료 시 1초간 전송을 기다리고 취소 후 최대 0.5초 더 기다린다.
+- 큐가 차거나 전송에 실패하면 재시도하지 않는다. 표준 오류에 30초마다, 그리고 정상 종료 시 사유별 유실 건수(`log_loss`의 `lost`)를 기록한다. 이 경고는 수집기로 보내지 않는다. 강제 종료나 네트워크 장애가 있어도 보존해야 하는 감사 기록은 별도로 관리한다.
 
 ## v1.2.1에서 달라진 점
 
@@ -38,7 +56,7 @@ v1.0.2부터 모든 프로젝트에서 `metadata.version`이 필수다. 기존 �
 
 ## 첫 프로젝트
 
-`yongl --version`이 `yongl version 1.2.1`을 출력하는지 확인한다. 처음 설치한다면 [소스에서 설치](#소스에서-설치)를 먼저 따른다.
+`yongl --version`이 `yongl version 1.2.2`을 출력하는지 확인한다. 처음 설치한다면 [소스에서 설치](#소스에서-설치)를 먼저 따른다.
 
 ```sh
 yongl init demo
@@ -53,6 +71,8 @@ yongl gen yongol artifacts
 `init`은 폴더 이름을 실행 파일과 Go 모듈 이름으로 쓴다. 영문 소문자로 시작하고 소문자·숫자·하이픈·밑줄만 사용한다. 인자가 없으면 현재 폴더에서 시작하며 기존 `yongol/`은 덮어쓰지 않는다.
 
 **생성에 성공할 조건을 충족하면 기존 출력 폴더를 지우고 새로 쓴다.** 직접 작성한 파일은 출력 폴더 밖에 둔다. 입력 폴더와 출력 폴더 이름은 명령 인자로 정한다.
+
+HTTP 백엔드를 생성하면 통문이 RoleMan에 인가를 요청할 때 쓰는 [OpenAPI 작업 목록](yongol/cli/custom/pkg/openapi/GRAMMAR.md#통문-인가-대상-목록)도 `artifacts/authz.json`에 쓴다. 이 파일은 접근 권한을 부여하지 않는다.
 
 ## Android와 iPhone 앱 생성
 
@@ -140,6 +160,8 @@ sha256sum "$trusted/demo.json"
 | `[openapi, asyncapi]` | 한 프로세스에서 도는 HTTP 서버와 WebSocket 서버 |
 | `opencli`를 넣은 목록(예: `[openapi, opencli, asyncapi]`) | CLI. 명령 하나의 업무가 `yongol/serve`의 `Run`을 불러 나머지 계약의 서버를 띄운다 |
 
+`backend.controller: [opencli, openapi]`와 `frontend: {enabled: true, lang: typescript, framework: react}`를 함께 쓰면 `yongl gen` 한 번으로 Go CLI·HTTP 서버와 React 화면을 생성한다. `metadata.logo`를 지정하고 OpenAPI 앱마다 `frontend/*.html`과 `style.css`를 둔다. 명령 전용 앱에는 화면 파일이 필요 없다. `YONGOL_TAILWIND_CLI`에 Tailwind v4 실행 파일을 지정해 검사한다. 화면은 `artifacts/frontend/<app>/`에 생성되며 별도로 빌드한다.
+
 `asyncapi`를 선언하지 않은 앱이 `ws`·`wss` 문서를 클라이언트로 쓰면 위 생성물에 메시지를 검증하고 부호화하는 클라이언트 코드(`internal/async`)를 더한다. 접속은 `custom/pkg`가 한다.
 
 WebSocket 서버는 `backend.ws.port`에 HTTP 서버와 따로 연다. `backend.http.tls`와 `backend.ws.tls`에는 인증서 파일의 경로를 담은 환경 변수의 이름을 적는다. TLS는 1.3 이상만 받는다. AsyncAPI의 메시지는 바깥과 주고받는 WebSocket 프레임이고, features의 `publish`·`topics`는 프로세스 안 메모리 큐다. 둘은 이어지지 않는다. 자세한 문법은 `yongl manifest grammar`와 `yongl asyncapi grammar`로 본다.
@@ -159,6 +181,8 @@ WebSocket 서버는 `backend.ws.port`에 HTTP 서버와 따로 연다. `backend.
 OpenCLI 템플릿을 `extends`로 상속할 때 `manifest.yaml`에 `metadata: {name: tsma, version: "0.8.0"}`을 지정하면 생성한 CLI의 `tsma --version`이 `0.8.0`을 표시한다. 모든 프로젝트가 `metadata.version`을 명시해야 한다. 생략하거나 공백만 쓰면 MFV-003으로 거부한다. 독립 OpenCLI, OpenAPI, AsyncAPI의 계약 버전은 각각 `info.version`에 둔다.
 
 어느 계약을 쓰든 사용자 Go 패키지를 `<app>/custom/pkg/`에 둔다. 가령 `cli/custom/pkg/dataset/`은 TANGDOWN에서 `consumer/pkg/dataset`으로 참조한다. `yongl gen yongol artifacts`를 실행하면 `artifacts/backend/pkg/dataset/`에 복사된다. Go 코드에서 다른 사용자 패키지를 가져올 때는 `<backend.module>/pkg/<패키지>`를 쓴다. 생성된 백엔드에서 `go test ./...`로 검증한다.
+
+다른 서비스에 전송할 [구독 사안 원문](yongol/cli/custom/pkg/tangdown/GRAMMAR.md#구독-사안-원문)은 `<app>/custom/pkg/<패키지>/subscriptions/*.md`에 두고 바로 위 Go 패키지에서 `//go:embed`로 지정한다. 전체 검사에서 원문을 검증하고 생성 시 바이트 그대로 복사한다. 앱의 업무·사안·시스템은 기존대로 `<app>/services/` 아래에 둔다.
 
 ## 검사와 진단
 

@@ -23,11 +23,15 @@ func checkStyle(path string, isDir bool, opt checkOptions) []diagnostic.Diagnost
 	if isFile(clean, manifestFile) {
 		specs, apps = clean, manifest.AppDirs(clean)
 	}
-	if !manifest.Resolve(specsManifest(specs)).Frontend {
+	eff := manifest.Resolve(specsManifest(specs))
+	if !eff.Frontend {
 		return nil
 	}
 	var diags []diagnostic.Diagnostic
 	for _, app := range apps {
+		if eff.Mixed() && !isFile(filepath.Join(specs, app), manifest.AppOpenAPI) {
+			continue
+		}
 		diags = append(diags, checkStyleSet(filepath.Join(specs, app), true, opt)...)
 	}
 	return diags

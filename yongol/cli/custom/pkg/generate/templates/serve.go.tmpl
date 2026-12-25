@@ -8,25 +8,22 @@
 package serve
 
 import (
+  "{{.Module}}/internal/oplog"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
-	"os"
-	"os/signal"
-{{- if or .WS .Tongmun (and .Auth (or .Auth.APIKey .Auth.OIDC .Auth.MFA))}}
-	"runtime/debug"
-{{- end}}
+	{{if .Auth}}"os"{{end}}
+ "os/signal"
+
 {{- if .WS}}
 	"sync"
 {{- end}}
 	"syscall"
 	"time"
 
-{{- if or .WS .Tongmun (and .Auth (or .Auth.APIKey .Auth.OIDC .Auth.MFA))}}
-	"github.com/gin-gonic/gin"
-{{- end}}
+"github.com/gin-gonic/gin"
 	"github.com/tangine/tangine/go/pkg/tangine"
 {{- if .Auth}}
 	"github.com/tangine/tangauth/go/pkg/auth"
@@ -88,12 +85,18 @@ func Run(ctx tangine.Context, _ tangine.Backing) error {
 	if handlers == nil {
 		return errors.New("serve: Init has not been called")
 	}
-	return run(tangine.GoContext(ctx), handlers)
+	if err:=run(tangine.GoContext(ctx),handlers); err!=nil {
+        var failure bootstrapError
+        if errors.As(err,&failure) {oplog.Startup(failure.stage)} else {oplog.Startup("server")}
+        if failure.stage=="api key" {return errNoLookup}
+        return errors.New("server startup_failed")
+    }
+    return nil
 }
 
 func run(command context.Context, server Handlers) (err error) {
 	defer recoverBootstrap(&err)
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
+	oplog.Server()
 {{- if .Auth}}
 
 {{template "auth" .}}
@@ -113,7 +116,7 @@ func run(command context.Context, server Handlers) (err error) {
 	failed := make(chan error, len(servers))
 	for _, srv := range servers {
 		go func() {
-			slog.Info("server starting", "addr", srv.Addr)
+			slog.Info("server starting", "yongol.generated", true)
 			if err := {{if .UsesTLS}}listen(srv){{else}}srv.ListenAndServe(){{end}}; err != nil && !errors.Is(err, http.ErrServerClosed) {
 				failed <- fmt.Errorf("server %s: %w", srv.Addr, err)
 			}
@@ -133,7 +136,7 @@ func run(command context.Context, server Handlers) (err error) {
 	for _, srv := range servers {
 		closing.Go(func() {
 			if err := srv.Shutdown(deadline); err != nil {
-				slog.Error("server shutdown", "addr", srv.Addr, "err", err)
+				slog.Error("server shutdown", "yongol.generated", true)
 			}
 		})
 	}
@@ -144,12 +147,14 @@ func run(command context.Context, server Handlers) (err error) {
 {{- else}}
 	for _, srv := range servers {
 		if err := srv.Shutdown(deadline); err != nil {
-			slog.Error("server shutdown", "addr", srv.Addr, "err", err)
+			slog.Error("server shutdown", "yongol.generated", true)
 		}
 	}
 {{- end}}
 	return err
 }
+
+var errNoLookup = errors.New("server startup_failed: missing apikey.Lookup")
 
 // bootstrapError is a failure before the servers listen.
 type bootstrapError struct {
@@ -163,18 +168,17 @@ func fail(stage string, err error) {
 	panic(bootstrapError{stage, err})
 }
 
+func (b bootstrapError) Error() string {return "server startup_failed"}
+
 func recoverBootstrap(err *error) {
 	switch p := recover().(type) {
 	case nil:
 	case bootstrapError:
-		*err = fmt.Errorf("serve: %s: %w", p.stage, p.err)
+        *err = p
 	default:
 		panic(p)
 	}
 }
 
 {{template "duration" .}}
-{{- if or .WS .Tongmun (and .Auth (or .Auth.APIKey .Auth.OIDC .Auth.MFA))}}
-
 {{template "recovery" .}}
-{{- end}}

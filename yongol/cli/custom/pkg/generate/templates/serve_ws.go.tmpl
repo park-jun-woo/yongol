@@ -3,6 +3,7 @@
 package serve
 
 import (
+  "{{.Module}}/internal/oplog"
 	"context"
 	"crypto/sha256"
 {{- if .WS.TLS}}
@@ -11,12 +12,11 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-{{- if .UsesTLS}}
-	"log"
+
+{{- if .Auth}}
+ "log/slog"
 {{- end}}
-{{- if or .Auth .UsesTLS}}
-	"log/slog"
-{{- end}}
+
 {{- if .WS.TLS}}
 	"net"
 {{- end}}
@@ -25,7 +25,7 @@ import (
 	"os"
 	"strconv"
 {{- end}}
-{{- if or .UsesTLS (not .Apps)}}
+{{- if not .Apps}}
 	"strings"
 {{- end}}
 	"time"
@@ -40,6 +40,7 @@ import (
 	"{{.Module}}/internal/middleware"
 {{- end}}
 )
+
 
 // frameLimit is the largest frame a connection takes (manifest
 // backend.http.body_limit).
@@ -97,27 +98,10 @@ func listeners(server Handlers) []*http.Server {
 	if len(servers) == 0 {
 		fail("listen", errors.New("every server is closed"))
 	}
-{{- if .UsesTLS}}
-	for _, srv := range servers {
-		srv.ErrorLog = log.New(serverLog{}, "", 0)
-	}
-{{- end}}
-	return servers
+ return servers
 }
 
-{{if .UsesTLS}}// serverLog takes what net/http logs. A client that connects and leaves
-// before TLS begins, as a health check of the port does, is no news.
-type serverLog struct{}
-
-func (serverLog) Write(line []byte) (int, error) {
-	text := strings.TrimSpace(string(line))
-	if !strings.HasPrefix(text, "http: TLS handshake error") || !strings.HasSuffix(text, ": EOF") {
-		slog.Warn(text)
-	}
-	return len(line), nil
-}
-
-{{end}}// wsServer builds the WebSocket server: a route per channel, the app's
+// wsServer builds the WebSocket server: a route per channel, the app's
 // route prefix before the channel address. A WebSocket connection starts
 // as an HTTP/1.1 request, so HTTP/2 is off.
 func wsServer(server Handlers, l *Listener) *http.Server {
@@ -130,13 +114,14 @@ func wsServer(server Handlers, l *Listener) *http.Server {
 		fail("listen ws", errors.New("without TLS there is no client certificate, and no OnUpgrade to decide in its place"))
 	}
 	if l.Plain {
-		slog.Warn("ws: without TLS a connection is open without authentication unless OnUpgrade refuses it", "app", {{printf "%q" $a.Pkg}}, "addr", l.Addr)
+		oplog.Plaintext()
 	}
 {{- end}}{{end}}
 {{- end}}
-	r := gin.New()
+	gin.SetMode(gin.ReleaseMode)
+ r := gin.New()
 	r.RedirectTrailingSlash = false // no client follows a redirect to its channel
-	r.Use(gin.Logger(), recovery())
+	r.Use(observe("ws"), recovery())
 	if err := r.SetTrustedProxies(envList("BACKEND_HTTP_TRUSTED_PROXIES", {{.TrustedProxies}})); err != nil {
 		fail("trusted_proxies", err)
 	}
@@ -175,7 +160,7 @@ func wsServer(server Handlers, l *Listener) *http.Server {
 	protocols := new(http.Protocols)
 	protocols.SetHTTP1(true)
 	srv := &http.Server{
-		Addr: l.Addr, Handler: r, Protocols: protocols, MaxHeaderBytes: {{.Policy.Header}},
+		Addr: l.Addr, Handler: r, ErrorLog: oplog.ServerErrors(), Protocols: protocols, MaxHeaderBytes: {{.Policy.Header}},
 		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 2 * time.Minute, IdleTimeout: 90 * time.Second,
 		WriteTimeout: 30 * time.Second, // of an answer that is no connection; an upgrade ends all four
 	}
@@ -210,7 +195,8 @@ type socket struct {
 // serve answers a connection request: it authenticates it, once and before
 // the upgrade, and hands the connection to the hub until it closes.
 func (s socket) serve(c *gin.Context) {
-	client := map[string]any{"ip": c.ClientIP(), "user-agent": c.Request.UserAgent()}
+	c.Set("yongol.operation","connect")
+ client := map[string]any{"ip": c.ClientIP(), "user-agent": c.Request.UserAgent()}
 	claim, status := s.admit(c.Request, certFacts(c.Request, client) || s.plain)
 	switch status {
 	case http.StatusOK:
@@ -244,7 +230,7 @@ func (s socket) admit(r *http.Request, certified bool) (map[string]any, int) {
 	if s.bearer {
 		var err error
 		if claim, signed, err = middleware.Bearer(r, s.operations...); err != nil {
-			slog.Error("ws: session check", "err", err)
+			slog.Error("ws: session check", "yongol.generated", true)
 			return nil, http.StatusServiceUnavailable
 		}
 	}
@@ -264,7 +250,7 @@ func (s socket) admitKey(r *http.Request, header string) (claim map[string]any, 
 	claim, presented, valid, err := middleware.APIKey(r, header)
 	switch {
 	case err != nil:
-		slog.Error("ws: API key", "err", err)
+		slog.Error("ws: API key", "yongol.generated", true)
 		return nil, presented, http.StatusServiceUnavailable
 	case !valid:
 		return nil, presented, http.StatusUnauthorized
@@ -292,12 +278,21 @@ func certFacts(r *http.Request, client map[string]any) bool {
 }
 
 // handle runs the operation of one message.
-func (s socket) handle(ctx context.Context, call async.Call) (map[string]any, error) {
+func (s socket) handle(ctx context.Context, call async.Call) (out map[string]any, err error) {
 	run, ok := s.handlers[call.Operation]
 	if !ok {
 		return nil, fmt.Errorf("serve: no operation %s on %s", call.Operation, s.address)
 	}
-	return run(ctx, call)
+	start := time.Now()
+    out,err=run(ctx,call)
+    status:=http.StatusOK
+    if err!=nil {
+        status=http.StatusInternalServerError
+        var refusal *async.Refusal
+        if errors.As(err,&refusal) && refusal!=nil && refusal.Status>=400 && refusal.Status<600 {status=refusal.Status}
+    }
+    oplog.Request(ctx,"ws_message",call.Operation,status,start)
+    return out,err
 }
 {{- if not .Apps}}
 

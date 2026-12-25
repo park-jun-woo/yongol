@@ -1,5 +1,5 @@
 //ff:func feature=orchestrator type=parser control=iteration dimension=1
-//ff:what misplacedTangdown — pkg 아래의 TANGDOWN 명세를 찾아 services로 이동하도록 안내한다
+//ff:what misplacedTangdown — 내장 구독 원문을 검사하고 그 외의 TANGDOWN 명세는 services로 이동하도록 안내한다
 package yongol
 
 import (
@@ -64,10 +64,15 @@ func misplacedTangdown(specs string) []diagnostic.Diagnostic {
 					fence = line[:len(line)-len(strings.TrimLeft(line, line[:1]))]
 					continue
 				}
-				if strings.HasPrefix(line, "## tangdown:") {
-					ds = append(ds, diagnostic.Diagnostic{Pos: diagnostic.Pos{File: path, Line: i + 1, Col: 1}, Phase: diagnostic.PhaseParse, Level: diagnostic.LevelCheck, Code: tangdown.CodeLayout, Message: "TANGDOWN specification outside app services/", Advice: "Move this document under <app>/services/."})
-					break
+				if !strings.HasPrefix(line, "## tangdown:") {
+					continue
 				}
+				if isSpecs && embeddedSubscription(root, path) {
+					ds = append(ds, checkSubscriptionResource(path, data)...)
+				} else {
+					ds = append(ds, diagnostic.Diagnostic{Pos: diagnostic.Pos{File: path, Line: i + 1, Col: 1}, Phase: diagnostic.PhaseParse, Level: diagnostic.LevelCheck, Code: tangdown.CodeLayout, Message: "TANGDOWN specification outside app services/", Advice: "Move this document under <app>/services/."})
+				}
+				break
 			}
 			return nil
 		})

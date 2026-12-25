@@ -50,7 +50,7 @@ func Tx(ctx context.Context, fn func(context.Context) error) error {
 	}
 	defer func() {
 		if err := tx.Rollback(ctx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
-			slog.Warn("rollback failed", "err", err)
+			slog.Warn("rollback failed", "yongol.generated", true)
 		}
 	}()
 {{- if .WS}}

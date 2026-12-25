@@ -72,6 +72,11 @@ func generateBackend(fs *yongol.Fullstack, backend string) error {
 		}
 		return mergeCustomModules(fs, backend)
 	}
+	for _, name := range []string{"oplog.go", "logtransport.go"} {
+		if err := renderTemplate(name+".tmpl", filepath.Join(backend, "internal", "oplog", name), m.Metadata); err != nil {
+			return err
+		}
+	}
 	if err := mod(false); err != nil {
 		return err
 	}
@@ -106,5 +111,11 @@ func generateBackend(fs *yongol.Fullstack, backend string) error {
 	if err := generateEntries(backend, module, m, eff, apps, db); err != nil {
 		return err
 	}
-	return mod(needsTangdown)
+	if err := mod(needsTangdown); err != nil {
+		return err
+	}
+	if api {
+		return generateAuthz(filepath.Dir(backend), m.Metadata.Name, httpApps(apps))
+	}
+	return nil
 }

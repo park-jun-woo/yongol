@@ -314,7 +314,7 @@ func unseal(cookie string) (login, error) {
 
 // refused ends a sign-in. The caller learns nothing but the 401.
 func refused(reason string) error {
-	slog.Warn("oidc: sign-in refused", "reason", reason)
+	slog.Warn("oidc: sign-in refused", "yongol.generated", true, "reason", reason)
 	return &tangineerrors.ServiceError{Code: "unauthorized", Message: "Sign-in failed"}
 }
 

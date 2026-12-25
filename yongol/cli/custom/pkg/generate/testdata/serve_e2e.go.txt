@@ -180,8 +180,8 @@ func fails(t *testing.T, args []string, want string, env ...string) {
 	go func() { done <- p.Wait() }()
 	select {
 	case err := <-done:
-		if err == nil || !strings.Contains(p.log.String(), want) {
-			t.Errorf("want a failure with %q, got %v\n%s", want, err, p.log.String())
+		if err == nil || !strings.Contains(p.log.String(), "startup_failed") || strings.Contains(p.log.String(), want) {
+			t.Errorf("want startup_failed without %q, got %v\n%s", want, err, p.log.String())
 		}
 	case <-time.After(10 * time.Second):
 		p.Process.Kill()

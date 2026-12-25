@@ -8,6 +8,37 @@
 - `yongl check`는 여기에 명령·API·메시지·features·모델·사용자 함수 등 다른 명세와의 연결을 대조한다. 명세에 선언한 진입점은 구현해야 한다. 내부 업무를 모두 외부 진입점으로 등록할 필요는 없다.
 - `yongl gen`은 서비스 폴더별로 패키지를 생성한다. 다른 Go 패키지에서 제공하는 함수는 해당 패키지에서 접근 가능해야 한다.
 
+## 구독 사안 원문
+
+메시지 수신자가 등록할 구독 지침은 각 파일이 독립된 한국어 문서다. 예를 들어 `cli/custom/pkg/home/subscriptions/decision.md`에 다음과 같이 작성한다.
+
+```markdown
+## tangdown:주제
+- 이 문서는 `policy` 의 `Subscription` 이다
+## tangdown:참조
+- `비교` 는 `tangstd/expression` 에서 참조한다
+## tangdown:규칙
+- `결정 요청` 은 {value: 맥락["payload"]["type"], target: "decision_required"} 을 기준으로 하는 `비교`.`Equals` 쓰는 규칙이다
+## tangdown:사안
+- `수신` 의 경우에
+  1. `결정 요청` 은 일반 규칙이다
+```
+
+바로 위 `home` 패키지에서 원문을 내장한다.
+
+```go
+package home
+
+import _ "embed"
+
+//go:embed subscriptions/decision.md
+var decisionRule string
+```
+
+- 프로젝트 전체를 대상으로 `yongl check yongol`을 실행한다. 서비스 전용 검사인 `yongl tangdown check`의 입력 경로는 그대로다.
+- 파일마다 `policy.Subscription`에 `수신` 사안 하나와 `비교`로 참조하는 `tangstd/expression`의 `Equals`, `IsTrue`, `HasKey` 규칙만 허용한다. 업무·시스템과 일반 서비스 문서는 여기에 둘 수 없다. 등록 시 메시지 서버가 인자, 크기, 권한 등 전달 계약을 추가로 확인한다.
+- `yongl gen yongol artifacts`는 원문을 `artifacts/backend/pkg/home/subscriptions/decision.md`에 그대로 복사한다. 앱의 서비스 코드로 컴파일하지 않는다.
+
 ## 내장 참조
 
 | 경로 | 함수 | 쓸 수 있는 프로젝트 |

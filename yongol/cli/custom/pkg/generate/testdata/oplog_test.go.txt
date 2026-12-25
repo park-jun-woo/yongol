@@ -1,0 +1,77 @@
+package oplog
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+)
+
+func TestTrust(t *testing.T) {
+	const id = "1234567890abcdef1234567890abcdef"
+	for _, tc := range []struct {
+		trust, match bool
+		values       []string
+	}{
+		{true, true, []string{id}}, {false, false, []string{id}}, {true, false, []string{id, id}}, {true, false, []string{"00000000000000000000000000000000"}}, {true, false, []string{"not-an-id"}},
+	} {
+		r := httptest.NewRequest("GET", "/", nil)
+		for _, v := range tc.values {
+			r.Header.Add("X-Tongmun-Trace-Id", v)
+		}
+		r = Begin(r, tc.trust)
+		got := TraceID(r.Context())
+		if !validTraceID(got) || (got == id) != tc.match || TraceID(Begin(r, false).Context()) != got {
+			t.Fatal(got)
+		}
+	}
+}
+func TestExport(t *testing.T) {
+	for _, raw := range []string{"http://external.example/v1/logs", "https://user:pass@external.example/v1/logs", "https://example.org/v1/logs?token=foo"} {
+		if endpointAllowed(raw) {
+			t.Fatal(raw)
+		}
+	}
+	t.Setenv(endpointEnv, "")
+	if openTransport() != nil {
+		t.Fatal("default exporter enabled")
+	}
+	saved := activeTransport
+	defer func() { activeTransport = saved }()
+	received := make(chan logExport, 1)
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var e logExport
+		if r.Method != "POST" || r.URL.Path != "/v1/logs" || json.NewDecoder(r.Body).Decode(&e) != nil {
+			t.Error("bad export")
+		}
+		received <- e
+		w.Write([]byte("{}"))
+	}))
+	defer s.Close()
+	t.Setenv(endpointEnv, s.URL+"/v1/logs")
+	tr := openTransport()
+	activeTransport = func() *logTransport { return tr }
+	Command("tool", 1, time.Now())
+	Flush()
+	select {
+	case e := <-received:
+		got := e.ResourceLogs[0].ScopeLogs[0].LogRecords[0]
+		if !validTraceID(got.TraceID) || len(got.Attributes) != 10 || *got.Body.StringValue != "cli" || got.Attributes[9].Value.IntValue == nil || got.SeverityText != "ERROR" {
+			t.Fatalf("%#v", got)
+		}
+	default:
+		t.Fatal("lost command")
+	}
+	closed := &logTransport{endpoint: s.URL + "/v1/logs", queue: make(chan record, 1), ctx: context.Background()}
+	activeTransport = func() *logTransport { return closed }
+	dispatch(record{})
+	dispatch(record{})
+	if closed.losses[lossQueueFull].Load() != 1 {
+		t.Fatal("missing loss")
+	}
+	if n, err := rejectedRecords([]byte(`{"partialSuccess":{"rejectedLogRecords":"2"}}`)); n != 2 || err != nil {
+		t.Fatal(n, err)
+	}
+}
