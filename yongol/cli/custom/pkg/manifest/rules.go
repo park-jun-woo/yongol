@@ -103,6 +103,7 @@ var rules = withCodeMeta([]rule{
 	{ID: CodeMFV070, Detect: md13DomainsUnique},
 	{ID: CodeMFV074, Detect: md14AppRoles},
 	{ID: CodeMFV077, Detect: md15ContractMissing},
+	{ID: CodeMFV087, Detect: md16Mobile},
 
 	{ID: CodeMFV071, Detect: mro01RolesMissing},
 	{ID: CodeMFV072, Detect: mro02RoleEntry},

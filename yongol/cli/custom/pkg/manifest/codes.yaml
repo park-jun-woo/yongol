@@ -1389,6 +1389,20 @@
   invariant: I-AUTH
   why: "단순: 블록이 있는지와 선언한 계약을 본다"
   basis: "받을 서버가 없는 로그인 설정은 동작하지 않는데 조용히 통과하면 켜진 줄 안다"
+- code: MFV-087
+  summary: "manifest.yaml <app>.mobile is empty, or its targets, application_id or origin is missing or not usable"
+  explain: "<app>.mobile selects the phone apps generated for the app, and all three keys are required. targets lists android, ios or both, each once. application_id is a reverse domain name: two or more parts joined by dots, each a lower-case letter followed by a-z and 0-9, none a reserved word of Java, Kotlin or Swift. origin is https://host or https://host:port without a user, path, trailing slash, query or fragment; the message does not repeat it. Without the mobile key no phone app is generated."
+  example:
+    bad: |
+      phone:
+        mobile: {targets: [], application_id: phone, origin: "http://gateway.example/api"}
+    good: |
+      phone:
+        mobile: {targets: [android, ios], application_id: com.example.phone, origin: "https://gateway.example"}
+  fix: "Write all three keys in the forms above, or remove the mobile key."
+  invariant: I-APP
+  why: "단순: 블록 하나의 빠진 키와 값의 꼴을 본다"
+  basis: "app마다 고르는 모바일 앱(사용자 승인 2026-12-25). 빠진 값에 기본값을 두면 다른 앱 식별자나 서버로 조용히 빌드된다"
 - code: MFL-001
   summary: "manifest.yaml backend.auth.claims declares no ID claim (2FA and audit logs read the user key from ID)"
   legacy: "MF-A13"

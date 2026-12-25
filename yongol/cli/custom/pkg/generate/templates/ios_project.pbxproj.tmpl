@@ -1,0 +1,243 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+{{- range .Sources}}
+		{{$.Object "build" .}} = {isa = PBXBuildFile; fileRef = {{$.Object "file" .}}; };
+{{- end}}
+{{- range .Custom}}
+		{{$.Object "custom build" .}} = {isa = PBXBuildFile; fileRef = {{$.Object "custom file" .}}; };
+{{- end}}
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		{{.Object "product" ""}} = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = {{.Quote (print .Name ".app")}}; sourceTree = BUILT_PRODUCTS_DIR; };
+{{- range .Sources}}
+		{{$.Object "file" .}} = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = {{$.Quote .}}; sourceTree = "<group>"; };
+{{- end}}
+{{- range .Custom}}
+		{{$.Object "custom file" .}} = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = {{$.Quote .}}; sourceTree = "<group>"; };
+{{- end}}
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		{{.Object "frameworks" ""}} = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		{{.Object "group" "main"}} = {
+			isa = PBXGroup;
+			children = (
+				{{.Object "group" "App"}},
+{{- if .Custom}}
+				{{.Object "group" "custom"}},
+{{- end}}
+				{{.Object "group" "Products"}},
+			);
+			sourceTree = "<group>";
+		};
+		{{.Object "group" "App"}} = {
+			isa = PBXGroup;
+			children = (
+{{- range .Sources}}
+				{{$.Object "file" .}},
+{{- end}}
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+{{- if .Custom}}
+		{{.Object "group" "custom"}} = {
+			isa = PBXGroup;
+			children = (
+{{- range .Custom}}
+				{{$.Object "custom file" .}},
+{{- end}}
+			);
+			path = custom;
+			sourceTree = "<group>";
+		};
+{{- end}}
+		{{.Object "group" "Products"}} = {
+			isa = PBXGroup;
+			children = (
+				{{.Object "product" ""}},
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		{{.Object "target" ""}} = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = {{.Object "configurations" "target"}};
+			buildPhases = (
+				{{.Object "sources" ""}},
+				{{.Object "frameworks" ""}},
+				{{.Object "resources" ""}},
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = {{.Quote .Name}};
+			productName = {{.Quote .Name}};
+			productReference = {{.Object "product" ""}};
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		{{.Object "project" ""}} = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+			};
+			buildConfigurationList = {{.Object "configurations" "project"}};
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = {{.Object "group" "main"}};
+			productRefGroup = {{.Object "group" "Products"}};
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				{{.Object "target" ""}},
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		{{.Object "resources" ""}} = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		{{.Object "sources" ""}} = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+{{- range .Sources}}
+				{{$.Object "build" .}},
+{{- end}}
+{{- range .Custom}}
+				{{$.Object "custom build" .}},
+{{- end}}
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		{{.Object "project configuration" "Debug"}} = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		{{.Object "project configuration" "Release"}} = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+{{- define "ios-target-settings"}}
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = {{.Quote .Name}};
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = {{.Quote .Marketing}};
+				PRODUCT_BUNDLE_IDENTIFIER = {{.Quote .ApplicationID}};
+				PRODUCT_MODULE_NAME = YongolMobileApp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+{{- end}}
+		{{.Object "target configuration" "Debug"}} = {
+			isa = XCBuildConfiguration;
+{{- template "ios-target-settings" .}}
+			name = Debug;
+		};
+		{{.Object "target configuration" "Release"}} = {
+			isa = XCBuildConfiguration;
+{{- template "ios-target-settings" .}}
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		{{.Object "configurations" "project"}} = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				{{.Object "project configuration" "Debug"}},
+				{{.Object "project configuration" "Release"}},
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		{{.Object "configurations" "target"}} = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				{{.Object "target configuration" "Debug"}},
+				{{.Object "target configuration" "Release"}},
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = {{.Object "project" ""}};
+}

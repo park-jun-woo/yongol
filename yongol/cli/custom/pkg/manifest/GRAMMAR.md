@@ -661,12 +661,48 @@ app 폴더 이름과 같은 루트 키에 그 app만 덮어쓸 값을 적는다.
 | `cors` | CORS 맵 | 비우면 `backend.cors`를 물려받는다 |
 | `domains` | 호스트 이름 목록 | 이 app이 응답하는 호스트 이름들(예 `[admin.example.com]`). 안 쓰면 호스트를 가리지 않는다. 적으면 하나 이상(빈 목록 MFV-069), 값마다 소문자 호스트 이름(점으로 나눈 라벨, 라벨은 `a-z`·`0-9`·안쪽 `-`로 1..63자, 전체 253자 이하. 스킴·포트·경로·와일드카드·대문자는 MFV-069). 같은 호스트를 두 번(한 app 안이나 두 app에) 적으면 MFV-070 |
 | `roles` | 역할 id 목록 | 이 app에 들어올 수 있는 역할(루트 `roles`의 id나 예약 역할). 안 쓰면 제한 없음. 적으면 하나 이상, 중복 없이, 모두 아는 역할(MFV-074) |
+| `mobile` | 맵 | 해당 app의 OpenAPI·AsyncAPI로 생성할 모바일 앱과 접속 주소(MFV-087). 생략하면 모바일 프로젝트를 만들지 않는다 |
 
 - 생성 백엔드는 app마다 라우트 그룹 하나(`route_prefix`)를 만들고, `domains`를 적은 app의 그룹은 요청 Host(포트를 뗀 이름)가 목록에 있을 때만 응답한다(아니면 404). `roles`를 적은 app의 그룹은 인증된 요청의 역할(`Role` 또는 `Roles` 클레임, 여럿이면 하나만 맞아도 된다)이 목록에 없으면 403이다. 인증이 필요 없는 op(guest)는 영향을 받지 않는다. 로그인 때 역할이 맞지 않는 토큰을 거절하지는 않는다.
 - 생성기는 아직 app별 `auth_mode`·`cors`로 따로 만들지 않는다. 인증 전송 방식과 CORS 미들웨어는 `backend.auth.mode`·`backend.cors` 하나로 만든다. app 값은 검사(MFV-022 등)에만 쓰인다.
 - `domains`로 CORS `allow_origins`를 저절로 만들지 않는다. CORS는 `cors`에 따로 적는다.
 - 블록 안에 예전 키 `openapi`, `frontend`, `style`을 쓰면 MFP-003이다(고정 위치 `<app>/api/openapi.yaml`, `<app>/frontend/`, `<app>/style.css`).
 - 예전 루트 키 `domains:`(도메인 블록)는 없어졌다. 쓰면 MFP-003이고 app 폴더로 옮기라는 안내가 붙는다.
+
+### 모바일 앱 선택
+
+기존 app 이름이 `phone`이면 manifest의 그 블록 안에 적는다. `frontend.enabled`는 웹 화면 생성 여부만 정한다.
+
+```yaml
+phone:
+  mobile:
+    targets: [android, ios]
+    application_id: com.example.phone
+    origin: https://gateway.example
+```
+
+- `targets`에는 `android`, `ios` 중 하나 이상을 중복 없이 넣는다.
+- `application_id`는 Android 패키지와 iOS 번들에 쓸 역도메인 식별자다. 점으로 나눈 부분이 둘 이상이고 각 부분은 영문 소문자로 시작하며 나머지도 영문 소문자와 숫자만 쓴다. Java·Kotlin·Swift 예약어는 쓰지 않는다.
+- `origin`은 `https://호스트` 또는 `https://호스트:포트`다. 소문자 도메인이나 IP 주소를 쓴다. IPv6 주소는 대괄호로 감싼다. 사용자 정보·끝 슬래시·경로·쿼리·프래그먼트를 넣지 않는다. HTTP 작업의 경로는 `route_prefix`와 OpenAPI에서, WSS 경로는 AsyncAPI 채널에서 가져온다.
+- `yongl gen`은 선택에 따라 `ARTS/android/phone`, `ARTS/ios/phone`에 프로젝트를 만든다. 사용자가 쓴 Kotlin 파일은 `phone/custom/android/`, Swift 파일은 `phone/custom/ios/`에 둔다. 두 원본 디렉터리는 명세 폴더 안에 둔다. 각 플랫폼의 `custom/`으로 복사한 파일은 다시 생성할 때 덮어쓴다.
+
+#### 앱의 시작 화면
+
+모바일 원본에 시작 화면이 없으면 기본 화면을 사용한다. 다음 파일을 정확히 해당 플랫폼 원본 폴더 바로 아래 두면 생성한 앱이 그 화면으로 시작한다. 하위 폴더의 동명 파일은 시작 화면을 바꾸지 않는다.
+
+| 원본 파일 | 선언 |
+|---|---|
+| `<app>/custom/android/YongolApp.kt` | `package yongol.app`에 Compose의 `@Composable fun YongolApp()` |
+| `<app>/custom/ios/YongolApp.swift` | SwiftUI의 `struct YongolApp: View` |
+
+사용자 코드에서는 생성된 HTTPS·WSS 클라이언트를 호출할 수 있다. 기기 인증서 선택, 로그인 인계, 수신자와 회신 식별자 처리, 실패한 전송의 재시도는 앱의 업무에 맞게 구현한다. 웹 화면에 기기 인증 정보를 넘기지 않는다.
+
+#### 지원하는 계약
+
+- HTTPS 작업은 `operationId`로 고른다. 경로·쿼리·헤더의 단일 문자열, 정수, 수, 불 값을 사용한다. 본문은 선언한 형식의 바이트로 전송한다. 형식이 여럿이면 `application/json`을 먼저 선택한다. 응답은 상태별로 본문 형식을 하나만 선언한다. 공개 작업과 Bearer 인증 작업을 지원한다. 위임 인증용 서버 헤더를 사용자의 신원으로 만들지 않는다.
+- 필수 쿠키 매개변수, 필수 객체·배열 매개변수, 필수 멀티파트 요청처럼 모바일 클라이언트가 표현할 수 없는 필수 계약은 생성 오류다. 지원하지 않는 선택 매개변수나 선택 본문은 생성에서 빠진다.
+- WebSocket 계약은 `wss`만 지원한다. 서버 명세의 수신 작업은 모바일에서 송신이고 송신 작업은 수신이다. 클라이언트 명세의 방향은 유지한다. 메시지와 회신 이름을 사용하되 회신의 업무 식별자와 재전송 기준은 앱이 정한다.
+- HTTPS와 WSS는 같은 호스트와 포트를 쓴다. 서버가 다른 포트에서 받는다면 모바일 앱이 접속할 한 주소에서 두 경로를 처리할 수 있어야 한다. `X509` 채널은 기기 인증서가 없으면 연결하지 않는다. 생성물에는 기기 인증서나 토큰을 넣지 않는다.
 
 ## 내장 백엔드와 그 밖
 

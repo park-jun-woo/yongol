@@ -1,5 +1,5 @@
 //ff:func feature=generate type=generator control=sequence
-//ff:what Generate — 사용자 코드 복사 후 선언한 계약에 맞춰 Cobra 명령과 Gin 백엔드·웹 산출물을 생성한다
+//ff:what Generate — 사용자 코드 복사 후 선언한 계약에 맞춰 Cobra 명령과 Gin 백엔드·웹·모바일 산출물을 생성한다
 package generate
 
 import (
@@ -19,7 +19,10 @@ import (
 // mirrored to <arts>/tests/<app>, the React app of every app with a site in
 // <arts>/frontend/<app> (generateFrontend) and, when the manifest names a
 // backend module, the one Go gin backend with a route group per app in
-// <arts>/backend (generateBackend). It overwrites and never removes; yongl
+// <arts>/backend (generateBackend). An app whose manifest block declares
+// mobile gets a project per target in <arts>/android/<app> and
+// <arts>/ios/<app> (generateMobile); a contract they cannot honour is an
+// error before the first file is written. It overwrites and never removes; yongl
 // gen removes ARTS before calling it (clearArts), so the tangdown generator
 // never sees a half-written backend. fs must have passed yongl check.
 func Generate(fs *yongol.Fullstack, arts string) error {
@@ -29,6 +32,10 @@ func Generate(fs *yongol.Fullstack, arts string) error {
 	eff := manifest.Resolve(&manifest.Manifest{})
 	if fs.Manifest != nil && fs.Manifest.Manifest != nil {
 		eff = manifest.Resolve(fs.Manifest.Manifest)
+	}
+	mobiles, err := mobileOutputs(fs, eff)
+	if err != nil {
+		return err
 	}
 	backend := filepath.Join(arts, "backend")
 	if err := copyTree(filepath.Join(fs.SpecsDir, "internal"), filepath.Join(backend, "internal")); err != nil {
@@ -41,6 +48,9 @@ func Generate(fs *yongol.Fullstack, arts string) error {
 		if err := generateFrontend(fs, arts); err != nil {
 			return err
 		}
+	}
+	if err := generateMobile(mobiles, arts); err != nil {
+		return err
 	}
 	if fs.Manifest == nil || fs.Manifest.Manifest == nil || fs.Manifest.Manifest.Backend.Module == "" {
 		return nil

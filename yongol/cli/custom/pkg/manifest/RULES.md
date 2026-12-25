@@ -13,7 +13,7 @@
 | 불변식 | 내용 |
 |---|---|
 | I-DOC | 문서가 `yongol/v1` `Project` 문서이고 생성 대상(백엔드 모듈·언어), TANGDOWN 문서의 표면 언어(`backend.tangdown`), 브랜드 자산(표시 이름, 로고, 브랜드 이미지 폴더)과 features 카탈로그 위치를 정한다. 프런트엔드가 켜졌으면 로고가 있고, 브랜드 이미지 파일은 이름이 정한 형식·크기다 |
-| I-AUTH | 인증 경계가 선다: jwt 인증 블록, 서명 키는 환경 변수, 사용자 테이블, 클레임이 생성 가능한 꼴이다 |
+| I-AUTH | 인증 경계가 선다: jwt면 서명 키는 환경 변수이고 사용자 테이블과 클레임이 생성 가능한 꼴이다. tongmun이면 토큰 설정이 없다 |
 | I-TOKEN | 토큰 종류(access / refresh / mfa_pending / mfa_setup)마다 수명이 서버가 읽을 수 있는 값이다 |
 | I-CSRF | 쿠키로 인증되는 전송 방식에는 CSRF 방어가 있다 |
 | I-ABUSE | 인증 끝점에 무차별 대입 방어(rate limit)가 실제로 걸린다 |
@@ -35,7 +35,7 @@
 
 ## TANGDOWN 판정과 진단 경로
 
-활성 검사 85개의 사안은 용골 저장소의 `yongol/cli/services/manifest/` 아래에 둔다. `ManifestRelations.md`가 8개 면제 사유와 20개 면제 간선, 8개 우선순위 간선을 정한다. `MFV055.md`는 `MFV-054`의 경로 판정을 재사용하고, `BrandReadable` 사안으로 이미지 읽기 여부도 정한다. 예를 들어 `MFV-022`는 `MFV022.md`에서 CSRF가 명시적으로 꺼졌는지 판정한다. Go는 원문과 기본값을 반영한 설정에서 관측값을 가져와 생성된 사안에 넘기고 진단 위치와 메시지를 붙인다. 유효성을 질문하는 사안은 음수일 때 진단한다. 나머지는 양수일 때 진단한다.
+활성 검사 85개의 사안은 용골 저장소의 `yongol/cli/services/manifest/` 아래에 둔다. `ManifestRelations.md`가 9개 면제 사유와 24개 면제 간선, 8개 우선순위 간선을 정한다. `MFV055.md`는 `MFV-054`의 경로 판정을 재사용하고, `BrandReadable` 사안으로 이미지 읽기 여부도 정한다. 예를 들어 `MFV-022`는 `MFV022.md`에서 CSRF가 명시적으로 꺼졌는지 판정한다. Go는 원문과 기본값을 반영한 설정에서 관측값을 가져와 생성된 사안에 넘기고 진단 위치와 메시지를 붙인다. 유효성을 질문하는 사안은 음수일 때 진단한다. 나머지는 양수일 때 진단한다.
 
 `yongol/cli/custom/`에서 다음 명령으로 갱신한다.
 
@@ -73,6 +73,7 @@ go test ./pkg/manifest/...
 | X-CORS-OFF | `backend.cors.enabled`가 `true`가 아니다(생성기가 CORS 미들웨어를 내지 않는다) |
 | X-TRACE-OFF | `backend.observability.tracing.enabled`가 `true`가 아니다 |
 | X-FRONT-OFF | `frontend.enabled: false`이거나, 선언한 계약에 `opencli`가 있거나 `openapi`가 없다. `lang`·`framework`가 비었거나 `enabled`·블록이 없다고 꺼진 것으로 보지 않는다(`enabled` 없음은 MFV-058) |
+| X-TONGMUN | `backend.auth.type`이 `tongmun`이다. 토큰과 로그인이 없으므로 사용자 테이블, 클레임, 요청 제한의 의무를 면제한다(MFV-011, MFV-012, MFV-023, MFV-024) |
 
 ## 우선순위(supersedes)
 
@@ -105,12 +106,18 @@ ID는 `MF<P|V|L>-<세 자리 번호>`다(MF = manifest). 글자는 수준을 따
 | 보안 헤더 | I-HEADER | `MF-SH` | MFV-038..039, MFL-012..013 |
 | 관측 | I-OBS | `MF-O` | MFV-040..043 |
 | 내장 백엔드 | I-STORE | `MF-B` | MFV-044, MFL-014 |
-| app | I-APP | `MF-D` | MFV-045..047, MFV-066..070, MFV-074, MFV-077 |
+| app | I-APP | `MF-D` | MFV-045..047, MFV-066..070, MFV-074, MFV-077, MFV-087 |
 | 데이터베이스 | (없앰) | `MF-DB` | 없음 (MFV-048..051 은퇴: DB는 manifest가 아니라 `dbs/<이름>/` 폴더) |
 | 프런트엔드 | I-FRONT | `MF-FE` | MFV-052, MFV-058..059, MFV-076(OpenCLI 프런트엔드 지원 전까지 임시 제한) |
 | 파싱 진단 | — | `MF-P` | MFP-001..008 |
 
 레거시 `MFA-03`(계획)은 옛 ID일 뿐 이 체계가 아니다.
+
+### 통문 인증 (MFV-007)
+
+- 새 코드를 만들지 않고 MFV-007이 세 가지를 본다: 모르는 `type`, `tongmun`이 받지 않는 계약(사안 `TongmunContracts`), `tongmun`에 적은 JWT 전용 옵션(사안 `TongmunOption`).
+- 옵션은 키가 적혔는지로 본다(`tongmunOptions`). 값이 비었거나 `enabled: false`여도 적은 것이다.
+- operation의 헤더와 `security`는 OpenAPI 교차 검사가 본다(OAMFV-001).
 
 ### 여러 계약 (MFV-005, 075..080)
 
@@ -145,6 +152,7 @@ DB는 manifest에 선언하지 않는다. specs `dbs/` 아래 폴더 하나가 D
 - features 쪽 역할 규칙(옛 FTV-024 키 없음, FTV-025 id 꼴, FTV-026 중복)은 manifest 규칙 MFV-071(키 없음), MFV-072(id 꼴·빈 desc), MFV-073(중복)이 되었다. features 카탈로그의 `roles` 키는 이제 features 쪽 모르는 키다.
 - MFV-031은 역할이 선언됐는지까지 본다(루트 `roles`의 id이거나 `signed`·`admin`). 예약어와 꼴(`"*"` → `signed` 안내, `guest` 금지, snake_case)도 그대로 본다.
 - `<app>.roles`(MFV-074): 루트 `roles`의 id나 예약 역할만, 빈 목록·중복 없이. 안 쓰면 제한 없음. `guest`를 적어도 막지 않는다(생성기는 인증된 요청의 역할만 보므로 뜻이 없다, 미결).
+- `<app>.mobile`(MFV-087)을 쓰면 대상, 애플리케이션 식별자, HTTPS 기준 주소가 모두 있어야 한다. `md16Mobile`은 대상 중복과 미지원 대상, 예약어를 포함하는 잘못된 식별자, 인증 정보나 경로를 넣은 주소를 거절한다. 생략하면 검사와 생성 모두 건너뛴다. 웹 화면 생성 여부와 독립적이다.
 - `backend.auth.roles`가 적혀 있으면 모르는 키 MFP-003(check)이고, 루트 `roles`로 옮기라는 안내가 붙는다(`retiredKeys`).
 - MFL-002(역할 어휘 ↔ 역할 클레임), MFL-003(어휘 중복)은 이전부터 은퇴(`retired: true`)다. 역할 클레임 모양(MFV-017), 클레임 해석(MFV-032), 메뉴 역할 필드(MFV-020)는 역할 어휘와 무관하여 그대로다.
 - 교차 규칙: roles ⊆ 역할 클레임 열 CHECK 값(pg-mf PGMFV-004), TANGDOWN `IsInRole` 역할 ⊆ roles·예약 역할(tg-mf TGMFV-002), 화면 `data-roles` ⊆ roles·예약 역할(st-mf STMFV-002). 후보(구현하지 않음): roles ↔ 역할 클레임(`roles`가 비지 않으면 `claims`에 `Role`·`Roles`).
@@ -180,15 +188,15 @@ DB는 manifest에 선언하지 않는다. specs `dbs/` 아래 폴더 하나가 D
 
 ## 경로 판단 결과
 
-85개 규칙 중 그래프 30개(35%), 단순 55개(은퇴한 MFL-002·003, MFV-048..051은 세지 않는다). 면제와 연쇄 억제가 모두 적용되는 MFV-006, MFV-023, MFV-024는 연쇄 억제에만 센다.
+85개 규칙 중 그래프 32개(38%), 단순 53개(은퇴한 MFL-002·003, MFV-048..051은 세지 않는다). 면제와 연쇄 억제가 모두 적용되는 MFV-006, MFV-023, MFV-024는 연쇄 억제에만 센다.
 
 | 그래프 이유 | 규칙 | 개수 |
 |---|---|---|
-| 면제(except) | MFV-022, MFL-007, MFL-004, MFL-008, MFV-028..032, MFL-009..010, MFV-036, MFV-041, MFV-042, MFV-052, MFV-019, MFV-020 | 17 |
+| 면제(except) | MFV-022, MFL-007, MFL-004, MFL-008, MFV-028..032, MFL-009..010, MFV-036, MFV-041, MFV-042, MFV-052, MFV-019, MFV-020, MFV-011, MFV-012 | 19 |
 | 연쇄 억제(supersedes, 앞서거나 가려짐) | MFV-006, MFV-010, MFV-046, MFV-023, MFV-024 (+ 가려지는 MFV-022, MFL-007, MFL-004) | 5 |
 | lint waiver만 | MFL-001, MFL-005, MFL-006, MFL-011, MFL-012, MFL-013, MFL-014, MFL-015 | 8 |
 
-waiver만으로 그래프가 된 8개를 빼면 22개(26%)다. MFV-040·MFV-043은 초안에서 X-METRICS-OFF 면제를 두었으나, 메트릭을 꺼도 잘못된 경로·버킷 값은 고칠 결함이라 면제를 빼고 단순으로 옮겼다.
+waiver만으로 그래프가 된 8개를 빼면 24개(28%)다. MFV-040·MFV-043은 초안에서 X-METRICS-OFF 면제를 두었으나, 메트릭을 꺼도 잘못된 경로·버킷 값은 고칠 결함이라 면제를 빼고 단순으로 옮겼다.
 
 ## 공개 API (코드 목록·문법서)
 
