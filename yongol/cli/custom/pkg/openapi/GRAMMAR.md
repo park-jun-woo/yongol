@@ -11,7 +11,7 @@ OpenAPI는 백엔드 API 계약이다. endpoint마다 경로·메서드, 매개�
 | Features | 같은 app 안에서: features `op`마다 같은 `operationId`가 그 app의 OpenAPI에 있고, OpenAPI `operationId`마다 features op가 있다. op의 메서드·경로가 그 operation의 메서드·경로와 같다(경로 변수 이름은 무시, app `route_prefix`·`servers` 경로 접두사 허용). `public: true` op는 `security: []` |
 | TANGDOWN | `request` 필드가 operation 매개변수·요청 본문 속성이다. `response`.`JSON` do 인자 객체의 최상위 키가 2xx 응답 스키마 속성이다. 거절(NotFound→404 등) 상태가 그 operation 응답에 선언돼 있다 |
 | STML | 화면이 부르는 op(`data-fetch`는 GET, `data-action`은 GET이 아님), `data-in` 이름(경로·쿼리 매개변수, action은 요청 본문 필드), `data-out` 결과(2xx 응답 필드), 값 형, 컴포넌트 계약의 `$ref` 스키마가 OpenAPI에 맞는다(`pkg/st-oa`) |
-| Manifest | `backend.rate_limit`의 키가 `operationId`다. app의 `route_prefix`가 그 app 라우트의 접두사다 |
+| Manifest | `backend.rate_limit`의 키가 `operationId`다. app의 `route_prefix`가 그 app 라우트의 접두사다. `backend.auth.type: tongmun`이면 모든 operation이 통문 헤더를 선언한다("통문 인증의 operation") |
 
 op가 어느 app에 속하는지는 그 `operationId`를 가진 OpenAPI 파일(그 app 폴더의 것)이 정한다. 요청 검증 결정(`required`, `maxLength`, `pattern`, `enum` 등)도 OpenAPI 스키마가 맡는다(STML·TANGDOWN에 다시 쓰지 않는다). 위 교차 대조는 이 패키지가 하지 않는다. 이 패키지는 파일 하나를 단독으로 읽고 검사하고, app끼리의 규칙 하나(OAV-008, `CheckApps`)만 여러 파일을 함께 본다.
 
@@ -224,6 +224,22 @@ components:
   - 접두어는 프로젝트에 하나다. manifest에 `backend.auth.api_key`가 있으면 그 `prefix`와 같아야 하고(OAMFV-001) 키는 그 테이블에서 찾는다.
   - 그 블록이 없으면 키를 찾는 일은 사용자 패키지가 한다(manifest GRAMMAR.md "프로젝트가 찾는 키").
 
+### 통문 인증의 operation
+
+manifest의 `backend.auth.type`이 `tongmun`이면 모든 operation이 다음을 지킨다. 어기면 OAMFV-001이다.
+
+```yaml
+      operationId: ListOrders
+      security: []
+      parameters:
+        - {name: X-Tongmun-Email, in: header, required: true, schema: {type: string}}
+```
+
+- `security: []`를 operation마다 직접 적는다. 전역 `security`가 없거나 비어 있어도 생략하지 않는다.
+- `X-Tongmun-Email`은 `in: header`, `required: true`, `type: string`이다. path의 `parameters`에 두거나 `$ref`로 가리켜도 된다. operation에 같은 이름이 있으면 그것을 본다.
+- `X-Tongmun-Services`는 선택이다. 선언하면 같은 조건을 지킨다.
+- `x-yongol-token-type`은 적지 않는다. 토큰과 역할이 없다.
+
 ### 요청을 처리하는 순서
 
 생성 서버는 요청마다 다음 순서로 본다. 앞에서 거절하면 뒤는 하지 않고, 5번 전에는 본문을 읽지 않는다.
@@ -233,9 +249,47 @@ components:
 3. 그 operation의 `security`에 따른 인증(401, 2단계 미완료 403, 저장소 장애 503)과 키의 권한, app의 `roles`(403). `security: []`인 operation은 지나간다.
 4. 본문 한도(413). 길이를 밝힌 요청은 읽지 않고 거절한다.
 5. 본문 읽기와 메모리 자리(503, manifest GRAMMAR.md "HTTP"). `requestBody`가 없는 operation의 본문은 읽지 않는다.
-6. 매개변수와 본문의 스키마 검증(400), 바인딩, 업무.
+6. 매개변수와 본문의 스키마 검증, HTML 검사와 정제, 바뀐 본문의 재검증(400), 바인딩, 업무.
 
 그래서 인증도 없고 형식도 틀린 요청의 답은 400이 아니라 401이다. 횟수를 넘긴 요청은 형식이 틀려도 429다. `Expect: 100-continue`를 보낸 클라이언트는 4번까지 통과해야 `100 Continue`를 받는다.
+
+### 화면이 읽는 URL 쿼리
+
+HTTP 요청에서 허용할 이름·타입·길이·필수 여부는 OpenAPI의 `parameters`에 선언한다. 예를 들어 `GET /confirm`에서 `{name: user_code, in: query, schema: {type: string, maxLength: 32}}`를 받는다면 같은 앱의 STML 화면에서 다음처럼 읽는다.
+
+```html
+<main data-route="/confirm">
+  <section data-component="confirmation" data-in='{code: ctx["query"]["user_code"]}'></section>
+</main>
+```
+
+여기서 `code`는 컴포넌트의 prop이다. 생성된 React 화면은 `useSearchParams()`에서 `user_code`를 읽어 이 prop으로 전달한다. 화면이나 features에 요청 매개변수 목록을 다시 선언하지 않는다.
+
+- OATGL-001은 해당 업무의 TANGDOWN에서 읽거나 같은 앱의 GET 경로와 일치하는 STML 페이지가 `data-in`에서 실제로 읽은 쿼리만 사용한 것으로 본다. 페이지의 컴포넌트·fetch·action에 쓴 참조를 확인한다. `/post/:id`는 `/post/{id}`와 대응하고 끝 슬래시와 대소문자는 구분한다.
+- 매개변수 이름은 철자가 그대로 맞아야 한다. 다른 화면이나 레이아웃, 리터럴, `data-out` 쓰기, 같은 이름의 헤더·본문 등은 쿼리 읽기로 인정하지 않는다. STML 또는 STML과 OpenAPI의 대조에서 검사 오류가 있으면 그 화면의 읽기를 사용하지 않는다.
+- 고정 HTML에 따로 작성한 JavaScript는 이 검사에 포함되지 않는다. 서버가 처리할 쿼리는 TANGDOWN 업무에서 실제 입력으로 읽는다. 서버와 화면 어느 쪽에서도 쓰지 않는 선언은 미사용으로 남는다.
+
+### HTML을 받는 본문
+
+생성 서버는 경로와 쿼리, JSON의 키와 문자열 값에서 HTML 태그나 주석, 선언을 만나면 400으로 거절한다. `a < b` 같은 평문 비교식은 그대로 받는다. HTML이 필요한 글 본문만 해당 operation의 `application/json` 요청 스키마에서 다음과 같이 표시한다.
+
+```yaml
+requestBody:
+  required: true
+  content:
+    application/json:
+      schema:
+        type: object
+        properties:
+          title: {type: string}
+          article: {type: string, contentMediaType: text/html}
+```
+
+여기서는 `article`에만 HTML을 쓸 수 있다. JSON 키는 대소문자까지 같아야 한다. 다른 operation에서 같은 이름을 쓴다고 허용되지는 않는다. 요청 본문과 최상위 객체, 해당 문자열 속성을 모두 직접 선언한다. `$ref`, 조합 스키마, 중첩 객체, 배열, 추가 속성에는 예외를 적용하지 않는다. JSON 객체에 중복 키나 대소문자만 다른 키가 있으면 400으로 거절한다.
+
+허용한 필드도 바인딩 전에 bluemonday로 정제한다. 문단과 줄바꿈(`p`, `br`), 강조(`strong`, `b`, `em`, `i`), 목록(`ul`, `ol`, `li`), 인용과 코드(`blockquote`, `pre`, `code`), HTTP·HTTPS 링크(`a`의 `href`)만 허용한다. 스크립트, 스타일, 이벤트 속성과 위험한 링크는 제거한다. 정제 결과도 길이와 형식 등 스키마 제약을 만족해야 한다.
+
+GateMan을 거치면 거기서도 서비스·메서드·경로와 해당 JSON 필드를 명시적으로 허용해야 한다. 정제는 생성 서버가 맡는다. 원문 보존이 필요한 문서와 소스 파일은 파일 전송용 `application/octet-stream`으로 보낸다. 응답과 이미 저장된 값은 이 단계에서 바뀌지 않는다. 출력할 때에는 사용하는 문맥에 맞게 이스케이프한다.
 
 ## 5. `$ref`
 
@@ -286,11 +340,12 @@ Tag:
 
 ## 7. 확장(`x-*`)
 
-yongol이 읽는 `x-yongol*` 확장은 하나다.
+yongol이 읽는 `x-yongol*` 확장은 둘이다.
 
 | 키 | 붙는 곳 | 값 | 뜻 |
 |---|---|---|---|
 | `x-yongol-token-type` | operation | `access`, `mfa_pending`, `mfa_setup` 가운데 하나(JWT `typ`) | 이 operation이 받는 토큰 종류. 없으면 `access`. `mfa_pending`은 2FA 두 번째 단계(access 토큰은 거절), `mfa_setup`은 인증 앱 등록(access 토큰도 받는다) |
+| `x-yongol-observe` | 문서 최상위 | `{method, path, kind, auth}`의 목록(아래 "관측 경로") | operation 없이 서버가 답하는 경로. 관측 계약일 뿐이다 |
 
 ```yaml ok
 openapi: 3.1.0
@@ -310,12 +365,46 @@ security:
   - bearerAuth: []
 ```
 
-- 그 밖의 `x-yongol*` 키, 또는 `x-yongol-token-type`을 operation 아닌 곳(path item, 스키마, 문서 최상위 등)에 두면 OAV-002.
+- 그 밖의 `x-yongol*` 키, 또는 `x-yongol-token-type`을 operation 아닌 곳(path item, 스키마, 문서 최상위 등)에, `x-yongol-observe`를 문서 최상위 아닌 곳에 두면 OAV-002.
 - 다른 값을 적으면 OAV-009다. 2단계 인증(manifest `backend.auth.mfa`)을 켰는데 `mfa_pending`·`mfa_setup` op의 `security`가 비어 있어도 OAV-009다. 이 절반은 `yongl check`에서만 본다.
 - 생성 서버는 2단계 인증이 켜졌을 때만 이 종류를 지키게 한다. 꺼져 있으면 값을 읽지 않고, 모든 op가 access 토큰을 받는다. 종류별 동작은 manifest GRAMMAR.md의 "2단계 인증"에 있다.
 - `x-yongol`로 시작하지 않는 `x-*` 키는 작성자 몫이라 yongol은 읽지도 진단하지도 않는다.
 - 레거시의 `x-pagination`, `x-sort`, `x-filter`, `x-include`는 없어졌다. 써도 아무 효과가 없다. 페이지·정렬·필터는 평범한 `query` 매개변수(`page`, `sort` + `enum` 등)로 선언한다.
 - DB 테이블과 잇는 확장은 두지 않는다. op ↔ 테이블 연결은 features `data`가 맡는다.
+
+### 관측 경로(`x-yongol-observe`)
+
+사용자 코드가 직접 답하는 웹 화면, 로그인, WebSocket 업그레이드처럼 operation이 없는 경로를 적는다. 트래픽을 관측하는 쪽이 계약에 있는 요청인지 가리는 데 읽는다. 용골은 값을 검사만 한다. 핸들러를 생성하지 않고, features·TANGDOWN에 업무를 요구하지 않으며, 인증을 바꾸지 않는다.
+
+```yaml ok
+openapi: 3.1.0
+info: {title: Shop, version: "1"}
+x-yongol-observe:
+  - {method: GET, path: /, kind: http, auth: session}
+  - {method: POST, path: /login/, kind: http, auth: public}
+  - {method: GET, path: /ws, kind: wss, auth: bearer}
+paths:
+  /orders/{id}:
+    get:
+      operationId: GetOrder
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: ok}
+```
+
+| 키 | 값 |
+|---|---|
+| `method` | `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS` 가운데 하나(대문자). `kind: wss`면 `GET`만 |
+| `path` | 정적 경로. 글자 그대로 맞추고 끝의 `/`도 구분한다(`/login`과 `/login/`은 다르다) |
+| `kind` | `http`, `wss` |
+| `auth` | `public`, `session`, `bearer` |
+
+- 네 키를 모두 적고 다른 키는 적지 않는다. 목록이 비었거나 값이 null이어도 안 된다. 쓰지 않으면 키 자체를 뺀다.
+- `path`는 `/`로 시작하고 ASCII 영문자, 숫자, `-` `_` `.` `~` `/`만 쓴다. `//`, `.`이나 `..`뿐인 조각, 와일드카드, `{변수}`, `%`는 쓸 수 없다.
+- 같은 `method`와 `path`를 두 번 적지 않는다.
+- `paths`에 있는 경로는 메서드가 달라도 적지 않는다. `{변수}` 자리에 들어맞는 경로도 같다. 위 문서에서 `/orders/7`은 `/orders/{id}`와 부딪친다. `paths`의 키에 적힌 글자와 맞대며 `servers`의 경로 접두사는 붙이지 않는다.
+- 어기면 `x-yongol-observe` 키 자리에 항목마다 OAV-002다. 문구의 `[0]`은 첫 항목이다.
 
 ## 8. 자주 틀리는 것
 
@@ -338,6 +427,7 @@ security:
 | `security: [{bearerAuth: []}]`인데 스킴 정의 없음 | OAV-001 | `components.securitySchemes.bearerAuth` 정의 |
 | `x-yongol-auth: none` | OAV-002 | 공개는 `security: []` |
 | path item에 `x-yongol-token-type` | OAV-002 | 그 아래 operation(`post:` 등)에 |
+| `x-yongol-observe: []`, 항목에 `methods: GET` | OAV-002 | `{method: GET, path: /, kind: http, auth: session}` |
 | `x-yongol-token-type: mfa-pending` | OAV-009 | `x-yongol-token-type: mfa_pending` |
 | `/teams/{id}/members/{id}` | OAV-003 | `/teams/{teamID}/members/{memberID}` |
 | `GET /users/{id}`와 `GET /users/{userId}/posts` | OAV-004 | 두 경로 모두 `{id}` |

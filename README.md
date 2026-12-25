@@ -1,17 +1,30 @@
 # 용골 (Yongol)
 
-[![version](https://img.shields.io/badge/version-v1.1.0-blue)](https://github.com/park-jun-woo/yongol/releases)
+[![version](https://img.shields.io/badge/version-v1.2.1-blue)](https://github.com/park-jun-woo/yongol/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 용골은 애플리케이션의 기능, 외부 계약(OpenAPI, OpenCLI, AsyncAPI), 업무 흐름과 데이터 구조를 명세로 관리하고, 서로 맞는지 검사한 뒤 코드를 생성한다. 실행 명령은 `yongl`이다.
 
 이 저장소 자체가 용골로 만든 CLI 프로젝트다. 예를 들어 `check`가 받는 인자는 [OpenCLI 계약](yongol/cli/api/opencli.yaml)에, 수행할 작업은 [기능 목록](yongol/cli/features.yaml)에, 실행 순서와 실패 조건은 [Check.md](yongol/cli/services/project/Check.md)와 [Diagnostics.md](yongol/cli/services/project/Diagnostics.md)에 있다. 용골은 이 명세들로 자신의 Go 소스를 다시 생성한다.
 
-v1.0.2부터 모든 프로젝트에서 `metadata.version`이 필수다. 기존 명세의 `metadata`에 프로젝트의 실제 버전을 문자열로 추가한다. v1.0.1은 이 필드를 인식하지 못하므로 v1.1.0으로 업데이트한다. v1.1.0부터 Go 엔진이 이 저장소에 들어 있다. 별도 저장소인 yongolcore는 v1.0.x에만 쓴다.
+v1.0.2부터 모든 프로젝트에서 `metadata.version`이 필수다. 기존 명세의 `metadata`에 프로젝트의 실제 버전을 문자열로 추가한다. v1.0.1은 이 필드를 인식하지 못하므로 v1.2.1로 업데이트한다. v1.1.0부터 Go 엔진이 이 저장소에 들어 있다. 별도 저장소인 yongolcore는 v1.0.x에만 쓴다.
+
+## v1.2.1에서 달라진 점
+
+| 작업 | 적용 방법 |
+|---|---|
+| 사용자 코드가 처리하는 HTTP·WSS 경로 관측 | [OpenAPI](yongol/cli/custom/pkg/openapi/GRAMMAR.md) 루트의 `x-yongol-observe`에 메서드·정확한 경로·종류·인증 방식을 적는다. 이 목록으로 핸들러를 만들거나 접근을 허가하지 않는다. |
+| 중첩 JSON 원문 전달 | [AsyncAPI](yongol/cli/custom/pkg/asyncapi/GRAMMAR.md) 응답의 문자열 키 맵·배열 안에 `json.RawMessage`를 넣는다. 토큰 사이 공백은 줄어들 수 있다. |
+| 민감한 JSON 입력 | [OpenCLI](yongol/cli/custom/pkg/opencli/GRAMMAR.md) action에 `x-yongol-stdin: input`을 적고 필수 문자열 인자 `input` 하나를 선언한다. UTF-8 JSON 한 건을 최대 1 MiB까지 표준입력으로 받는다. |
+| WSS 중계 | 별도 허브에서 Bearer 검증 함수와 함께 `Hub.ServeBearerRelay`를 사용한다. mTLS 중계는 `Hub.OnRelay`를 유지한다. 서버가 끝날 때 각 허브의 `Shutdown`을 호출한다. |
+| 동일 출처 로그아웃 | [manifest](yongol/cli/custom/pkg/manifest/GRAMMAR.md)의 `backend.auth.type: tongmun`에서만 `referrer_policy`의 기본값이 `same-origin`이다. 명시한 값은 우선한다. 요청을 받는 서비스에서 계속 출처를 검증한다. |
+| 사안의 일반 규칙 | [TANGDOWN](yongol/cli/custom/pkg/tangdown/GRAMMAR.md)에서 사안마다 최종 주장은 하나다. 여러 조건 중 하나로 성립하는 경우는 문법서의 예외 규칙 예시를 따른다. |
+| 진단 확인 | `yongl explain TGV-027`로 최종 주장 개수와 순환 관계의 오류 원인, 수정 전후 예시를 확인한다. |
+| 옵션 생략과 빈 값 구분 | OpenCLI 문자열 옵션에 `default`를 적지 않으면 생략과 `--recipient ""`를 구분한다. `default: ""`를 적으면 두 경우 모두 빈 문자열이다. |
 
 ## 첫 프로젝트
 
-`yongl --version`이 `yongl version 1.1.0`을 출력하는지 확인한다. 처음 설치한다면 [소스에서 설치](#소스에서-설치)를 먼저 따른다.
+`yongl --version`이 `yongl version 1.2.1`을 출력하는지 확인한다. 처음 설치한다면 [소스에서 설치](#소스에서-설치)를 먼저 따른다.
 
 ```sh
 yongl init demo
@@ -26,6 +39,61 @@ yongl gen yongol artifacts
 `init`은 폴더 이름을 실행 파일과 Go 모듈 이름으로 쓴다. 영문 소문자로 시작하고 소문자·숫자·하이픈·밑줄만 사용한다. 인자가 없으면 현재 폴더에서 시작하며 기존 `yongol/`은 덮어쓰지 않는다.
 
 **생성에 성공할 조건을 충족하면 기존 출력 폴더를 지우고 새로 쓴다.** 직접 작성한 파일은 출력 폴더 밖에 둔다. 입력 폴더와 출력 폴더 이름은 명령 인자로 정한다.
+
+## Android와 iPhone 앱 생성
+
+v1.2.0부터 기존 app의 OpenAPI와 AsyncAPI로 모바일 프로젝트도 만든다. 가령 명세 폴더 안에 `phone/api/`가 있다면 `manifest.yaml`의 `phone` 블록에 다음 설정을 추가한다.
+
+```yaml
+phone:
+  mobile:
+    targets: [android, ios]
+    application_id: com.example.phone
+    origin: https://gateway.example
+```
+
+`targets`에 필요한 플랫폼만 적는다. 모바일 앱이 필요 없으면 `mobile`을 생략한다. 웹 화면을 만드는 `frontend.enabled`와는 별개다. 기준 주소에는 경로와 인증 정보를 넣지 않는다. 전체 규칙은 [manifest 문법서](yongol/cli/custom/pkg/manifest/GRAMMAR.md#모바일-앱-선택)에 있다.
+
+```sh
+yongl check yongol
+yongl gen yongol artifacts
+(cd artifacts/android/phone && gradle assembleDebug)
+```
+
+| 대상 | 원본 | 생성 프로젝트 | 확인할 것 |
+|---|---|---|---|
+| Android | `yongol/phone/custom/android/**/*.kt` | `artifacts/android/phone/` | JDK 17, Android SDK 36, Gradle 8.13으로 debug APK 빌드 |
+| iPhone | `yongol/phone/custom/ios/**/*.swift` | `artifacts/ios/phone/` | macOS에서 생성한 `.xcodeproj`를 Xcode로 열고 iPhone 시뮬레이터로 빌드 |
+
+사용자 코드는 원본에서 변경한다. 다시 생성하면 선택한 플랫폼의 `custom/`에 원본 파일을 복사한다. 직접 만든 화면으로 시작하려면 플랫폼 원본 폴더에 [YongolApp.kt 또는 YongolApp.swift](yongol/cli/custom/pkg/manifest/GRAMMAR.md#앱의-시작-화면)를 둔다. 생성만으로 기기 실행이나 배포 서명이 검증되지는 않는다. 앱별 로그인 연동, 기기별 권한과 백그라운드 작업은 별도로 설계하고 시험한다.
+
+## 빌드 직후 AuditMan 기준 자료 만들기
+
+`yongl gen`은 소스와 의존성을 준비한다. 배포 파일의 바이트가 확정되는 시점은 컴파일과 자산 복사까지 끝난 뒤다. 빌드 단계의 마지막에 `&& yongl audit SPECS ROOT --out FILE`을 연결한다. 다음은 위의 demo를 생성한 뒤 매번 새 배포 폴더와 신뢰본 폴더를 준비하는 예다.
+
+```sh
+stage=$(mktemp -d) &&
+trusted=$(mktemp -d) &&
+(cd artifacts/backend && GOWORK=off go build -trimpath -buildvcs=false -o "$stage/demo" ./cmd/demo) &&
+yongl audit yongol "$stage" --out "$trusted/demo.json" &&
+sha256sum "$trusted/demo.json"
+```
+
+- `SPECS`에는 빌드에 쓴 명세를 지정한다. 검사 오류나 lint가 있으면 기준 자료를 만들지 않는다. 빌드부터 감사까지 동일한 소스와 고정된 도구 버전을 사용한다. 용골은 임의의 실행 파일이 해당 명세로 만들어졌는지 증명하지 않는다.
+- `ROOT`는 배포할 불변 파일만 담은 전용 폴더다. 소스, 로그, 쓰기 가능한 데이터, 비밀 파일, 사용자 이름이 포함된 개인 경로는 넣지 않는다. 링크나 특수 파일이 있으면 실패한다. 검사 중에는 파일을 바꾸지 않는다. 파일 이름 자체도 기준 자료의 일부다.
+- `FILE`은 두 입력 폴더 밖의 새 파일이다. 감시 대상이 쓸 수 없는 저장소에 보관하고, 위의 마지막 명령으로 얻은 SHA-256은 신뢰할 수 있는 별도 경로로 AuditMan에 전달한다. 파일과 해시를 함께 바꿀 수 있는 주체에게는 변조를 막을 수 없다.
+
+`yongol-audit/v1` JSON의 `service`와 `version`은 manifest의 이름과 버전이다. 동일한 명세와 동일한 배포 파일 집합을 읽으면 경로와 실행 시각에 관계없이 같은 결과가 나온다.
+
+| 항목 | 의미 |
+|---|---|
+| `files` | 배포 폴더에 있는 일반 파일 전체. `path`는 슬래시로 구분한 상대 경로이고 `sha256`은 파일 바이트의 소문자 16진수 해시다. |
+| `database` | 명세에 있는 DB와 스키마, 테이블, 열 이름, 자료형, NULL 허용 여부다. SQL 본문, 기본값, 행 데이터는 포함하지 않는다. |
+| `user_input` | 업무의 요청 인자와 SQL 쓰기 대상을 직접 연결할 수 있는 열의 부분 목록이다. 목록에 없는 열의 출처는 미상이다. 이 명령은 DB에 접속하거나 저장된 값을 읽지 않으며 XSS 감사를 켜지 않는다. |
+| `egress`, `writable`, `processes`, `security`, `admin_roles` | 현재 용골 명세만으로 확정할 수 없는 배포 정책은 `null`이다. 파일이 존재해도 해당 파일의 실행 권한을 추론하지 않는다. |
+| `image_digest` | 최종 이미지가 아직 확정되지 않아 `null`이다. 실행 파일 해시로 이미지 다이제스트를 대신할 수 없다. |
+
+정책이 `null`이면 미확정이다. 명시적으로 허용 대상이 없는 빈 목록과 구분한다. AuditMan도 미확정 항목을 허용 또는 위반 판정의 근거로 쓸 수 없다.
 
 ## 명세 구성
 

@@ -11,8 +11,8 @@
   summary: yongl command line names an unknown SSOT, or a command that SSOT does not have
   explain: |
     The first argument names neither an SSOT (features, manifest, hurl,
-    style, stml, openapi, tangdown, ddl, models) nor a command (help, check,
-    gen, import, explain), or the second argument is not a command of that SSOT
+    style, stml, openapi, opencli, asyncapi, tangdown, ddl, models) nor a command
+    (help, init, check, gen, audit, import, explain), or the second argument is not a command of that SSOT
     (check, help, grammar, codes).
   example:
     bad: yongl opnapi check specs
@@ -24,7 +24,8 @@
   summary: yongl command got the wrong number of arguments, or a flag it does not know or cannot read
   explain: |
     The command got the wrong number of arguments (check takes exactly one
-    PATH, gen two PATHs (specs, artifacts), import two PATHs (OpenAPI
+    PATH, gen two PATHs (specs, artifacts), audit two PATHs (specs, deployment
+    root) and a required --out FILE, import two PATHs (OpenAPI
     document, package folder), explain one CODE, an SSOT's help,
     grammar and codes none) or a flag it does not know or cannot read.
     The message carries the error text of cobra (pflag) as is, e.g.
@@ -32,17 +33,18 @@
   example:
     bad: yongl openapi check --jsn specs
     good: yongl openapi check --json specs
-  fix: Run `yongl help` for the arguments and flags of check, gen, import and explain, and `yongl <SSOT> help` for those of an SSOT's commands.
+  fix: Run `yongl help` for the arguments and flags of init, check, gen, audit, import and explain, and `yongl <SSOT> help` for those of an SSOT's commands.
 
 - code: YGC-003
   name: CodeUnknownCode
   summary: yongl explain was given a CODE that no SSOT, cross check, user code (TS) nor yongl itself defines
   explain: |
     `yongl explain CODE` looks the code up in the codes of every SSOT, of
-    the cross checks, of the user Go code (TS) and of yongl itself; the
-    case does not matter. None has this one: it is mistyped, a legacy name
-    (the legacy names are listed under each new code), or a tangdown engine
-    code (TGP, TGV, TGL), which tangdown's DIAGNOSTICS.ko.md describes.
+    the cross checks, of the user Go code (TS), of yongl itself and in
+    the registered tangdown engine explanations, including TGV-027.
+    Lookup ignores case. Check the spelling and the legacy names listed
+    under each new code. For unregistered TGP, TGV and TGL codes see
+    tangdown's DIAGNOSTICS.ko.md.
   example:
     bad: yongl explain OAP-999
     good: yongl explain OAP-001
