@@ -1,5 +1,5 @@
 //ff:func feature=openapi type=rule control=sequence
-//ff:what rules310 — openapi: 3.1.0 문서의 단독 검사 규칙 세트(스펙 검증 OAV-001, x-yongol 확장 OAV-002, 경로 매개변수 OAV-003·004, required OAV-005, 오류 응답 본문 OAV-006·007, 본문 필드 린트 OAL-001·002, 토큰 종류 OAV-009)
+//ff:what rules310 — openapi: 3.1.0 문서의 단독 검사 규칙 세트(스펙 검증 OAV-001, x-yongol 확장 OAV-002, 경로 매개변수 OAV-003·004, required OAV-005, 오류 응답 본문 OAV-006·007, 본문 필드 린트 OAL-001·002, 토큰 종류 OAV-009, 관측 경로 OAV-002)
 package openapi
 
 // rules310 is the rule set of OpenAPI 3.1.0: kin-openapi's document
@@ -11,7 +11,7 @@ package openapi
 // application/json schema, OAV-006; no required string code and error,
 // OAV-007) and the lint of request body fields (password minLength
 // OAL-001, email format OAL-002) and the value of x-yongol-token-type
-// (OAV-009).
+// (OAV-009) and of x-yongol-observe (OAV-002).
 func rules310() []rule {
 	return []rule{
 		{name: "spec", check: spec310},
@@ -24,5 +24,6 @@ func rules310() []rule {
 		{name: "password-min-length", check: passwordMinLength},
 		{name: "email-format", check: emailFormat},
 		{name: "token-type", check: tokenTypeValues},
+		{name: "observe", check: observeRoutes},
 	}
 }

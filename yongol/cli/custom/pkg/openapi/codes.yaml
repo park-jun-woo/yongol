@@ -187,13 +187,22 @@
 
 - code: OAV-002
   name: CodeUnknownExtension
-  summary: OpenAPI document has an unknown x-yongol* extension key, or x-yongol-token-type outside an operation
+  summary: OpenAPI document has an unknown x-yongol* extension key, one on an element it does not belong to, or an x-yongol-observe that is not a list of static routes outside paths
   legacy: OA-UNKNOWN-EXTENSION
   explain: |
-    yongol reads one extension, x-yongol-token-type, on an operation. Any
-    other key starting with x-yongol, or x-yongol-token-type on another
-    element (path item, schema, document root), is reported rather than
-    ignored. Other x-* keys are the author's own and are left alone.
+    yongol reads two extensions: x-yongol-token-type on an operation and
+    x-yongol-observe at the document root. Any other key starting with
+    x-yongol, or one of the two on another element (path item, schema), is
+    reported rather than ignored. Other x-* keys are the author's own and
+    are left alone.
+
+    x-yongol-observe lists the routes the server answers outside its
+    operations. It has at least one item, and each item has exactly method
+    (GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS), path, kind (http, wss)
+    and auth (public, session, bearer); wss takes GET only. The path is
+    static: a leading /, ASCII letters, digits and - _ . ~ /, no empty, .
+    or .. segment. A method and path repeated in the list, or a path that
+    a path of the document equals or takes with a {parameter}, is reported.
   example:
     bad: |
       openapi: 3.1.0
@@ -215,7 +224,7 @@
             x-yongol-token-type: mfa_pending
             responses:
               "200": {description: ok}
-  fix: Put x-yongol-token-type on the operation (get, post, ...). Rename any other x-yongol* key to a plain x-* key if it is your own note, or remove it.
+  fix: Put x-yongol-token-type on the operation (get, post, ...). Rename any other x-yongol* key to a plain x-* key if it is your own note, or remove it. Put x-yongol-observe at the document root and write each item as {method, path, kind, auth} for a static route that paths does not declare.
 
 - code: OAV-003
   name: CodePathParamRepeat
@@ -654,7 +663,7 @@
 
 - code: OAMFV-001
   name: CodeKeySecurity
-  summary: operation security uses API keys in a way the generated server does not (manifest backend.auth.api_key)
+  summary: 'operation security uses API keys in a way the generated server does not (manifest backend.auth.api_key), or an operation breaks the header contract of backend.auth.type tongmun'
   explain: |
     With backend.auth.api_key in manifest.yaml, a scheme of type apiKey in a
     header other than Authorization takes an issued API key. With or without
@@ -668,6 +677,13 @@
     or from a name no header can have: such a scheme would open nothing.
     A scheme in: cookie describes the session cookie and is not judged.
     Without the block only operations that take bearer keys are judged.
+
+    With backend.auth.type tongmun every operation is judged by another
+    contract: it writes security: [] itself, declares the header parameter
+    X-Tongmun-Email with required: true and a schema of type string, and
+    has no x-yongol-token-type. X-Tongmun-Services is optional; declared,
+    it is a header under the same conditions. A parameter may stand at the
+    operation or its path, or be a $ref.
   example:
     bad: |
       openapi: 3.1.0
@@ -697,4 +713,4 @@
         securitySchemes:
           bearerAuth: {type: http, scheme: bearer}
           apiKey: {type: apiKey, in: header, name: X-API-Key}
-  fix: 'Write each scheme as an alternative of its own and use one API key scheme: security: [{bearerAuth: []}, {apiKey: []}].'
+  fix: 'Write each scheme as an alternative of its own and use one API key scheme: security: [{bearerAuth: []}, {apiKey: []}]. With auth.type tongmun write security: [] and the parameter {name: X-Tongmun-Email, in: header, required: true, schema: {type: string}} in every operation.'

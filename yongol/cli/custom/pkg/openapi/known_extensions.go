@@ -9,5 +9,6 @@ package openapi
 func knownExtensions() map[string]string {
 	return map[string]string{
 		extensionPrefix + "-token-type": "Operation", // JWT typ the operation accepts (e.g. mfa_pending)
+		observeKey:                      "T",         // document root: routes the server answers outside its operations
 	}
 }

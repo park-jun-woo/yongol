@@ -12,7 +12,7 @@ const (
 	CodeLoad               = "OAP-004"   // OpenAPI document fails to load in kin-openapi for a reason other than YAML syntax or a $ref
 	CodeVersion            = "OAP-005"   // OpenAPI document declares an openapi version other than 3.1.0, or none
 	CodeSpec               = "OAV-001"   // OpenAPI document element breaks the OpenAPI 3.1 specification (kin-openapi T.Validate error)
-	CodeUnknownExtension   = "OAV-002"   // OpenAPI document has an unknown x-yongol* extension key, or x-yongol-token-type outside an operation
+	CodeUnknownExtension   = "OAV-002"   // OpenAPI document has an unknown x-yongol* extension key, one on an element it does not belong to, or an x-yongol-observe that is not a list of static routes outside paths
 	CodePathParamRepeat    = "OAV-003"   // OpenAPI path names one {parameter} twice (/a/{id}/b/{id})
 	CodePathParamConflict  = "OAV-004"   // two OpenAPI paths of one HTTP method put differently named {parameters} in the same place (/users/{id} and /users/{userId}/posts)
 	CodeRequiredUndeclared = "OAV-005"   // OpenAPI schema lists a name in required that no property declares
@@ -22,5 +22,5 @@ const (
 	CodeTokenType          = "OAV-009"   // OpenAPI operation has an x-yongol-token-type that is no token type, or takes a restricted token without security
 	CodePasswordMinLength  = "OAL-001"   // OpenAPI request body password field has no minLength
 	CodeEmailFormat        = "OAL-002"   // OpenAPI request body email field has no format: email
-	CodeKeySecurity        = "OAMFV-001" // operation security uses API keys in a way the generated server does not (manifest backend.auth.api_key)
+	CodeKeySecurity        = "OAMFV-001" // operation security uses API keys in a way the generated server does not (manifest backend.auth.api_key), or an operation breaks the header contract of backend.auth.type tongmun
 )
