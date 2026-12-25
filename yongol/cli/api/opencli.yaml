@@ -28,6 +28,14 @@ commands:
       - {name: paths, type: string, variadic: true}
     flags:
       - {name: out, type: string, summary: 생성한 단일 진단 매뉴얼을 복사할 파일}
+  yongl audit:
+    kind: action
+    summary: 명세 폴더를 검사한 뒤 오류와 경고가 없으면 파일 해시와 데이터베이스 구조를 감사 JSON으로 저장한다.
+    description: "yongl audit SPECS ROOT --out FILE\n\n명세 폴더를 검사한 뒤 오류와 경고가 없으면 파일 해시와 데이터베이스 구조를 감사 JSON으로 저장한다."
+    args:
+      - {name: paths, type: string, variadic: true}
+    flags:
+      - {name: out, type: string, required: true, summary: 감사 JSON을 저장할 파일}
   yongl import:
     kind: action
     summary: OpenAPI 문서의 작업을 TANGDOWN에서 호출할 Go 함수로 변환한다.

@@ -1,5 +1,5 @@
 //ff:func feature=cli type=util control=sequence
-//ff:what InspectGeneration — 생성 전 전체 명세와 생성기 제약을 검사한다
+//ff:what InspectGeneration — 생성이나 감사 전에 전체 명세와 생성기 제약을 검사한다. command는 gen이 아닌 명령의 이름(선택)
 package cli
 
 import (
@@ -16,6 +16,13 @@ func InspectGeneration(ctx tangine.Context, b tangine.Backing) error {
 	paths, err := paths(ctx, b)
 	if err != nil {
 		return err
+	}
+	command, err := tangine.OptArg[string](ctx, b, "command")
+	if err != nil {
+		return err
+	}
+	if len(paths) != 2 && command != "" {
+		return usageErr(CodeArguments, fmt.Sprintf("%s: want two PATHs (the specs directory holding manifest.yaml, the root directory to audit), got %d", command, len(paths)))
 	}
 	if len(paths) != 2 {
 		return usageErr(CodeArguments, fmt.Sprintf("yongl gen: want two PATHs (the specs directory holding manifest.yaml, the artifacts directory), got %d", len(paths)))

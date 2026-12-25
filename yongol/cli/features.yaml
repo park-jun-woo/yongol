@@ -15,6 +15,10 @@ features:
         path: yongl gen
         desc: 명세 폴더를 검사한 뒤 오류와 경고가 없으면 지정한 출력 폴더에 코드를 생성한다.
         public: true
+      - op: Audit
+        path: yongl audit
+        desc: 명세 폴더를 검사한 뒤 오류와 경고가 없으면 파일 해시와 데이터베이스 구조를 감사 JSON으로 저장한다.
+        public: true
       - op: Import
         path: yongl import
         desc: OpenAPI 문서의 작업을 TANGDOWN에서 호출할 Go 함수로 변환한다.

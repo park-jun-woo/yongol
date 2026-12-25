@@ -23,6 +23,7 @@ out:
 	"InspectGeneration": {Fn: InspectGeneration, Usage: `
 in:
   args: any
+  command: string
 out:
   project: any
   checks: int64
@@ -32,6 +33,7 @@ out:
 in:
   checks: int64
   lints: int64
+  command: string
 `},
 	"Generate": {Fn: Generate, Usage: `
 in:
@@ -41,6 +43,12 @@ in:
 	"RejectCheck": {Fn: RejectCheck},
 	"ExportManual": {Fn: ExportManual, Usage: `
 in:
+  args: any
+  out: string
+`},
+	"Audit": {Fn: Audit, Usage: `
+in:
+  project: any
   args: any
   out: string
 `},
