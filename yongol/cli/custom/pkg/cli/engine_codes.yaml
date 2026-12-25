@@ -22,7 +22,9 @@
     To hold when A or B holds, keep one general rule that is always true,
     attack it with an exception that is always true, and attack that
     exception with A and with B. If neither holds, the exception stands and
-    the case does not hold.
+    the case does not hold. Use distinct expressions for the two constant
+    rules. The same function with identical inputs can become one runtime
+    rule attacking itself even when the two names differ.
   example:
     bad: |
       ## tangdown:규칙
@@ -36,7 +38,7 @@
     good: |
       ## tangdown:규칙
       - `불확실 후보` 는 {value: true} 를 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
-      - `불확실 근거 없음` 은 {value: true} 를 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+      - `불확실 근거 없음` 은 {value: false} 를 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
       - `접수 미확인` 은 {value: 맥락["delivery"]["accepted"]} 를 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
       - `목록 미확정` 은 {value: 맥락["delivery"]["expected-known"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 

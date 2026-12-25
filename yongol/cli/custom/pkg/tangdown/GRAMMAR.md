@@ -80,6 +80,8 @@ API 키로 온 요청이나 연결이면 `current-claim`은 키 주인의 클레
 2. 항상 참인 예외 규칙 하나가 그 주장을 무효로 한다. 그래서 A와 B가 모두 아니면 사안은 성립하지 않는다.
 3. A와 B를 각각 예외 규칙으로 두고 2의 예외를 무효로 한다. 하나라도 참이면 최종 주장이 살아나 사안이 성립한다.
 
+일반 규칙은 `IsTrue`에 `true`를, 이를 무효로 하는 예외 규칙은 `IsNotTrue`에 `false`를 준다. 두 규칙의 이름이 달라도 같은 함수에 같은 입력을 주면 실행할 때 한 규칙으로 취급되어 자기 자신을 무효로 하는 순환이 생길 수 있다. 검사와 생성이 통과해도 사안 실행까지 확인한다.
+
 아래 `전달 불확실`은 접수를 확인하지 못했거나 기대 목록이 확정되지 않았으면 성립한다.
 
 ```markdown ok services/delivery/DeliveryChecks.md
@@ -93,7 +95,7 @@ API 키로 온 요청이나 연결이면 `current-claim`은 키 주인의 클레
 
 ## tangdown:규칙
 - `불확실 후보` 는 {value: true} 를 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
-- `불확실 근거 없음` 은 {value: true} 를 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `불확실 근거 없음` 은 {value: false} 를 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 - `접수 미확인` 은 {value: 맥락["delivery"]["accepted"]} 를 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 - `목록 미확정` 은 {value: 맥락["delivery"]["expected-known"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 
@@ -133,7 +135,7 @@ API 키로 온 요청이나 연결이면 `current-claim`은 키 주인의 클레
 - `관리자` 는 {user: 맥락["current-claim"], user-role: 맥락["current-claim"]["role"], role: "admin"} 을 기준으로 하는 `policy`.`IsInRole` 쓰는 규칙이다
 - `편집자` 는 {user: 맥락["current-claim"], user-role: 맥락["current-claim"]["role"], role: "editor"} 을 기준으로 하는 `policy`.`IsInRole` 쓰는 규칙이다
 - `권한 후보` 는 {value: true} 를 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
-- `권한 없음` 은 {value: true} 를 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+- `권한 없음` 은 {value: false} 를 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
 - `작성자` 는 {user: 맥락["current-claim"], user-id: 맥락["current-claim"]["id"], resource-owner: 맥락["posts"]["author-id"]} 을 기준으로 하는 `policy`.`IsOwner` 쓰는 규칙이다
 - `게시글 행 있음` 은 {value: 맥락["posts"]} 을 기준으로 하는 `expression`.`IsNotEmpty` 쓰는 규칙이다
 - `초안` 은 {from: "draft", current-state: 맥락["posts"]["status"]} 을 기준으로 하는 `state`.`IsCurrentState` 쓰는 규칙이다
