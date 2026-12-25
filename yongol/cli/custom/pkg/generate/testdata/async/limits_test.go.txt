@@ -490,3 +490,100 @@ func TestRawTwice(t *testing.T) {
 		}
 	}
 }
+
+// rawOrder is a message whose deliveries hold a client's own text.
+func rawOrder() *Message {
+	return NewMessage("order", "request_id", `{"type":"order"}`, `{"type":"object","required":["type"],"properties":{
+		"type":{"const":"order"},"request_id":{"type":"string"},"total":{"type":"number"},
+		"deliveries":{"type":"array","uniqueItems":true,"items":{"type":"object","required":["sent_at"],"properties":{
+			"sent_at":{"type":"integer"},"payload":{"type":"object","properties":{"unit_price":{"type":"number","maximum":10}}}}}},
+		"box":{"type":"object","additionalProperties":false,"properties":{"inner_box":{"type":"object","properties":{"raw_text":{}}}}}}}`)
+}
+
+const rawText = `{"unit_price":1.23400,"big":9007199254740993,"e":1E+2,"userName":"\u0041<\ud800>","sent-at":[1.0,{"b":0.10,"a":-0}]}`
+
+// A json.RawMessage goes out as it is wherever it is in the maps, slices and
+// arrays of a payload, and what is around it as without one.
+func TestRawNested(t *testing.T) {
+	m, raw := rawOrder(), json.RawMessage(rawText)
+	delivery := map[string]any{"sent-at": int64(9007199254740993), "payload": raw}
+	list := `{"deliveries":[{"payload":` + rawText + `,"sent_at":9007199254740993}],"request_id":"r","type":"order"}`
+	box := `{"box":{"inner_box":{"raw_text":` + rawText + `}},"request_id":"r","type":"order"}`
+	free := `{"free":[` + rawText + `,[` + rawText + `]],"request_id":"r","type":"order"}`
+	for name, c := range map[string]struct {
+		payload map[string]any
+		want    string
+	}{
+		"[]any":                     {map[string]any{"deliveries": []any{delivery}}, list},
+		"[]map[string]any":          {map[string]any{"deliveries": []map[string]any{delivery}}, list},
+		"white space":               {map[string]any{"deliveries": []any{map[string]any{"sent-at": int64(9007199254740993), "payload": json.RawMessage(" \n" + strings.Replace(rawText, ":", " :\t", 1) + "\n")}}}, list},
+		"an item":                   {map[string]any{"deliveries": []json.RawMessage{json.RawMessage(`{"sent_at":1.0,"x":1.50}`)}}, `{"deliveries":[{"sent_at":1.0,"x":1.50}],"request_id":"r","type":"order"}`},
+		"objects":                   {map[string]any{"box": map[string]any{"inner-box": map[string]any{"raw-text": raw}}}, box},
+		"map[string]RawMessage":     {map[string]any{"box": map[string]any{"inner-box": map[string]json.RawMessage{"raw-text": raw}}}, box},
+		"pointers":                  {map[string]any{"box": &map[string]any{"inner-box": map[string]any{"raw-text": &raw}}}, box},
+		"undeclared":                {map[string]any{"free": []any{raw, [1]json.RawMessage{raw}}}, free},
+		"nil is null":               {map[string]any{"free": []any{json.RawMessage(nil), (*json.RawMessage)(nil)}}, `{"free":[null,null],"request_id":"r","type":"order"}`},
+		"beside numbers and struct": {map[string]any{"total": json.Number("1.50"), "free": []any{raw, uint64(18446744073709551615), 1.5, "<", struct{ N int }{1}, []int64{9007199254740993}}}, `{"free":[` + rawText + `,18446744073709551615,1.5,"<",{"N":1},[9007199254740993]],"request_id":"r","total":1.50,"type":"order"}`},
+	} {
+		data, err := m.encode(c.payload, "r")
+		if err != nil || string(data) != c.want {
+			t.Errorf("%s:\n got %s %v\nwant %s", name, data, err, c.want)
+		}
+	}
+	if string(raw) != rawText || len(delivery) != 2 || delivery["sent-at"] != int64(9007199254740993) || string(delivery["payload"].(json.RawMessage)) != rawText {
+		t.Errorf("the payload was changed: %v", delivery)
+	}
+}
+
+// A nested json.RawMessage is judged by the schemas around it, and held to
+// what a received frame is.
+func TestRawNestedRefused(t *testing.T) {
+	m := rawOrder()
+	itself := map[string]any{}
+	itself["free"] = itself
+	raw := func(text string) map[string]any {
+		return map[string]any{"deliveries": []map[string]any{{"sent-at": 1, "payload": json.RawMessage(text)}}}
+	}
+	for name, c := range map[string]struct {
+		payload map[string]any
+		want    string
+	}{
+		"duplicate key":     {raw(`{"a":1,"\u0061":2}`), "deliveries/0/payload has a duplicate key"},
+		"not JSON":          {raw(`{"a":}`), "deliveries/0/payload is not JSON"},
+		"empty":             {raw(``), "deliveries/0/payload is not JSON"},
+		"two values":        {raw(`{} {}`), "deliveries/0/payload is not JSON"},
+		"not UTF-8":         {raw("{\"a\":\"\xff\"}"), "deliveries/0/payload is not JSON"},
+		"its type":          {raw(`[]`), "at '/deliveries/0/payload'"},
+		"a value inside it": {raw(`{"unit_price":10.01}`), "at '/deliveries/0/payload/unit_price'"},
+		"a key it lacks":    {map[string]any{"deliveries": []any{json.RawMessage(`{"sent-at":1}`)}}, "at '/deliveries/0'"},
+		"a schema around":   {map[string]any{"deliveries": []any{json.RawMessage(`{"sent_at":1,"x":[1]}`), json.RawMessage(`{"x":[1.0],"sent_at":1}`)}}, "at '/deliveries'"},
+		"const":             {map[string]any{"type": json.RawMessage(`"other"`)}, "at '/type'"},
+		"a map in itself":   {itself, "nested too deeply"},
+	} {
+		if data, err := m.encode(c.payload, "r"); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %s %v", name, data, err)
+		}
+	}
+}
+
+// The same over a connection: a message the server sends and a reply.
+func TestRawNestedServed(t *testing.T) {
+	payload := func() map[string]any {
+		return map[string]any{"deliveries": []map[string]any{{"payload": json.RawMessage(rawText)}}, "list": []any{map[string]any{"payload": json.RawMessage(rawText)}}}
+	}
+	want := `{"deliveries":[{"payload":` + rawText + `}],"list":[{"payload":` + rawText + `}]}`
+	hub, url, opened, _ := small(t, func(*limits) {}, func(context.Context, Call) (map[string]any, error) { return payload(), nil })
+	c := dial(t, url)
+	if sent, err := hub.Send(within(t, 5*time.Second), next(t, opened), "Tell", payload()); !sent || err != nil {
+		t.Fatal(sent, err)
+	}
+	if _, data, err := c.Read(within(t, 5*time.Second)); err != nil || string(data) != want {
+		t.Errorf("sent: %s %v", data, err)
+	}
+	if err := c.Write(within(t, 5*time.Second), websocket.MessageText, []byte(`{}`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, data, err := c.Read(within(t, 5*time.Second)); err != nil || string(data) != want {
+		t.Errorf("reply: %s %v", data, err)
+	}
+}

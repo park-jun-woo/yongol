@@ -614,13 +614,19 @@ features의 `publish`와 `topics`는 프로세스 안 메모리 큐다. 이 문�
 | `internal/serve`의 `OnListen(func(*Listener) error)` | 서버를 만들기 전. `Name`은 `http`나 `ws`다. `Addr`(듣는 주소)을 바꾸고, `Closed`로 그 서버를 빼고, `Plain`으로 `wss`를 루프백 `ws`로 연다 |
 | `Hub.OnUpgrade(func(*http.Request, map[string]any) error)` | `security`를 통과한 뒤, 101 전. `*async.Refusal`을 돌려주면 그 상태로 거절한다. 다른 오류는 503이다. 맵에 넣은 값은 `맥락["client"]`에 보인다. 웹소켓이 될 수 없는 요청(426, 다른 `Origin`의 403)에는 부르지 않는다 |
 | `Hub.OnOpen(func(Client))`, `Hub.OnClose(func(Client))` | 첫 메시지 전, 닫힌 뒤 |
+| `Hub.OnRelay(func(context.Context, Client, *websocket.Conn) error)` | mTLS로 인증하고 `OnUpgrade`가 허가한 뒤 101로 전환한 소켓을 전달한다. 함수가 돌아오면 연결을 닫는다 |
+| `Hub.ServeBearerRelay(w, r, limit, authorize, relay)` | 별도 TLS 허브에서 요청별 Bearer 검증을 거쳐 중계한다. `OnRelay`가 등록된 허브는 거절한다 |
 | `Hub.OnRefuse(func(Client, Refusal) *Refusal)` | 거절을 알리기 전. 바꾼 거절을 돌려준다. nil이면 연결을 닫는다 |
 | `Hub.OnAnswer(func(Client, string, error))` | 답이나 거절을 쓴 뒤, 다음 메시지 전. 둘째 값은 오퍼레이션 이름이다 |
 
 - `Hub`는 `internal/async/<app>`의 변수다. `Hub.Close(id, code, reason)`는 연결을 닫고, `Hub.Send`는 `yongol/async`의 보내기와 같다. `Client.ID`가 연결 id다.
-- `async.Frame(ctx)`는 업무가 처리하는 메시지의 원문이다. 보내는 payload와 답의 맨 위 속성이 `json.RawMessage`면 토큰 사이 공백만 빼고 그대로 나간다. 그 안의 한 객체에 같은 키가 둘이면 받을 때처럼 오류다.
+- `async.Frame(ctx)`는 업무가 처리하는 메시지의 원문이다. 보내는 payload와 답에서 문자열 키 맵과 배열 속 `json.RawMessage`는 토큰 사이 공백만 빼고 그대로 나간다. `[]map[string]any`의 원소마다 `"payload": json.RawMessage(data)`를 넣어도 된다. 수의 표기, 키의 이름과 순서, 문자열의 이스케이프가 남고, 안의 키는 바꾸지 않으므로 계약에 적은 이름으로 적는다. 스키마 검증은 그 안까지 한다. 한 객체에 같은 키가 둘이면 받을 때처럼 오류다. 일반 구조체나 자체 JSON 직렬화가 있는 형 안에서는 원문 보존을 보장하지 않는다.
 - `Plain`인 서버에는 클라이언트 인증서가 없다. `X509` 자리의 판정을 `OnUpgrade`가 대신하므로, 등록하지 않았거나 주소가 루프백 IP가 아니면 시작하지 않는다. **nil을 돌려주면 인증 없이 허용된다. `r.TLS == nil`이면 훅이 반드시 판정한다.** 서버는 시작할 때 이를 WARN으로 남긴다.
 - `OnUpgrade`를 통과해도 연결이 열리지 않을 수 있다(상대가 떠남, 종료). 연결에 딸린 자원은 `OnOpen`에서 잡고 `OnClose`에서 놓는다.
+- `OnRelay`는 투명 중계용 허브에만 등록한다. 등록된 허브에서는 검증된 클라이언트 인증서와 `OnUpgrade`가 모두 필요하다. 일반 메시지 처리와 `Hub.Send` 대신 중계 함수가 소켓을 맡는다. 중계 함수는 메시지 종류와 본문 바이트를 그대로 전달하고, 취소되면 업스트림도 닫는다. 업스트림 구성이 빠졌다면 `OnUpgrade`에서 거절한다. 101 이후의 연결 실패는 HTTP 오류로 되돌릴 수 없으므로 중계 함수가 오류를 반환해 연결을 닫는다.
+- Bearer 전용 경로는 서버를 시작할 때 별도 `async.NewHub(nil, nil)`을 한 번 만들고, 직접 경로를 대조한 뒤 `ServeBearerRelay`에 응답 작성기와 요청, 양수인 메시지 바이트 한도와 두 함수를 준다. 서버가 끝날 때 같은 허브의 `Shutdown(ctx)`을 호출한다. 연결 수, 쓰기 시한, 무응답 감시, 종료는 mTLS 허브와 같은 방식으로 관리한다.
+- Bearer 중계는 TLS 위의 HTTP/1.1 GET과 `Authorization` 헤더 하나를 요구한다. 클라이언트 인증서, `Origin`, 쿠키, 본문, 전송 인코딩이 있으면 거절한다. `authorize func(*http.Request, map[string]any) error`는 101 전에 실제 키와 권한을 확인한다. 허가할 때에만 nil을 반환한다. 요청 취소나 승인 시한이 지난 경우 허가하지 않는다. 허브는 승인 함수가 끝날 때까지 기다리므로 그 함수가 요청 맥락의 취소를 따라야 한다. `relay func(context.Context, async.Client, *websocket.Conn) error`는 승인 후 소켓을 맡는다. 토큰이나 비밀 값을 클라이언트 사실, 오류, 로그에 넣지 않는다.
+- 인증 헤더는 대소문자를 포함해 `Bearer `로 시작하고 그 뒤에 RFC 6750의 b64token 문자로 된 키 하나가 온다. 연결을 연 뒤에 허브가 키 만료나 권한 철회를 검사하지 않는다. 서비스는 필요한 시점에 `Hub.Close`로 해당 연결을 닫는다.
 - `Close`는 처리 중인 메시지와 답, 이미 차례에 든 프레임을 마친 뒤 닫는다. 트랜잭션의 커밋은 기다리지 않는다.
 - 등록한 함수가 패닉하면 그 연결만 1011로 닫는다.
 
@@ -641,7 +647,7 @@ features의 `publish`와 `topics`는 프로세스 안 메모리 큐다. 이 문�
 - 그 밖의 오류: 이쪽의 고장이다. 다시 배달하는 중개자라면 수신 확인을 하지 않는다.
 
 - `receive`는 연결도 순서도 기억하지 않는다. 순서대로 처리하려면 하나씩 부른다.
-- 업무가 부르는 사용자 do에서 생성 패키지 `internal/async`의 `async.Frame(ctx)`(`ctx`는 `tangine.GoContext`)는 처리하는 메시지의 원문이다. 받은 payload를 그대로 저장하거나 넘길 때 쓴다. 보내는 payload와 답의 맨 위 속성이 `json.RawMessage`면 서버와 같이 원문이 나간다.
+- 업무가 부르는 사용자 do에서 생성 패키지 `internal/async`의 `async.Frame(ctx)`(`ctx`는 `tangine.GoContext`)는 처리하는 메시지의 원문이다. 받은 payload를 그대로 저장하거나 넘길 때 쓴다. 보내는 payload와 답의 `json.RawMessage`는 서버와 같은 조건에서 원문이 나간다.
 - 업무의 `맥락["client"]`는 비어 있고 `current-claim`은 없다. 이 app에는 접속해 온 사람이 없다.
 - 소수점과 지수가 없는 수가 64비트 부호 있는 정수의 범위를 넘으면 서버와 같이 400이다.
 - `Frames`를 부르는 업무는 연결만큼 오래 돌므로 트랜잭션을 열지 않는다. 받은 메시지의 업무는 저마다 연다.

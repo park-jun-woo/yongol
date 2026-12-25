@@ -4,11 +4,14 @@ package async
 
 import (
 	"bytes"
+	"encoding"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -61,89 +64,227 @@ func (m *Message) validate(payload map[string]any) error {
 // encode turns a payload with kebab-case keys into a frame: declared
 // properties get their names back, missing const properties are filled in,
 // the correlation id is set and the result is checked. payload is not
-// changed. A json.RawMessage that is a property of the payload goes out byte
-// for byte but for the white space between its tokens, with the keys it has;
-// one key twice in an object is an error, as in a received frame.
+// changed. A json.RawMessage in the maps, slices and arrays of the payload,
+// at any depth, goes out byte for byte but for the white space between its
+// tokens, with the keys it has; one key twice in an object of it is an
+// error, as in a received frame.
 func (m *Message) encode(payload map[string]any, id any) ([]byte, error) {
-	out := maps.Clone(m.consts)
-	raw := map[string]json.RawMessage{}
-	rest := map[string]any{}
-	n := namesOf(m.flatten([]any{m.root}))
-	for key, v := range payload {
-		text, ok := v.(json.RawMessage)
-		if !ok {
-			rest[key] = v
-			continue
-		}
-		name, declared := n.lookup(key, false)
-		if _, both := payload[n.key(name)]; declared && both && key != n.key(name) || !declared && n.taken(key) {
-			continue // as in rename
-		}
-		if !declared {
-			name = key
-		}
-		if text = bytes.TrimSpace(text); !json.Valid(text) || !utf8.Valid(text) {
-			return nil, fmt.Errorf("message %s: %s is not JSON", m.name, key)
-		}
-		if unique, _ := scan(text); !unique {
-			return nil, fmt.Errorf("message %s: %s has a duplicate key", m.name, key)
-		}
-		value, _, err := m.value(text, m.property(name))
-		if err != nil {
-			return nil, err
-		}
-		out[name], raw[name] = value, text
+	copied, err := shaped(payload, 0)
+	if err != nil {
+		return nil, fmt.Errorf("message %s: %w", m.name, err)
 	}
-	if len(rest) > 0 {
-		data, err := json.Marshal(rest)
-		if err != nil {
-			return nil, err
+	renamed, _ := m.rename(copied, false).(map[string]any)
+	out := maps.Clone(m.consts)    // what is written
+	values := maps.Clone(m.consts) // the same for the validator, without json.RawMessage
+	for name, v := range renamed {
+		if text, ok := v.(json.RawMessage); ok {
+			if err = sound(text, name); err == nil {
+				values[name], _, err = m.value(text, m.property(name))
+			}
+		} else {
+			values[name], err = opened(v, name)
 		}
-		value, err := object(data) // its numbers as they are written
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("message %s: %w", m.name, err)
 		}
-		renamed, _ := m.rename(value, false).(map[string]any)
-		maps.Copy(out, renamed)
+		out[name] = v
 	}
 	if m.correlation != "" && id != nil {
-		out[m.correlation] = id
+		out[m.correlation], values[m.correlation] = id, id
 	}
-	if err := m.schema.Validate(out); err != nil {
+	if err := m.schema.Validate(values); err != nil {
 		return nil, fmt.Errorf("message %s: %s", m.name, place(err))
 	}
-	return written(out, raw)
-}
-
-// written is the JSON object out, its keys in order, with the values in raw
-// as their own text instead.
-func written(out map[string]any, raw map[string]json.RawMessage) ([]byte, error) {
 	var buf bytes.Buffer
 	e := json.NewEncoder(&buf)
 	e.SetEscapeHTML(false)
-	buf.WriteByte('{')
-	for i, name := range slices.Sorted(maps.Keys(out)) {
-		if i > 0 {
-			buf.WriteByte(',')
+	if err := write(&buf, e, out); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// maxDepth is how deep a payload of ours may be nested, as in encoding/json.
+// A map that holds itself ends here.
+const maxDepth = 10000
+
+// shaped copies v as JSON values: map[string]any, []any, string, json.Number,
+// bool and nil, and json.RawMessage where v has one in its maps, slices and
+// arrays. Any other Go value, a struct too, is what encoding/json makes of it.
+func shaped(v any, depth int) (any, error) {
+	if depth > maxDepth {
+		return nil, errors.New("the payload is nested too deeply")
+	}
+	switch x := v.(type) {
+	case nil, bool:
+		return v, nil
+	case string:
+		if utf8.ValidString(x) {
+			return x, nil
 		}
-		if err := e.Encode(name); err != nil {
+	case json.RawMessage:
+		if x != nil || depth == 1 { // further in, nil is null as in encoding/json
+			return json.RawMessage(bytes.TrimSpace(x)), nil
+		}
+	case *json.RawMessage:
+		if x != nil {
+			return shaped(*x, depth)
+		}
+	}
+	r := reflect.ValueOf(v)
+	if !walks(r.Type()) {
+		data, err := json.Marshal(v)
+		if err != nil {
 			return nil, err
 		}
-		buf.Truncate(buf.Len() - 1) // the line end of Encode
-		buf.WriteByte(':')
-		if text, ok := raw[name]; ok {
-			if err := json.Compact(&buf, text); err != nil {
+		if !utf8.Valid(data) {
+			return nil, errors.New("not UTF-8")
+		}
+		return jsonschema.UnmarshalJSON(bytes.NewReader(data)) // its numbers as they are written
+	}
+	if r.Kind() != reflect.Array && r.IsNil() {
+		return nil, nil
+	}
+	switch r.Kind() {
+	case reflect.Pointer:
+		return shaped(r.Elem().Interface(), depth+1)
+	case reflect.Map:
+		out := make(map[string]any, r.Len())
+		for i := r.MapRange(); i.Next(); {
+			key := string([]rune(i.Key().String())) // UTF-8, as encoding/json writes it
+			if _, twice := out[key]; twice {
+				return nil, errors.New("the payload has a duplicate key")
+			}
+			e, err := shaped(i.Value().Interface(), depth+1)
+			if err != nil {
 				return nil, err
 			}
-			continue
+			out[key] = e
 		}
-		if err := e.Encode(out[name]); err != nil {
+		return out, nil
+	}
+	out := make([]any, r.Len())
+	for i := range out {
+		e, err := shaped(r.Index(i).Interface(), depth+1)
+		if err != nil {
 			return nil, err
 		}
-		buf.Truncate(buf.Len() - 1)
+		out[i] = e
 	}
-	buf.WriteByte('}')
-	return buf.Bytes(), nil
+	return out, nil
+}
+
+// walks reports whether shaped looks into a value of type t: a map with
+// string keys, a slice, an array or a pointer whose elements may be or hold
+// a json.RawMessage, and that does not write its JSON itself.
+func walks(t reflect.Type) bool {
+	switch t.Kind() {
+	case reflect.Map:
+		if t.Key().Kind() != reflect.String {
+			return false
+		}
+	case reflect.Slice, reflect.Array, reflect.Pointer:
+	default:
+		return false
+	}
+	e := t.Elem()
+	switch e.Kind() {
+	case reflect.Interface, reflect.Map, reflect.Slice, reflect.Array, reflect.Pointer:
+		// A method of *e is out of reach once the element is copied.
+		return !marshals(t) && (marshals(e) || !marshals(reflect.PointerTo(e)))
+	}
+	return false
+}
+
+func marshals(t reflect.Type) bool {
+	return t.Implements(reflect.TypeFor[json.Marshaler]()) || t.Implements(reflect.TypeFor[encoding.TextMarshaler]())
+}
+
+// sound says what is wrong with a json.RawMessage of ours, at the place at.
+func sound(text json.RawMessage, at string) error {
+	if !json.Valid(text) || !utf8.Valid(text) {
+		return fmt.Errorf("%s is not JSON", at)
+	}
+	if unique, _ := scan(text); !unique {
+		return fmt.Errorf("%s has a duplicate key", at)
+	}
+	return nil
+}
+
+// opened copies v, which shaped has made, with the values of its
+// json.RawMessage. They are read in full: unlike a property of the payload,
+// they are in reach of the keywords of the schemas around them.
+func opened(v any, at string) (any, error) {
+	switch x := v.(type) {
+	case json.RawMessage:
+		if err := sound(x, at); err != nil {
+			return nil, err
+		}
+		return jsonschema.UnmarshalJSON(bytes.NewReader(x))
+	case map[string]any:
+		out := make(map[string]any, len(x))
+		for key, e := range x {
+			value, err := opened(e, at+"/"+key)
+			if err != nil {
+				return nil, err
+			}
+			out[key] = value
+		}
+		return out, nil
+	case []any:
+		out := make([]any, len(x))
+		for i, e := range x {
+			value, err := opened(e, at+"/"+strconv.Itoa(i))
+			if err != nil {
+				return nil, err
+			}
+			out[i] = value
+		}
+		return out, nil
+	}
+	return v, nil
+}
+
+// write appends v to buf, which e writes to: the keys of an object in order
+// and a json.RawMessage as its own text.
+func write(buf *bytes.Buffer, e *json.Encoder, v any) error {
+	switch x := v.(type) {
+	case json.RawMessage:
+		return json.Compact(buf, x)
+	case map[string]any:
+		buf.WriteByte('{')
+		for i, key := range slices.Sorted(maps.Keys(x)) {
+			if i > 0 {
+				buf.WriteByte(',')
+			}
+			if err := write(buf, e, key); err != nil {
+				return err
+			}
+			buf.WriteByte(':')
+			if err := write(buf, e, x[key]); err != nil {
+				return err
+			}
+		}
+		buf.WriteByte('}')
+		return nil
+	case []any:
+		buf.WriteByte('[')
+		for i, item := range x {
+			if i > 0 {
+				buf.WriteByte(',')
+			}
+			if err := write(buf, e, item); err != nil {
+				return err
+			}
+		}
+		buf.WriteByte(']')
+		return nil
+	}
+	if err := e.Encode(v); err != nil {
+		return err
+	}
+	buf.Truncate(buf.Len() - 1) // the line end of Encode
+	return nil
 }
 
 // refusal encodes r as the error message of a channel, which declares some

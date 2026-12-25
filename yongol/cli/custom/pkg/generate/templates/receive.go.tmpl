@@ -4,6 +4,7 @@ package service
 
 import (
 	"context"
+	"encoding"
 	"encoding/json"
 	stderrors "errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"maps"
 	"net/http"
 	"reflect"
+	"slices"
 	"sync"
 
 	tangineerrors "github.com/tangine/tangstd/go/pkg/errors"
@@ -75,41 +77,120 @@ func answer(fc *flowContext, op string, reply bool) (map[string]any, error) {
 }
 
 // messageValue makes v JSON-shaped (convert.Plain). The fields of a Go
-// struct become kebab-case keys as everywhere in the context; the keys of
-// a map stay as they are, since they may be a client's own.
+// struct become kebab-case keys as everywhere in the context, but keep their
+// JSON names inside a typed collection such as []map[string]any; the keys of
+// a map stay as they are, since they may be a client's own. A
+// json.RawMessage or json.Number in the maps with string keys, slices,
+// arrays and pointers of v, whatever their types, stays as it is written.
 func messageValue(v any) (any, error) {
+	return messageShape(v, false, 0)
+}
+
+// messageShape is messageValue at a depth of the response. typed tells that v
+// is inside a Go type other than map[string]any and []any. There all is as
+// encoding/json has it: a nil map or slice is null, not an empty one, and the
+// fields of a struct keep their names.
+func messageShape(v any, typed bool, depth int) (any, error) {
+	if depth > 10000 { // as in internal/async: a map that holds itself ends here
+		return nil, stderrors.New("nested too deeply")
+	}
+	inside := typed
 	switch x := v.(type) {
-	case json.Number, json.RawMessage: // as it is written
+	case nil:
+		return nil, nil
+	case json.Number:
 		return x, nil
-	case map[string]any:
-		out := make(map[string]any, len(x))
-		for k, e := range x {
-			p, err := messageValue(e)
+	case json.RawMessage:
+		if x == nil && typed {
+			return nil, nil
+		}
+		return x, nil
+	case map[string]any, []any:
+	default:
+		inside = true
+	}
+	r := reflect.ValueOf(v)
+	if !holdsText(r.Type()) {
+		if !typed && holdsStruct(r.Type()) {
+			return convert.Kebab(v)
+		}
+		return convert.Plain(v)
+	}
+	if inside && r.Kind() != reflect.Array && r.IsNil() {
+		return nil, nil
+	}
+	switch r.Kind() {
+	case reflect.Pointer:
+		return messageShape(r.Elem().Interface(), inside, depth+1)
+	case reflect.Map:
+		out := make(map[string]any, r.Len())
+		for i := r.MapRange(); i.Next(); {
+			p, err := messageShape(i.Value().Interface(), inside, depth+1)
 			if err != nil {
 				return nil, err
 			}
-			out[k] = p
+			out[i.Key().String()] = p
 		}
 		return out, nil
-	case []any:
-		out := make([]any, len(x))
-		for i, e := range x {
-			p, err := messageValue(e)
-			if err != nil {
-				return nil, err
+	}
+	out := make([]any, r.Len())
+	for i := range out {
+		p, err := messageShape(r.Index(i).Interface(), inside, depth+1)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = p
+	}
+	return out, nil
+}
+
+// holdsStruct reports whether t is a struct or pointers, slices and arrays
+// of one.
+func holdsStruct(t reflect.Type) bool {
+	var seen []reflect.Type // a type may be made of itself
+	for !slices.Contains(seen, t) {
+		seen = append(seen, t)
+		switch t.Kind() {
+		case reflect.Pointer, reflect.Slice, reflect.Array:
+			t = t.Elem()
+		default:
+			return t.Kind() == reflect.Struct
+		}
+	}
+	return false
+}
+
+// holdsText reports whether a value of type t may hold a json.RawMessage or
+// a json.Number in maps with string keys, slices, arrays and pointers, none
+// of which writes its JSON itself.
+func holdsText(t reflect.Type) bool {
+	var seen []reflect.Type // a type may be made of itself
+	for !slices.Contains(seen, t) {
+		seen = append(seen, t)
+		if t.Kind() == reflect.Interface || t == reflect.TypeFor[json.RawMessage]() || t == reflect.TypeFor[*json.RawMessage]() || t == reflect.TypeFor[json.Number]() {
+			return true
+		}
+		switch t.Kind() {
+		case reflect.Map:
+			if t.Key().Kind() != reflect.String {
+				return false
 			}
-			out[i] = p
+		case reflect.Slice, reflect.Array, reflect.Pointer:
+		default:
+			return false
 		}
-		return out, nil
+		e := t.Elem()
+		// A method of *e is out of reach once the element is copied.
+		if marshals(t) || !marshals(e) && marshals(reflect.PointerTo(e)) {
+			return false
+		}
+		t = e
 	}
-	t := reflect.TypeOf(v)
-	for t != nil && (t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice || t.Kind() == reflect.Array) {
-		t = t.Elem()
-	}
-	if t != nil && t.Kind() == reflect.Struct {
-		return convert.Kebab(v)
-	}
-	return convert.Plain(v)
+	return false
+}
+
+func marshals(t reflect.Type) bool {
+	return t.Implements(reflect.TypeFor[json.Marshaler]()) || t.Implements(reflect.TypeFor[encoding.TextMarshaler]())
 }
 
 // refusal turns the error of a flow into the refusal the client is told

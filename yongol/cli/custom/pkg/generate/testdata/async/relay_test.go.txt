@@ -1,0 +1,928 @@
+// OnRelay of the generated package internal/async, driven over real mutual
+// TLS. asyncModule copies this file next to runtime_test.go, whose helpers
+// it uses.
+package chat
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"errors"
+	"fmt"
+	"io"
+	"math/big"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"runtime"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"m/internal/async"
+)
+
+// relayServer is a hub behind TLS and a certificate its CA has signed.
+type relayServer struct {
+	hub    *async.Hub
+	srv    *httptest.Server
+	cert   tls.Certificate
+	opened chan async.Client
+	closed chan async.Client
+}
+
+// serveRelay starts a server that asks for client certificates as auth says.
+// OnRelay and OnUpgrade are left to the test.
+func serveRelay(t *testing.T, auth tls.ClientAuthType, handle async.Handler) *relayServer {
+	t.Helper()
+	before := runtime.NumGoroutine()
+	cert, authority := clientCertificate(t)
+	s := &relayServer{
+		hub: async.NewHub([]*async.Channel{Hub.Channel("/ws")}, map[string]*async.Message{
+			"Notice": async.NewMessage("notice", "", `{"type":"notice"}`, `{"type":"object","required":["type"],"properties":{"type":{"const":"notice"}}}`),
+		}),
+		cert: cert, opened: make(chan async.Client, 10), closed: make(chan async.Client, 10),
+	}
+	s.hub.OnOpen(func(c async.Client) { s.opened <- c })
+	s.hub.OnClose(func(c async.Client) { s.closed <- c })
+	s.srv = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.hub.Serve(w, r, s.hub.Channel("/ws"), limit, map[string]any{"id": int64(7)}, map[string]any{"ip": "192.0.2.1"}, handle)
+	}))
+	s.srv.TLS = &tls.Config{ClientAuth: auth, ClientCAs: authority}
+	s.srv.StartTLS()
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		s.hub.Shutdown(ctx)
+		s.srv.Close()
+		settled(t, before)
+	})
+	return s
+}
+
+// clientCertificate returns a client certificate and the CA that signed it.
+func clientCertificate(t *testing.T) (tls.Certificate, *x509.CertPool) {
+	t.Helper()
+	sign := func(template, parent *x509.Certificate, signer *ecdsa.PrivateKey) (*x509.Certificate, *ecdsa.PrivateKey) {
+		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if parent == nil {
+			parent, signer = template, key
+		}
+		template.NotBefore, template.NotAfter = time.Now().Add(-time.Hour), time.Now().Add(time.Hour)
+		der, err := x509.CreateCertificate(rand.Reader, template, parent, key.Public(), signer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cert, err := x509.ParseCertificate(der)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cert, key
+	}
+	ca, caKey := sign(&x509.Certificate{
+		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "relay CA"},
+		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign,
+	}, nil, nil)
+	leaf, key := sign(&x509.Certificate{
+		SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: "relay client"},
+		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+	}, ca, caKey)
+	authority := x509.NewCertPool()
+	authority.AddCert(ca)
+	return tls.Certificate{Certificate: [][]byte{leaf.Raw}, PrivateKey: key}, authority
+}
+
+// ask requests a connection, with the client certificate when certified.
+func (s *relayServer) ask(t *testing.T, certified bool) (*websocket.Conn, *http.Response, error) {
+	t.Helper()
+	roots := x509.NewCertPool()
+	roots.AddCert(s.srv.Certificate())
+	config := &tls.Config{RootCAs: roots}
+	if certified {
+		config.Certificates = []tls.Certificate{s.cert}
+	}
+	transport := &http.Transport{TLSClientConfig: config}
+	t.Cleanup(transport.CloseIdleConnections)
+	c, res, err := websocket.Dial(limited(t), "wss"+strings.TrimPrefix(s.srv.URL, "https"), &websocket.DialOptions{HTTPClient: &http.Client{Transport: transport}})
+	if err == nil {
+		c.SetReadLimit(-1)
+		t.Cleanup(func() { c.CloseNow() })
+	}
+	return c, res, err
+}
+
+// dial is ask with the certificate, and has to succeed.
+func (s *relayServer) dial(t *testing.T) *websocket.Conn {
+	t.Helper()
+	c, _, err := s.ask(t, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func letIn(*http.Request, map[string]any) error { return nil }
+
+// echo relays every message back until the connection ends.
+func echo(ctx context.Context, _ async.Client, conn *websocket.Conn) error {
+	for {
+		kind, data, err := conn.Read(ctx)
+		if err != nil {
+			return err
+		}
+		if err := conn.Write(ctx, kind, data); err != nil {
+			return err
+		}
+	}
+}
+
+// A relay needs a certificate TLS has verified and an OnUpgrade that lets
+// the request pass. Without either the request is refused before the 101.
+func TestRelayRefused(t *testing.T) {
+	refuse := func(*http.Request, map[string]any) error {
+		return &async.Refusal{Status: http.StatusForbidden, Code: "stranger"}
+	}
+	for name, c := range map[string]struct {
+		auth      tls.ClientAuthType
+		certified bool
+		upgrade   func(*http.Request, map[string]any) error
+		status    int
+	}{
+		"no certificate":         {tls.VerifyClientCertIfGiven, false, letIn, http.StatusUnauthorized},
+		"unverified certificate": {tls.RequestClientCert, true, letIn, http.StatusUnauthorized},
+		"no OnUpgrade":           {tls.VerifyClientCertIfGiven, true, nil, http.StatusServiceUnavailable},
+		"OnUpgrade refuses":      {tls.VerifyClientCertIfGiven, true, refuse, http.StatusForbidden},
+		"neither":                {tls.VerifyClientCertIfGiven, false, refuse, http.StatusUnauthorized},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := serveRelay(t, c.auth, func(context.Context, async.Call) (map[string]any, error) {
+				t.Error("an operation ran")
+				return nil, nil
+			})
+			s.hub.OnRelay(func(context.Context, async.Client, *websocket.Conn) error {
+				t.Error("the relay ran")
+				return nil
+			})
+			if c.upgrade != nil {
+				s.hub.OnUpgrade(c.upgrade)
+			}
+			_, res, err := s.ask(t, c.certified)
+			if err == nil || res == nil {
+				t.Fatalf("not refused with an HTTP status: %v %v", res, err)
+			}
+			if res.StatusCode != c.status {
+				t.Errorf("status %d, want %d", res.StatusCode, c.status)
+			}
+			s.hub.Shutdown(limited(t)) // the request has left the hub
+			if len(s.opened) != 0 || len(s.closed) != 0 {
+				t.Error("OnOpen or OnClose of a refused request")
+			}
+		})
+	}
+}
+
+// Without OnRelay a connection over mutual TLS runs the operations, with or
+// without a certificate or an OnUpgrade.
+func TestNoRelay(t *testing.T) {
+	for _, certified := range []bool{true, false} {
+		s := serveRelay(t, tls.VerifyClientCertIfGiven, func(context.Context, async.Call) (map[string]any, error) { return nil, nil })
+		c, _, err := s.ask(t, certified)
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(t, c, `{"type":"work"}`)
+		expect(t, c, `{"type":"worked"}`)
+		if sent, err := s.hub.Send(limited(t), receive(t, s.opened).ID, "Notice", nil); !sent || err != nil {
+			t.Fatal(sent, err)
+		}
+		expect(t, c, `{"type":"notice"}`)
+	}
+}
+
+// The relay has the socket to itself: what comes and goes is byte for byte
+// what was written, no operation runs and Send puts nothing between. It runs
+// between OnOpen and OnClose.
+func TestRelay(t *testing.T) {
+	s := serveRelay(t, tls.RequireAndVerifyClientCert, func(context.Context, async.Call) (map[string]any, error) {
+		t.Error("an operation ran")
+		return nil, nil
+	})
+	s.hub.OnUpgrade(func(_ *http.Request, client map[string]any) error {
+		client["instance"] = "office"
+		return nil
+	})
+	s.hub.OnRefuse(func(_ async.Client, r async.Refusal) *async.Refusal {
+		t.Error("OnRefuse ran")
+		return &r
+	})
+	s.hub.OnAnswer(func(async.Client, string, error) { t.Error("OnAnswer ran") })
+	relayed, leaving, release := make(chan async.Client, 1), make(chan bool, 1), make(chan bool)
+	s.hub.OnRelay(func(ctx context.Context, client async.Client, conn *websocket.Conn) error {
+		if len(s.opened) != 1 {
+			t.Error("the relay ran before OnOpen")
+		}
+		relayed <- client
+		err := echo(ctx, client, conn)
+		leaving <- true
+		<-release
+		return err
+	})
+	c := s.dial(t)
+	client := receive(t, relayed)
+	if client.Facts["instance"] != "office" || client.Facts["ip"] != "192.0.2.1" || client.Facts["connection"] != client.ID || client.Claim["id"] != int64(7) {
+		t.Errorf("client %v", client)
+	}
+	if sent, _ := s.hub.Send(limited(t), client.ID, "Notice", nil); sent {
+		t.Error("Send says that a relayed connection has its message")
+	}
+	for _, m := range []struct {
+		kind websocket.MessageType
+		data []byte
+	}{
+		{websocket.MessageText, []byte(`{"type":"work"}`)}, // would be an operation
+		{websocket.MessageText, []byte(" {\"b\":1.0,\"a\":1e400,\"a\":\"<\\u0061>\"}\r\n")},
+		{websocket.MessageText, []byte("no JSON, 한글")},
+		{websocket.MessageText, []byte{}},
+		{websocket.MessageBinary, []byte{0, 0xff, 0xfe, '\r', '\n', 0}},
+		{websocket.MessageBinary, []byte(`{"type":"work"}`)},
+		{websocket.MessageBinary, []byte{}},
+		{websocket.MessageBinary, bytes.Repeat([]byte{0x80}, limit)}, // exactly the limit
+	} {
+		if err := c.Write(limited(t), m.kind, m.data); err != nil {
+			t.Fatal(err)
+		}
+		kind, data, err := c.Read(limited(t))
+		if err != nil || kind != m.kind || !bytes.Equal(data, m.data) {
+			t.Fatalf("got %v %q %v\nwant %v %q", kind, data, err, m.kind, m.data)
+		}
+	}
+	_ = c.Close(websocket.StatusNormalClosure, "")
+	receive(t, leaving)
+	if len(s.closed) != 0 {
+		t.Error("OnClose before the relay has returned")
+	}
+	close(release)
+	if got := receive(t, s.closed); !reflect.DeepEqual(got, receive(t, s.opened)) || got.ID != client.ID {
+		t.Errorf("OnClose of %v, relay of %v", got, client)
+	}
+}
+
+// The limit of Serve holds for what the relay reads.
+func TestRelayLimit(t *testing.T) {
+	s := serveRelay(t, tls.RequireAndVerifyClientCert, nil)
+	s.hub.OnUpgrade(letIn)
+	ended := make(chan error, 1)
+	s.hub.OnRelay(func(ctx context.Context, client async.Client, conn *websocket.Conn) error {
+		err := echo(ctx, client, conn)
+		ended <- err
+		return err
+	})
+	c := s.dial(t)
+	if err := c.Write(limited(t), websocket.MessageBinary, make([]byte, limit+1)); err != nil {
+		t.Fatal(err)
+	}
+	expectClose(t, c, websocket.StatusMessageTooBig, "")
+	if err := receive(t, ended); !errors.Is(err, websocket.ErrMessageTooBig) {
+		t.Error(err)
+	}
+	receive(t, s.closed)
+}
+
+// Close and Shutdown cancel the context of the relay and tell the client the
+// code; Shutdown waits for the relay to return.
+func TestRelayCanceled(t *testing.T) {
+	for name, c := range map[string]struct {
+		end    func(*testing.T, *async.Hub, string)
+		code   websocket.StatusCode
+		reason string
+	}{
+		"Close": {func(t *testing.T, hub *async.Hub, id string) {
+			if !hub.Close(id, 4000, "replaced") {
+				t.Error("Close did not find the connection")
+			}
+			if hub.Close(id, 4001, "again") {
+				t.Error("closed twice")
+			}
+		}, 4000, "replaced"},
+		"Shutdown": {func(t *testing.T, hub *async.Hub, _ string) { hub.Shutdown(limited(t)) }, websocket.StatusGoingAway, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := serveRelay(t, tls.RequireAndVerifyClientCert, nil)
+			s.hub.OnUpgrade(letIn)
+			ended := make(chan error, 1)
+			s.hub.OnRelay(func(ctx context.Context, _ async.Client, _ *websocket.Conn) error {
+				<-ctx.Done()
+				ended <- ctx.Err()
+				return ctx.Err()
+			})
+			conn := s.dial(t)
+			id := receive(t, s.opened).ID
+			done := make(chan bool)
+			go func() {
+				defer close(done)
+				c.end(t, s.hub, id)
+				if name == "Shutdown" && (len(ended) != 1 || len(s.closed) != 1) {
+					t.Error("Shutdown returned before the relay and OnClose")
+				}
+			}()
+			expectClose(t, conn, c.code, c.reason)
+			receive(t, done)
+			if err := receive(t, ended); !errors.Is(err, context.Canceled) {
+				t.Error(err)
+			}
+			if got := receive(t, s.closed); got.ID != id {
+				t.Errorf("OnClose of %s, want %s", got.ID, id)
+			}
+		})
+	}
+}
+
+// A relay that waits for the client ends on Close too, and the client still
+// learns the code.
+func TestRelayCanceledWhileReading(t *testing.T) {
+	s := serveRelay(t, tls.RequireAndVerifyClientCert, nil)
+	s.hub.OnUpgrade(letIn)
+	s.hub.OnRelay(echo)
+	c := s.dial(t)
+	write(t, c, "ready")
+	if _, _, err := c.Read(limited(t)); err != nil {
+		t.Fatal(err)
+	}
+	if !s.hub.Close(receive(t, s.opened).ID, 4000, "replaced") {
+		t.Error("Close did not find the connection")
+	}
+	expectClose(t, c, 4000, "replaced")
+	receive(t, s.closed)
+}
+
+// A relay that ignores its context and a client that answers no close do not
+// hold a Shutdown that has run out of time: the connection is cut.
+func TestRelayShutdownDeadline(t *testing.T) {
+	s := serveRelay(t, tls.RequireAndVerifyClientCert, nil)
+	s.hub.OnUpgrade(letIn)
+	s.hub.OnRelay(func(_ context.Context, client async.Client, conn *websocket.Conn) error {
+		return echo(context.Background(), client, conn)
+	})
+	s.dial(t)
+	receive(t, s.opened)
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	begin := time.Now()
+	s.hub.Shutdown(ctx)
+	if took := time.Since(begin); took > 2*time.Second {
+		t.Errorf("Shutdown took %v", took)
+	}
+	receive(t, s.closed)
+}
+
+// However a relay returns, its connection is closed, OnClose runs, the
+// client learns nothing of the error, and the hub serves the next one.
+func TestRelayReturns(t *testing.T) {
+	s := serveRelay(t, tls.RequireAndVerifyClientCert, nil)
+	s.hub.OnUpgrade(letIn)
+	s.hub.OnRelay(func(ctx context.Context, _ async.Client, conn *websocket.Conn) error {
+		_, data, err := conn.Read(ctx)
+		if err != nil {
+			return err
+		}
+		switch string(data) {
+		case "error":
+			return errors.New("secret detail")
+		case "panic":
+			panic("secret detail")
+		}
+		return nil
+	})
+	bystander := s.dial(t)
+	other := receive(t, s.opened).ID
+	for _, c := range []struct {
+		how  string
+		code websocket.StatusCode
+	}{
+		{"error", websocket.StatusInternalError},
+		{"panic", websocket.StatusInternalError},
+		{"nil", websocket.StatusNormalClosure},
+	} {
+		conn := s.dial(t)
+		id := receive(t, s.opened).ID
+		write(t, conn, c.how)
+		_, _, err := conn.Read(limited(t))
+		var end websocket.CloseError
+		if !errors.As(err, &end) || end.Code != c.code || strings.Contains(end.Reason, "secret") {
+			t.Errorf("%s: %v, want close %d", c.how, err, c.code)
+		}
+		if got := receive(t, s.closed).ID; got != id {
+			t.Errorf("%s: OnClose of %s, want %s", c.how, got, id)
+		}
+		if s.hub.Close(id, 4000, "") {
+			t.Errorf("%s: the connection is still open", c.how)
+		}
+	}
+	write(t, bystander, "nil") // still served
+	expectClose(t, bystander, websocket.StatusNormalClosure, "")
+	if got := receive(t, s.closed).ID; got != other {
+		t.Errorf("OnClose of %s, want %s", got, other)
+	}
+}
+
+// token is the header of a request that ServeBearerRelay lets pass.
+var token = http.Header{"Authorization": {"Bearer key"}}
+
+// serveBearer starts a server that relays with a Bearer token on a hub of its
+// own. prepare may change the server before it starts, as httptest.Server
+// allows; it starts with TLS unless secure is false.
+func serveBearer(t *testing.T, secure bool, prepare func(*httptest.Server), authorize func(*http.Request, map[string]any) error, relay func(context.Context, async.Client, *websocket.Conn) error) (*async.Hub, *httptest.Server) {
+	t.Helper()
+	before := runtime.NumGoroutine()
+	hub := async.NewHub(nil, nil)
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hub.ServeBearerRelay(w, r, limit, authorize, relay)
+	}))
+	if prepare != nil {
+		prepare(srv)
+	}
+	if secure {
+		srv.StartTLS()
+	} else {
+		srv.Start()
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		hub.Shutdown(ctx)
+		srv.Close()
+		settled(t, before)
+	})
+	return hub, srv
+}
+
+// askBearer requests a connection with header and without a certificate.
+func askBearer(t *testing.T, srv *httptest.Server, header http.Header) (*websocket.Conn, *http.Response, error) {
+	t.Helper()
+	roots := x509.NewCertPool()
+	roots.AddCert(srv.Certificate())
+	transport := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots}}
+	t.Cleanup(transport.CloseIdleConnections)
+	c, res, err := websocket.Dial(limited(t), "wss"+strings.TrimPrefix(srv.URL, "https"), &websocket.DialOptions{HTTPClient: &http.Client{Transport: transport}, HTTPHeader: header})
+	if err == nil {
+		c.SetReadLimit(-1)
+		t.Cleanup(func() { c.CloseNow() })
+	}
+	return c, res, err
+}
+
+// dialBearer is askBearer with the token, and has to succeed.
+func dialBearer(t *testing.T, srv *httptest.Server) *websocket.Conn {
+	t.Helper()
+	c, _, err := askBearer(t, srv, token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// expectRefused wants an HTTP error in place of the 101, whichever it is.
+func expectRefused(t *testing.T, res *http.Response) {
+	t.Helper()
+	if res == nil || res.StatusCode < 400 || res.StatusCode > 599 {
+		t.Fatalf("not refused with an HTTP error: %v", res)
+	}
+}
+
+// Only a GET over HTTP/1.1 and TLS, without a client certificate, Origin,
+// Cookie or body and with one Bearer token, becomes a connection. Every
+// request differs from the first, which passes, in one thing.
+func TestBearerRelayRequest(t *testing.T) {
+	const (
+		get     = "GET / HTTP/1.1\r\n"
+		upgrade = "Host: 127.0.0.1\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+		bearer  = "Authorization: Bearer key\r\n"
+	)
+	for name, c := range map[string]struct {
+		request string
+		plain   bool               // without TLS
+		auth    tls.ClientAuthType // the client shows a certificate unless it is 0
+		passes  bool
+	}{
+		"right":                  {request: get + upgrade + bearer + "\r\n", passes: true},
+		"no TLS":                 {request: get + upgrade + bearer + "\r\n", plain: true},
+		"verified certificate":   {request: get + upgrade + bearer + "\r\n", auth: tls.VerifyClientCertIfGiven},
+		"unverified certificate": {request: get + upgrade + bearer + "\r\n", auth: tls.RequestClientCert},
+		"HTTP/1.0":               {request: "GET / HTTP/1.0\r\n" + upgrade + bearer + "\r\n"},
+		"POST":                   {request: "POST / HTTP/1.1\r\n" + upgrade + bearer + "Content-Length: 0\r\n\r\n"},
+		"no upgrade":             {request: get + "Host: 127.0.0.1\r\n" + bearer + "\r\n"},
+		"same origin":            {request: get + upgrade + bearer + "Origin: https://127.0.0.1\r\n\r\n"},
+		"null origin":            {request: get + upgrade + bearer + "Origin: null\r\n\r\n"},
+		"cookie":                 {request: get + upgrade + bearer + "Cookie: session=1\r\n\r\n"},
+		"body":                   {request: get + upgrade + bearer + "Content-Length: 1\r\n\r\nx"},
+		"chunked body":           {request: get + upgrade + bearer + "Transfer-Encoding: chunked\r\n\r\n1\r\nx\r\n0\r\n\r\n"},
+		"no Authorization":       {request: get + upgrade + "\r\n"},
+		"two Authorizations":     {request: get + upgrade + bearer + bearer + "\r\n"},
+		"Basic":                  {request: get + upgrade + "Authorization: Basic a2V5Og==\r\n\r\n"},
+		"no token":               {request: get + upgrade + "Authorization: Bearer \r\n\r\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cert, authority := clientCertificate(t)
+			relayed := make(chan bool, 1)
+			_, srv := serveBearer(t, !c.plain, func(srv *httptest.Server) {
+				srv.TLS = &tls.Config{ClientAuth: c.auth, ClientCAs: authority}
+			}, letIn, func(ctx context.Context, client async.Client, conn *websocket.Conn) error {
+				relayed <- true
+				return echo(ctx, client, conn)
+			})
+			conn, err := net.Dial("tcp", srv.Listener.Addr().String())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.Close()
+			_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
+			if !c.plain {
+				roots := x509.NewCertPool()
+				roots.AddCert(srv.Certificate())
+				config := &tls.Config{RootCAs: roots, ServerName: "127.0.0.1"}
+				if c.auth != tls.NoClientCert {
+					config.Certificates = []tls.Certificate{cert}
+				}
+				conn = tls.Client(conn, config)
+			}
+			if _, err := conn.Write([]byte(c.request)); err != nil {
+				t.Fatal(err)
+			}
+			res, err := http.ReadResponse(bufio.NewReader(conn), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer res.Body.Close()
+			if c.passes {
+				if res.StatusCode != http.StatusSwitchingProtocols {
+					t.Fatalf("status %d", res.StatusCode)
+				}
+				receive(t, relayed)
+				return
+			}
+			expectRefused(t, res)
+			if len(relayed) != 0 {
+				t.Error("the relay ran")
+			}
+		})
+	}
+}
+
+// HTTP/2 is refused, though TLS and the token are right.
+func TestBearerRelayHTTP2(t *testing.T) {
+	_, srv := serveBearer(t, true, func(srv *httptest.Server) { srv.EnableHTTP2 = true }, letIn, func(context.Context, async.Client, *websocket.Conn) error {
+		t.Error("the relay ran")
+		return nil
+	})
+	req, err := http.NewRequestWithContext(limited(t), http.MethodGet, srv.URL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header = token.Clone()
+	res, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if res.ProtoMajor != 2 {
+		t.Fatalf("asked over %s", res.Proto)
+	}
+	expectRefused(t, res)
+}
+
+// Nothing but an authorize that returns nil lets a request pass. The status
+// of its *Refusal is the answer; the text of another error stays inside.
+func TestBearerRelayAuthorize(t *testing.T) {
+	fail := func(err error) func(*http.Request, map[string]any) error {
+		return func(*http.Request, map[string]any) error { return err }
+	}
+	for name, c := range map[string]struct {
+		authorize func(*http.Request, map[string]any) error
+		status    int // 0 for any error
+	}{
+		"no authorize":    {nil, 0},
+		"unauthorized":    {fail(&async.Refusal{Status: http.StatusUnauthorized, Code: "unauthorized"}), http.StatusUnauthorized},
+		"forbidden":       {fail(&async.Refusal{Status: http.StatusForbidden, Code: "stranger"}), http.StatusForbidden},
+		"wrapped refusal": {fail(fmt.Errorf("wrapped: %w", &async.Refusal{Status: http.StatusTooManyRequests})), http.StatusTooManyRequests},
+		"refusal of 200":  {fail(&async.Refusal{Status: http.StatusOK}), 0},
+		"other error":     {fail(errors.New("secret detail")), 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, srv := serveBearer(t, true, nil, c.authorize, func(context.Context, async.Client, *websocket.Conn) error {
+				t.Error("the relay ran")
+				return nil
+			})
+			_, res, err := askBearer(t, srv, token)
+			if err == nil {
+				t.Fatal("connected")
+			}
+			expectRefused(t, res)
+			if c.status != 0 && res.StatusCode != c.status {
+				t.Errorf("status %d, want %d", res.StatusCode, c.status)
+			}
+			if body, _ := io.ReadAll(res.Body); bytes.Contains(body, []byte("secret")) {
+				t.Errorf("the client is told %s", body)
+			}
+		})
+	}
+	t.Run("no relay", func(t *testing.T) {
+		_, srv := serveBearer(t, true, nil, letIn, nil)
+		_, res, err := askBearer(t, srv, token)
+		if err == nil {
+			t.Fatal("connected")
+		}
+		expectRefused(t, res)
+	})
+}
+
+// authorize sees the token and tells the relay who the client is. What comes
+// and goes is byte for byte what was written, up to the limit.
+func TestBearerRelay(t *testing.T) {
+	relayed := make(chan async.Client, 1)
+	_, srv := serveBearer(t, true, nil, func(r *http.Request, client map[string]any) error {
+		if got := r.Header.Get("Authorization"); got != "Bearer key" {
+			t.Errorf("Authorization %q", got)
+		}
+		client["instance"], client["connection"] = "office", "spoof"
+		return nil
+	}, func(ctx context.Context, client async.Client, conn *websocket.Conn) error {
+		relayed <- client
+		return echo(ctx, client, conn)
+	})
+	c := dialBearer(t, srv)
+	if client := receive(t, relayed); client.ID == "" || client.Facts["instance"] != "office" || client.Facts["connection"] != client.ID {
+		t.Errorf("client %v", client)
+	}
+	for _, m := range []struct {
+		kind websocket.MessageType
+		data []byte
+	}{
+		{websocket.MessageText, []byte(" {\"b\":1.23400,\"a\":9007199254740993,\"a\":\"<\\u0061>\"}\r\n")},
+		{websocket.MessageText, []byte("no JSON, 한글")},
+		{websocket.MessageText, []byte{}},
+		{websocket.MessageBinary, []byte{0, 0xff, 0xfe, '\r', '\n', 0}},
+		{websocket.MessageBinary, []byte{}},
+		{websocket.MessageBinary, bytes.Repeat([]byte{0x80}, limit)}, // exactly the limit
+	} {
+		if err := c.Write(limited(t), m.kind, m.data); err != nil {
+			t.Fatal(err)
+		}
+		kind, data, err := c.Read(limited(t))
+		if err != nil || kind != m.kind || !bytes.Equal(data, m.data) {
+			t.Fatalf("got %v %q %v\nwant %v %q", kind, data, err, m.kind, m.data)
+		}
+	}
+}
+
+// A message past the limit ends the relay and the connection.
+func TestBearerRelayLimit(t *testing.T) {
+	ended := make(chan error, 1)
+	_, srv := serveBearer(t, true, nil, letIn, func(ctx context.Context, client async.Client, conn *websocket.Conn) error {
+		err := echo(ctx, client, conn)
+		ended <- err
+		return err
+	})
+	c := dialBearer(t, srv)
+	if err := c.Write(limited(t), websocket.MessageBinary, make([]byte, limit+1)); err != nil {
+		t.Fatal(err)
+	}
+	expectClose(t, c, websocket.StatusMessageTooBig, "")
+	if err := receive(t, ended); !errors.Is(err, websocket.ErrMessageTooBig) {
+		t.Error(err)
+	}
+}
+
+// Close and Shutdown cancel the context of the relay and tell the client the
+// code. Shutdown waits for the relay, and nobody connects after it.
+func TestBearerRelayCanceled(t *testing.T) {
+	for name, code := range map[string]websocket.StatusCode{"Close": 4000, "Shutdown": websocket.StatusGoingAway} {
+		t.Run(name, func(t *testing.T) {
+			relayed, ended := make(chan async.Client, 1), make(chan error, 1)
+			hub, srv := serveBearer(t, true, nil, letIn, func(ctx context.Context, client async.Client, _ *websocket.Conn) error {
+				relayed <- client
+				<-ctx.Done()
+				ended <- ctx.Err()
+				return ctx.Err()
+			})
+			c := dialBearer(t, srv)
+			id := receive(t, relayed).ID
+			done := make(chan bool)
+			go func() {
+				defer close(done)
+				if name == "Close" {
+					if !hub.Close(id, 4000, "replaced") {
+						t.Error("Close did not find the connection")
+					}
+					return
+				}
+				hub.Shutdown(limited(t))
+				if len(ended) != 1 {
+					t.Error("Shutdown returned before the relay")
+				}
+			}()
+			expectClose(t, c, code, "")
+			receive(t, done)
+			if err := receive(t, ended); !errors.Is(err, context.Canceled) {
+				t.Error(err)
+			}
+			if name == "Shutdown" {
+				_, res, err := askBearer(t, srv, token)
+				if err == nil {
+					t.Fatal("connected after Shutdown")
+				}
+				expectRefused(t, res)
+			}
+		})
+	}
+}
+
+// A relay that ignores its context does not hold a Shutdown that has run out
+// of time: the connection is cut.
+func TestBearerRelayShutdownDeadline(t *testing.T) {
+	relayed, ended := make(chan bool, 1), make(chan bool, 1)
+	hub, srv := serveBearer(t, true, nil, letIn, func(_ context.Context, client async.Client, conn *websocket.Conn) error {
+		relayed <- true
+		err := echo(context.Background(), client, conn)
+		ended <- true
+		return err
+	})
+	dialBearer(t, srv)
+	receive(t, relayed)
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	begin := time.Now()
+	hub.Shutdown(ctx)
+	if took := time.Since(begin); took > 2*time.Second {
+		t.Errorf("Shutdown took %v", took)
+	}
+	receive(t, ended)
+}
+
+// A token stands in for the certificate of OnRelay nowhere: Serve still asks
+// for the certificate, and ServeBearerRelay refuses a hub that has OnRelay.
+func TestBearerRelayApart(t *testing.T) {
+	s := serveRelay(t, tls.VerifyClientCertIfGiven, nil)
+	s.hub.OnUpgrade(letIn)
+	s.hub.OnRelay(echo)
+	_, res, err := askBearer(t, s.srv, token)
+	if err == nil || res == nil || res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("a token without a certificate: %v %v", res, err)
+	}
+	c := s.dial(t)
+	write(t, c, "ready")
+	if _, data, err := c.Read(limited(t)); err != nil || string(data) != "ready" {
+		t.Fatalf("with the certificate: %q %v", data, err)
+	}
+
+	hub, srv := serveBearer(t, true, nil, letIn, func(context.Context, async.Client, *websocket.Conn) error {
+		t.Error("the relay of the token ran")
+		return nil
+	})
+	hub.OnUpgrade(letIn)
+	hub.OnRelay(func(context.Context, async.Client, *websocket.Conn) error {
+		t.Error("the relay of the certificate ran")
+		return nil
+	})
+	if _, res, err = askBearer(t, srv, token); err == nil {
+		t.Fatal("connected to a hub that has OnRelay")
+	}
+	expectRefused(t, res)
+}
+
+// The context of authorize ends when the client leaves and when Shutdown has
+// run out of time. The relay does not run then, even if authorize has let the
+// request pass.
+func TestBearerRelayAuthorizeCanceled(t *testing.T) {
+	for _, name := range []string{"client leaves", "Shutdown"} {
+		t.Run(name, func(t *testing.T) {
+			asked, ended := make(chan bool, 1), make(chan bool, 1)
+			hub, srv := serveBearer(t, true, nil, func(r *http.Request, _ map[string]any) error {
+				asked <- true
+				<-r.Context().Done()
+				ended <- true
+				return nil
+			}, func(context.Context, async.Client, *websocket.Conn) error {
+				t.Error("the relay ran")
+				return nil
+			})
+			roots := x509.NewCertPool()
+			roots.AddCert(srv.Certificate())
+			transport := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots}}
+			defer transport.CloseIdleConnections()
+			ctx, leave := context.WithCancel(limited(t))
+			defer leave()
+			failed := make(chan error, 1)
+			go func() {
+				c, _, err := websocket.Dial(ctx, "wss"+strings.TrimPrefix(srv.URL, "https"), &websocket.DialOptions{HTTPClient: &http.Client{Transport: transport}, HTTPHeader: token})
+				if err == nil {
+					c.CloseNow()
+				}
+				failed <- err
+			}()
+			receive(t, asked)
+			begin := time.Now()
+			if name == "Shutdown" {
+				short, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+				defer cancel()
+				hub.Shutdown(short)
+			} else {
+				leave()
+			}
+			receive(t, ended)
+			if took := time.Since(begin); took > 2*time.Second {
+				t.Errorf("authorize was canceled after %v", took)
+			}
+			if err := receive(t, failed); err == nil {
+				t.Error("connected")
+			}
+			hub.Shutdown(limited(t)) // the request has left the hub
+		})
+	}
+}
+
+// ServeBearerRelay returns after authorize has, also when the client has left
+// or Shutdown has run out of time while authorize still cleans up. held is not
+// guarded, so the race detector sees a return that comes before.
+func TestBearerRelayAuthorizeCleansUp(t *testing.T) {
+	for _, name := range []string{"client leaves", "Shutdown"} {
+		t.Run(name, func(t *testing.T) {
+			asked, cleaning, returned := make(chan bool, 1), make(chan bool, 1), make(chan bool, 1)
+			finish := make(chan bool)
+			release := sync.OnceFunc(func() { close(finish) })
+			held := 0
+			hub, srv := serveBearer(t, true, func(srv *httptest.Server) {
+				serve := srv.Config.Handler
+				srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					serve.ServeHTTP(w, r)
+					if held != 0 {
+						t.Error("returned before authorize had cleaned up")
+					}
+					returned <- true
+				})
+			}, func(r *http.Request, _ map[string]any) error {
+				held++
+				asked <- true
+				<-r.Context().Done()
+				cleaning <- true
+				<-finish
+				held--
+				return nil
+			}, func(context.Context, async.Client, *websocket.Conn) error {
+				t.Error("the relay ran")
+				return nil
+			})
+			defer release()
+			roots := x509.NewCertPool()
+			roots.AddCert(srv.Certificate())
+			transport := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots}}
+			defer transport.CloseIdleConnections()
+			ctx, leave := context.WithCancel(limited(t))
+			defer leave()
+			failed := make(chan error, 1)
+			go func() {
+				c, _, err := websocket.Dial(ctx, "wss"+strings.TrimPrefix(srv.URL, "https"), &websocket.DialOptions{HTTPClient: &http.Client{Transport: transport}, HTTPHeader: token})
+				if err == nil {
+					c.CloseNow()
+				}
+				failed <- err
+			}()
+			receive(t, asked)
+			if name == "Shutdown" {
+				short, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+				defer cancel()
+				begin := time.Now()
+				hub.Shutdown(short) // does not wait for authorize past its time
+				if took := time.Since(begin); took > 2*time.Second {
+					t.Errorf("Shutdown took %v", took)
+				}
+			} else {
+				leave()
+			}
+			receive(t, cleaning)
+			select {
+			case <-returned:
+				t.Fatal("ServeBearerRelay returned while authorize ran")
+			case <-time.After(100 * time.Millisecond):
+			}
+			release()
+			receive(t, returned)
+			if err := receive(t, failed); err == nil {
+				t.Error("connected")
+			}
+			hub.Shutdown(limited(t)) // the request has left the hub
+		})
+	}
+}

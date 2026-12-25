@@ -1,5 +1,5 @@
 //ff:func feature=generate type=test control=iteration dimension=1
-//ff:what generateReceives 시험 — ws 서버 app만, receive마다 다리 파일; 만든 코드를 컴파일하고 실행한다(답, 업무 거절, 내부 오류, 트랜잭션 되돌림, 업무 없음); ws 서버가 없으면 아무것도 쓰지 않는다
+//ff:what generateReceives 시험 — ws 서버 app만, receive마다 다리 파일; 만든 코드를 컴파일하고 실행한다(답, 업무 거절, 내부 오류, 트랜잭션 되돌림, 업무 없음, 답에 담은 원문); ws 서버가 없으면 아무것도 쓰지 않는다
 package generate
 
 import (
@@ -35,10 +35,14 @@ func TestGenerateReceives(t *testing.T) {
 		apps = append(apps, backendApp{Name: name, Pkg: appPkg(name), App: &yongol.App{AsyncAPI: doc, Services: set}})
 	}
 	apps[0].App.Features = &features.Document{Features: []features.Feature{{Ops: []features.Op{{OperationID: "Join", Diagnostics: []features.DiagnosticEntry{{Code: "JN-1", Severity: "check", Summary: "s", Message: "m"}}}}}}}
-	if err := renderTemplate("go.mod.tmpl", filepath.Join(backend, "go.mod"), goModData{Module: "m", Tangdown: true, Replaces: replacesFor(true)}); err != nil {
+	if err := renderTemplate("go.mod.tmpl", filepath.Join(backend, "go.mod"), goModData{Module: "m", Tangdown: true, Client: true, Replaces: replacesFor(true)}); err != nil {
 		t.Fatal(err)
 	}
 	if err := renderTemplate("convert.go.tmpl", filepath.Join(backend, "internal", "convert", "convert.go"), nil); err != nil {
+		t.Fatal(err)
+	}
+	// Of a client: its frames need no connection.
+	if err := generateAsyncRuntime(filepath.Join(backend, "internal", "async"), "m", true); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := generateAppFlows(apps, specs, backend, "m", true, map[string]bool{"UserCreate": true}); err != nil {

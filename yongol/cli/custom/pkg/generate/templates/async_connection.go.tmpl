@@ -33,6 +33,14 @@ type connection struct {
 	cancel  context.CancelFunc
 	stop    chan closing // holds the first request to close
 
+	// What OnRelay and OnUpgrade had when the request came; relay is nil when
+	// the connection serves the contract, and guards is only set with it.
+	relay  func(context.Context, Client, *websocket.Conn) error
+	guards []func(*http.Request, map[string]any) error
+
+	// What verifies the token of ServeBearerRelay, which sets relay too.
+	authorize func(*http.Request, map[string]any) error
+
 	conn  *websocket.Conn
 	up    *upgrade
 	out   *outbox
@@ -132,10 +140,61 @@ func (c *connection) writeAll() {
 	}
 }
 
+// ask has fs, authorize first, decide on r within the bound of an upgrade. It
+// returns after they have, and a nil that comes after the context has ended is
+// an error. They get a copy of r, so what they do to it changes nothing here.
+// What a panic holds may be the token, so the log gets its type only.
+func (c *connection) ask(r *http.Request, fs []func(*http.Request, map[string]any) error) (err error) {
+	ctx, cancel := context.WithTimeout(r.Context(), c.hub.limits.upgrade)
+	defer cancel()
+	defer context.AfterFunc(c.ctx, cancel)() // Shutdown ran out of time
+	returned := false
+	defer func() {
+		if p := recover(); p != nil || !returned {
+			slog.Error("async: authorize did not return", "channel", c.channel.Address, "panic", fmt.Sprintf("%T", p), "stack", string(debug.Stack()))
+			err = errors.New("async: authorize did not return")
+		}
+	}()
+	asked := r.Clone(ctx)
+	for _, f := range fs {
+		if err = f(asked, c.client.Facts); err == nil {
+			err = ctx.Err() // too late, or nobody is there any more
+		}
+		if err != nil {
+			break
+		}
+	}
+	returned = true
+	return err
+}
+
+// hand runs the relay function and says how the connection closes after
+// it. What the error or the panic holds may come from the messages, so
+// neither the client nor the log gets it.
+func (c *connection) hand(ctx context.Context, ended chan<- closing) {
+	how := closing{websocket.StatusInternalError, "Internal error"}
+	returned := false
+	defer func() {
+		if p := recover(); p != nil || !returned {
+			slog.Error("async: relay function did not return", "channel", c.channel.Address, "connection", c.client.ID, "panic", fmt.Sprintf("%T", p), "stack", string(debug.Stack()))
+		}
+		ended <- how
+	}()
+	err := c.relay(ctx, c.view(), c.conn)
+	returned = true
+	switch {
+	case err == nil:
+		how = closing{code: websocket.StatusNormalClosure}
+	case websocket.CloseStatus(err) == -1 && ctx.Err() == nil && !c.up.conn.deaf.Load():
+		slog.Warn("async: relay function failed", "channel", c.channel.Address, "connection", c.client.ID, "type", fmt.Sprintf("%T", err))
+	}
+}
+
 // watch pings a silent client until ctx ends and cuts a connection that
 // stays silent. Silence says nothing while a frame waits for the running
 // message, since nothing is read then, nor while one is being written, which
-// has its own bound: a ping would wait behind it.
+// has its own bound: a ping would wait behind it. With a relay the network
+// connection knows both.
 func (c *connection) watch(ctx context.Context) {
 	tick := time.NewTicker(c.hub.limits.ping)
 	defer tick.Stop()
@@ -145,7 +204,7 @@ func (c *connection) watch(ctx context.Context) {
 			return
 		case <-tick.C:
 		}
-		if c.busy.Load() || c.sends.Load() {
+		if c.busy.Load() || c.sends.Load() || c.relay != nil && !c.up.conn.listens() {
 			c.up.conn.heard.Store(time.Now().UnixNano())
 			continue
 		}
@@ -351,13 +410,45 @@ func (u *upgrade) WriteHeaderNow() {
 // listened is a network connection that knows when it last read something.
 type listened struct {
 	net.Conn
-	heard atomic.Int64 // Unix time in nanoseconds
+	heard   atomic.Int64  // Unix time in nanoseconds
+	bound   time.Duration // of one write; 0 without one (set before a relay)
+	reading atomic.Bool
+	writing atomic.Bool
+	deaf    atomic.Bool // what still comes is dropped (Close, Shutdown with a relay)
 }
 
 func (l *listened) Read(p []byte) (int, error) {
-	n, err := l.Conn.Read(p)
-	if n > 0 {
-		l.heard.Store(time.Now().UnixNano())
+	l.reading.Store(true)
+	defer l.reading.Store(false)
+	for {
+		n, err := l.Conn.Read(p)
+		if n > 0 {
+			l.heard.Store(time.Now().UnixNano())
+		}
+		if !l.deaf.Load() {
+			return n, err
+		}
+		if err != nil {
+			return 0, err
+		}
+	}
+}
+
+// Write ends the connection when the client does not take p within bound.
+func (l *listened) Write(p []byte) (int, error) {
+	if l.bound == 0 {
+		return l.Conn.Write(p)
+	}
+	l.writing.Store(true)
+	defer l.writing.Store(false)
+	_ = l.Conn.SetWriteDeadline(time.Now().Add(l.bound))
+	n, err := l.Conn.Write(p)
+	if err != nil {
+		_ = l.Conn.Close()
 	}
 	return n, err
 }
+
+// listens reports whether silence is the client's: something waits to read
+// from it and nothing is being written to it.
+func (l *listened) listens() bool { return l.reading.Load() && !l.writing.Load() }

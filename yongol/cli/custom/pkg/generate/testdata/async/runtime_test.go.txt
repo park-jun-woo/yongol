@@ -51,16 +51,22 @@ func serve(t *testing.T, handle async.Handler) (*async.Hub, string) {
 		hub.Shutdown(ctx)
 		srv.Close()
 		http.DefaultClient.CloseIdleConnections()
-		for range 100 {
-			if runtime.NumGoroutine() <= before {
-				return
-			}
-			time.Sleep(20 * time.Millisecond)
-		}
-		buf := make([]byte, 1<<16)
-		t.Errorf("goroutines: %d before, %d after\n%s", before, runtime.NumGoroutine(), buf[:runtime.Stack(buf, true)])
+		settled(t, before)
 	})
 	return hub, "ws" + strings.TrimPrefix(srv.URL, "http")
+}
+
+// settled waits until no more than before goroutines run.
+func settled(t *testing.T, before int) {
+	t.Helper()
+	for range 100 {
+		if runtime.NumGoroutine() <= before {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	buf := make([]byte, 1<<16)
+	t.Errorf("goroutines: %d before, %d after\n%s", before, runtime.NumGoroutine(), buf[:runtime.Stack(buf, true)])
 }
 
 func dial(t *testing.T, url string) *websocket.Conn {

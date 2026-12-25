@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"runtime/debug"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -39,6 +40,7 @@ type Hub struct {
 	onAnswer  []func(Client, string, error)
 	onOpen    []func(Client)
 	onClose   []func(Client)
+	onRelay   func(context.Context, Client, *websocket.Conn) error
 	draining  bool          // Shutdown was called
 	drained   chan struct{} // closed when draining and nothing is serving
 }
@@ -80,19 +82,13 @@ func (h *Hub) Channel(address string) *Channel {
 // adds "connection". The functions of OnUpgrade may still refuse it. During
 // Shutdown, and with too many connections, the answer is 503.
 func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, ch *Channel, limit int64, claim, client map[string]any, handle Handler) {
-	facts := map[string]any{}
-	maps.Copy(facts, client)
-	id := rand.Text()
-	facts["connection"] = id
-	// The request's own context ends in ways that say nothing about the
-	// connection once it is hijacked: only its values are kept.
-	ctx, cancel := context.WithCancel(context.WithoutCancel(r.Context()))
-	defer cancel()
-	c := &connection{
-		hub: h, client: Client{ID: id, Facts: facts, Claim: claim}, channel: ch,
-		ctx: ctx, cancel: cancel, stop: make(chan closing, 1),
-		out: newOutbox(&h.backlog, h.limits.backlog), wrote: make(chan struct{}), gone: make(chan struct{}),
+	c := h.connection(r, ch, claim, client)
+	defer c.cancel()
+	h.mu.Lock()
+	if c.relay = h.onRelay; c.relay != nil {
+		c.guards = slices.Clone(h.onUpgrade)
 	}
+	h.mu.Unlock()
 	if !h.enter(c) {
 		http.Error(w, http.StatusText(http.StatusServiceUnavailable), http.StatusServiceUnavailable)
 		return
@@ -102,7 +98,11 @@ func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, ch *Channel, limit i
 		return
 	}
 	defer c.conn.CloseNow()
-	defer h.forget(id)
+	defer h.forget(c.client.ID)
+	if c.relay != nil {
+		h.pass(c, limit)
+		return
+	}
 	watched, unwatch := context.WithCancel(context.Background())
 	var helpers sync.WaitGroup
 	helpers.Go(c.writeAll)
@@ -113,7 +113,7 @@ func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, ch *Channel, limit i
 	go c.read(limit, frames)
 	end := c.run(frames, handle)
 
-	h.forget(id)
+	h.forget(c.client.ID)
 	c.out.end()
 	select {
 	case <-c.wrote:
@@ -124,6 +124,153 @@ func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, ch *Channel, limit i
 	_ = c.conn.Close(end.code, end.reason)
 	for range frames { // the reader ends with the connection
 	}
+	unwatch()
+	helpers.Wait()
+	h.notify(&h.onClose, c)
+}
+
+// connection returns the connection r asks for, before it has entered. Its
+// cancel has to be called.
+func (h *Hub) connection(r *http.Request, ch *Channel, claim, client map[string]any) *connection {
+	facts := map[string]any{}
+	maps.Copy(facts, client)
+	id := rand.Text()
+	facts["connection"] = id
+	// The request's own context ends in ways that say nothing about the
+	// connection once it is hijacked: only its values are kept.
+	ctx, cancel := context.WithCancel(context.WithoutCancel(r.Context()))
+	return &connection{
+		hub: h, client: Client{ID: id, Facts: facts, Claim: claim}, channel: ch,
+		ctx: ctx, cancel: cancel, stop: make(chan closing, 1),
+		out: newOutbox(&h.backlog, h.limits.backlog), wrote: make(chan struct{}), gone: make(chan struct{}),
+	}
+}
+
+// ServeBearerRelay upgrades a request that carries a bearer token instead of
+// a client certificate, and gives the connection to relay as OnRelay does to
+// its function: with the same bounds, Close, Shutdown, OnOpen and OnClose. It
+// is for a hub of its own, NewHub(nil, nil). With a function of OnRelay
+// registered it refuses every request, and what OnRelay asks for stays as it
+// is. The path of r is the channel; which paths come here is up to the caller.
+//
+// r has to be an HTTP/1.1 GET over TLS without a client certificate, Origin,
+// Cookie, body or Transfer-Encoding, and with exactly one Authorization
+// header "Bearer <token>". Then authorize has to verify the token, which is
+// still in the header of its copy of r; what it adds to client are the facts
+// of the connection. Only its nil lets the request pass, on to the functions
+// of OnUpgrade if there are any. A *Refusal is answered with its status, code
+// and message; any other error, a panic, and a missing authorize or relay
+// with 503, of which the client is told nothing and the log no more than the
+// type. The context of r ends when the client leaves, Shutdown runs out of
+// time or authorize takes too long: the request is then refused, whatever
+// authorize returns. authorize has to follow that context and to return after
+// it has ended, with everything it started: ServeBearerRelay waits for it.
+func (h *Hub) ServeBearerRelay(w http.ResponseWriter, r *http.Request, limit int64, authorize func(*http.Request, map[string]any) error, relay func(context.Context, Client, *websocket.Conn) error) {
+	if no := unfit(r); no != nil {
+		deny(w, no)
+		return
+	}
+	h.mu.Lock()
+	mixed := h.onRelay != nil
+	h.mu.Unlock()
+	if mixed || authorize == nil || relay == nil || limit <= 0 {
+		slog.Error("async: ServeBearerRelay needs a hub without OnRelay, authorize, relay and a limit", "channel", r.URL.Path)
+		deny(w, &Refusal{Status: http.StatusServiceUnavailable, Code: "unavailable"})
+		return
+	}
+	c := h.connection(r, &Channel{Address: r.URL.Path}, nil, nil)
+	defer c.cancel()
+	c.relay, c.authorize = relay, authorize
+	if !h.enter(c) {
+		deny(w, &Refusal{Status: http.StatusServiceUnavailable, Code: "unavailable"})
+		return
+	}
+	defer h.leave(c)
+	if !h.upgrade(c, w, r) {
+		return
+	}
+	defer c.conn.CloseNow()
+	defer h.forget(c.client.ID)
+	h.pass(c, limit)
+}
+
+// unfit is why r cannot be a request of ServeBearerRelay, nil when it can.
+func unfit(r *http.Request) *Refusal {
+	switch {
+	case r.TLS == nil || len(r.TLS.PeerCertificates) > 0:
+		return &Refusal{Status: http.StatusForbidden, Code: "forbidden"}
+	case r.ProtoMajor != 1 || r.ProtoMinor != 1:
+		return &Refusal{Status: http.StatusHTTPVersionNotSupported, Code: "bad_request"}
+	case r.Method != http.MethodGet:
+		return &Refusal{Status: http.StatusMethodNotAllowed, Code: "bad_request"}
+	case len(r.Header.Values("Origin")) > 0:
+		return &Refusal{Status: http.StatusForbidden, Code: "forbidden"}
+	case len(r.Header.Values("Cookie")) > 0, r.ContentLength != 0, len(r.TransferEncoding) > 0, len(r.Header.Values("Transfer-Encoding")) > 0:
+		return &Refusal{Status: http.StatusBadRequest, Code: "bad_request"}
+	case !bearer(r.Header.Values("Authorization")):
+		return &Refusal{Status: http.StatusUnauthorized, Code: "unauthorized"}
+	}
+	return nil
+}
+
+// bearer reports whether the Authorization headers are a single "Bearer "
+// and a token as RFC 6750 writes it. It says nothing about the token.
+func bearer(headers []string) bool {
+	if len(headers) != 1 {
+		return false
+	}
+	token, found := strings.CutPrefix(headers[0], "Bearer ")
+	token = strings.TrimRight(token, "=")
+	return found && token != "" && !strings.ContainsFunc(token, func(c rune) bool {
+		return !('a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9' || strings.ContainsRune("-._~+/", c))
+	})
+}
+
+// deny answers a request that does not become a connection.
+func deny(w http.ResponseWriter, no *Refusal) {
+	text := no.Message
+	if text == "" {
+		text = http.StatusText(no.Status)
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(no.Status)
+	_ = json.NewEncoder(w).Encode(map[string]string{"code": no.Code, "error": text})
+}
+
+// pass gives the connection to its relay function and closes it when
+// that returns, or when Close, Shutdown or a silent client ends it before.
+// It returns after the function has.
+func (h *Hub) pass(c *connection, limit int64) {
+	c.up.conn.bound = h.limits.write
+	c.conn.SetReadLimit(limit)
+	watched, unwatch := context.WithCancel(context.Background())
+	var helpers, relaying sync.WaitGroup
+	helpers.Go(func() { c.watch(watched) })
+
+	h.notify(&h.onOpen, c)
+	ctx, cancel := context.WithCancel(c.ctx)
+	defer cancel()
+	var end closing
+	select {
+	case end = <-c.stop: // goes before the function
+		c.up.conn.deaf.Store(true)
+	default:
+		ended := make(chan closing, 1)
+		relaying.Go(func() { c.hand(ctx, ended) })
+		select {
+		case end = <-c.stop:
+			c.up.conn.deaf.Store(true)
+		case end = <-ended:
+		case <-c.gone:
+			end = closing{code: websocket.StatusInternalError}
+		}
+	}
+
+	h.forget(c.client.ID)
+	_ = c.up.conn.SetReadDeadline(time.Now().Add(h.limits.closing))
+	_ = c.conn.Close(end.code, end.reason)
+	cancel() // not before Close: a read with ctx would end without the code
+	relaying.Wait()
 	unwatch()
 	helpers.Wait()
 	h.notify(&h.onClose, c)
@@ -147,16 +294,14 @@ func (h *Hub) upgrade(c *connection, w http.ResponseWriter, r *http.Request) boo
 	if err := h.admit(c, r); err != nil {
 		var no *Refusal
 		if !errors.As(err, &no) || no == nil || no.Status < 400 || no.Status > 599 {
-			slog.Error("async: OnUpgrade failed", "channel", c.channel.Address, "err", err)
+			if c.authorize != nil { // the error may hold the token
+				slog.Error("async: authorize failed", "channel", c.channel.Address, "type", fmt.Sprintf("%T", err))
+			} else {
+				slog.Error("async: OnUpgrade failed", "channel", c.channel.Address, "err", err)
+			}
 			no = &Refusal{Status: http.StatusServiceUnavailable, Code: "unavailable"}
 		}
-		text := no.Message
-		if text == "" {
-			text = http.StatusText(no.Status)
-		}
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		w.WriteHeader(no.Status)
-		_ = json.NewEncoder(w).Encode(map[string]string{"code": no.Code, "error": text})
+		deny(w, no)
 		return false
 	}
 	up := &upgrade{ResponseWriter: w}
@@ -194,6 +339,21 @@ func (h *Hub) admit(c *connection, r *http.Request) error {
 	h.mu.Lock()
 	fs := slices.Clone(h.onUpgrade)
 	h.mu.Unlock()
+	if c.authorize != nil {
+		if err := c.ask(r, append([]func(*http.Request, map[string]any) error{c.authorize}, fs...)); err != nil {
+			return err
+		}
+		c.client.Facts["connection"] = c.client.ID
+		return nil
+	}
+	if c.relay != nil {
+		if !verified(r) {
+			return &Refusal{Status: http.StatusUnauthorized, Code: "unauthorized"}
+		}
+		if fs = c.guards; len(fs) == 0 {
+			return errors.New("OnRelay needs a function of OnUpgrade")
+		}
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), h.limits.upgrade)
 	defer cancel()
 	for _, f := range fs {
@@ -203,6 +363,12 @@ func (h *Hub) admit(c *connection, r *http.Request) error {
 	}
 	c.client.Facts["connection"] = c.client.ID
 	return nil
+}
+
+// verified reports whether the client of r has shown a certificate that TLS
+// has verified.
+func verified(r *http.Request) bool {
+	return r.TLS != nil && len(r.TLS.PeerCertificates) > 0 && len(r.TLS.VerifiedChains) > 0 && len(r.TLS.VerifiedChains[0]) > 0
 }
 
 // Send sends payload (kebab-case keys; required const properties may be
@@ -261,10 +427,15 @@ func (h *Hub) line(ctx context.Context, to string, data []byte, wait time.Durati
 	return taken, err
 }
 
+// find returns the open connection id, nil for one that a relay has: nothing
+// takes frames out of its line.
 func (h *Hub) find(id string) *connection {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.open[id]
+	if c := h.open[id]; c != nil && c.relay == nil {
+		return c
+	}
+	return nil
 }
 
 // Do is the body of the do of a send operation: in to (string) and payload
@@ -352,6 +523,29 @@ func (h *Hub) OnOpen(f func(Client)) { h.register(&h.onOpen, f) }
 // OnClose registers f to be called for every connection OnOpen announced,
 // after it is closed and its last message has ended.
 func (h *Hub) OnClose(f func(Client)) { h.register(&h.onClose, f) }
+
+// OnRelay registers f to have every new connection to itself, in place of the
+// messages of the contract: nothing is decoded, no operation runs, and Send
+// does not reach the connection. The last f counts, for the connections that
+// come after it; nil, as without a call, serves the contract.
+//
+// A connection then needs, beside the security of the AsyncAPI server, a
+// client certificate that TLS has verified and at least one function of
+// OnUpgrade, all of which let it pass; otherwise it is refused. f runs after
+// OnOpen and may read and write conn, a message of which may hold as many
+// bytes as a frame of the contract. It has to keep reading, which answers
+// pings and notices a client that leaves; while it does not read, the client
+// has to wait. A client that does not take what is written is cut.
+//
+// When f returns, the connection is closed: with 1000, or with 1011 after an
+// error or a panic, of which the client is told nothing. Close and Shutdown
+// close it while f runs, and ctx ends then. f has to return after that, with
+// everything it started: OnClose and Shutdown wait for it.
+func (h *Hub) OnRelay(f func(context.Context, Client, *websocket.Conn) error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.onRelay = f
+}
 
 // Shutdown refuses new connections and closes the open ones with 1001: an
 // idle one at once, one with a running message after that message and its
