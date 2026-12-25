@@ -140,7 +140,7 @@ backend:
 
 - app 폴더마다 선언한 계약 가운데 하나 이상을 둔다(한 app이 여럿을 가져도 된다). 선언한 계약마다 그것을 가진 app이 하나 이상 있어야 한다. 어기면 MFV-077이다(명세 폴더를 함께 검사할 때).
 - `framework`는 적지 않는다(계약마다 다르다). 적으면 MFV-005다.
-- `frontend.enabled: false`가 필요하다(MFV-076). `auth`와 `rate_limit.Login`은 `openapi`가 있을 때 필수다. `rate_limit`의 키는 HTTP path를 가진 op여야 한다(FTMFV-001).
+- `frontend.enabled: false`가 필요하다(MFV-076). `auth`와 `rate_limit.Login`은 `openapi`가 있을 때 필수다(`auth.type: tongmun`이면 `rate_limit`은 선택). `rate_limit`의 키는 HTTP path를 가진 op여야 한다(FTMFV-001).
 - `extends`와 함께 쓰지 않는다. 상속은 `opencli` 하나일 때만 된다.
 - 어느 op가 어느 계약으로 나가는지는 features의 `path`가 정한다(features GRAMMAR.md "복합에서의 path").
 - `yongl gen`은 백엔드 하나에 다음을 만든다.
@@ -155,6 +155,7 @@ backend:
 
 - `opencli`가 있으면 서버는 저절로 뜨지 않는다. 명령 하나의 업무가 `yongol/serve`.`Run`을 불러야 한다. 없으면 OCTGV-002다(opencli GRAMMAR.md "서버를 띄우는 명령").
 - `backend.http`, `auth`, `rate_limit`과 앱의 `route_prefix`·`domains`·`roles`는 `Run`이 띄우는 HTTP 서버에 그대로 적용된다. WebSocket 서버에는 `auth`, `route_prefix`·`domains`·`roles`와 `http`의 `body_limit`(프레임 상한)·`trusted_proxies`가 적용되고 `rate_limit`과 `cors`는 적용되지 않는다. `auth`의 토큰 설정은 모든 명령에도 적용되므로 명령이 낸 토큰을 서버가 받는다. `Run`은 비밀 값(`auth.secret_env`)이 32자보다 짧으면 시작하지 않고 실패한다.
+- `custom/pkg`의 Go는 `internal/serve`의 `OnHTTP(func(http.Handler) http.Handler)`로 `Run`이 띄우는 HTTP 서버의 핸들러를 감쌀 수 있다. `Run`보다 앞 단계에서 등록한다. 감싼 함수는 브라우저 정책(CORS·CSRF), 라우트, 인증, 본문 상한보다 먼저 돌고, 나중에 등록한 것이 바깥이다. 스스로 답한 요청에는 이 검사들이 적용되지 않으므로 함수가 직접 판정한다. nil을 돌려주면 시작하지 않고 실패한다. 등록하지 않으면 감싸지 않는다. WebSocket 서버와, `internal/serve` 없이 `cmd/main.go`가 직접 띄우는 서버(계약이 `openapi` 하나)에는 없다.
 
 ```yaml
 apiVersion: yongol/v1
@@ -178,7 +179,7 @@ frontend:
 | `framework` | `gin` / `cobra` | OpenAPI는 `gin`, OpenCLI는 `cobra`. 생략하면 자동 선택한다. 계약이 여럿이거나 `asyncapi`가 있으면 적지 않는다(MFV-005) |
 | `middleware` | 문자열 목록 | 미들웨어 이름(예: OpenAPI securitySchemes 키 `bearerAuth`) |
 | `auth` | 맵, OpenAPI에서 필수. AsyncAPI 서버가 `bearer`를 쓰면 필수(AAMFV-001) | 아래 "인증" |
-| `rate_limit` | 맵: operationId → 항목, OpenAPI에서 필수 | 아래 "rate_limit" |
+| `rate_limit` | 맵: operationId → 항목, OpenAPI에서 필수(`auth.type: tongmun`이면 선택) | 아래 "rate_limit" |
 | `cors` | 맵 | 아래 "CORS" |
 | `http` | 맵 | 아래 "HTTP" |
 | `ws` | 맵 | 아래 "WebSocket" |
@@ -190,15 +191,15 @@ frontend:
 
 ### 인증 (`backend.auth`)
 
-OpenAPI 백엔드는 `auth` 블록이 필수다.
+OpenAPI 백엔드는 `auth` 블록이 필수다. `type`은 `jwt`나 `tongmun`이다. 아래 표에서 `type`을 뺀 키는 모두 `jwt` 전용이다. `tongmun`은 "통문 인증"을 따른다.
 
 | 키 | 값 | 기본값·뜻 |
 |---|---|---|
-| `type` | `jwt` | 필수, 이 값만 |
+| `type` | `jwt` / `tongmun` | 필수. 다른 값은 MFV-007 |
 | `secret_env` | 환경 변수 이름 `[A-Za-z_][A-Za-z0-9_]*` | 기본 `JWT_SECRET`. 서명 키를 담은 환경 변수 |
 | `secret` | — | 쓰지 않는다. 서명 키를 직접 적으면 MFV-008 |
-| `user_table` | 문자열, 필수 | 클레임 원천 DDL 테이블(`users`, `accounts` …). 이 테이블을 정의한 `dbs/<DB 이름>/` 폴더의 DB가 인증 DB다 |
-| `claims` | 맵: 필드 이름 → `"열:타입"`, 하나 이상 | 아래 "클레임" |
+| `user_table` | 문자열, `jwt`에서 필수 | 클레임 원천 DDL 테이블(`users`, `accounts` …). 이 테이블을 정의한 `dbs/<DB 이름>/` 폴더의 DB가 인증 DB다 |
+| `claims` | 맵: 필드 이름 → `"열:타입"`, `jwt`에서 하나 이상 | 아래 "클레임" |
 | `access_token_ttl` | Go duration | 기본 `15m`. 30분 이하 권장 |
 | `refresh_token_ttl` | Go duration | 기본 `168h`. access보다 길게 |
 | `detect_reuse_logout_all` | 불 | refresh 토큰 재사용이 보이면 모든 세션을 끊는다 |
@@ -210,6 +211,28 @@ OpenAPI 백엔드는 `auth` 블록이 필수다.
 | `oidc` | 맵 | 아래 "외부 로그인" |
 
 Go duration은 `ns`, `us`, `ms`, `s`, `m`, `h` 단위만 있다. `7d`는 안 된다(`168h`로 쓴다).
+
+#### 통문 인증 (`backend.auth.type: tongmun`)
+
+```
+backend:
+  module: github.com/acme/shop
+  tangdown: ko
+  controller: [openapi, opencli]   # 또는 openapi
+  auth:
+    type: tongmun
+```
+
+통문 뒤에서 도는 서버의 인증이다. 부른 사람은 요청 헤더로 오고 JWT를 내거나 읽지 않는다.
+
+- `backend.controller`는 `openapi` 하나이거나 `openapi`와 `opencli`의 목록이다. 다른 조합은 MFV-007이다.
+- `backend.auth`에는 `type`만 적는다. 다른 키는 값이 비어 있어도 MFV-007이다. `frontend.auth`와 app 블록의 `auth_mode`, `roles`도 적지 않는다.
+- `user_table`, `claims`, `rate_limit`의 의무(MFV-011, MFV-012, MFV-023, MFV-024)는 이 `type`에만 없다. `rate_limit`은 적을 수 있고, 적은 항목은 그대로 검사한다.
+- 모든 operation은 헤더 `X-Tongmun-Email`을 필수 문자열로 선언하고 `security: []`를 적는다. 어기면 OAMFV-001이다(openapi GRAMMAR.md "통문 인증의 operation").
+- features에는 `public: true`를 적는다. 이 설정은 작업별 JWT 검사를 끈다. 통문 헤더 검사는 모든 HTTP 작업에 적용된다.
+- 서버는 요청 본문을 읽기 전에 `X-Tongmun-Email`이 하나인지, 공백이나 표시 이름이 없는 ASCII 전자우편 주소인지 확인한다. `X-Tongmun-Services`를 선언한 작업에는 이 헤더도 빈 값 없이 하나만 있어야 한다. 어기면 `401`과 `Cache-Control: no-store`로 응답한다. 서비스 목록의 형식과 내용은 업무가 검사한다.
+
+**남는 위험**  헤더만으로는 요청을 보낸 쪽이 통문인지 확인할 수 없다. 서버에 직접 닿는 사람은 다른 사용자의 전자우편을 적어 요청할 수 있다. 통문만 업무 포트에 접근할 수 있도록 네트워크를 격리하고, 통문은 외부에서 받은 두 헤더를 버린 뒤 인증과 접근 권한 확인을 마친 값만 넣어야 한다. 생성기는 배포 환경의 격리 여부를 검증하지 않는다. 서버가 따로 제공하는 `/health`에는 인증 검사가 없다.
 
 #### 클레임
 
@@ -483,7 +506,7 @@ backend:
 
 ### rate_limit
 
-OpenAPI에서 키는 operationId다(어느 app의 features op여야 한다, 대소문자 구분: FTMFV-001). 인증이 있으므로 `Login` 항목은 필수다.
+OpenAPI에서 키는 operationId다(어느 app의 features op여야 한다, 대소문자 구분: FTMFV-001). `auth.type: jwt`면 `Login` 항목은 필수다. `tongmun`이면 `rate_limit` 자체가 선택이다.
 
 | 키 | 값 | 뜻 |
 |---|---|---|
@@ -578,10 +601,10 @@ backend:
 | `hsts` | `max_age`(정수, 초. 15552000 이상 권장), `include_subdomains`(불), `preload`(불) |
 | `csp` | `enabled`(불), `report_only`(불), `directives`(맵: 지시어 이름 → 문자열 목록, 예 `default-src: ["'self'"]`) |
 | `x_frame_options` | `DENY` / `SAMEORIGIN` |
-| `referrer_policy` | 문자열 |
+| `referrer_policy` | 문자열. 생략하면 `no-referrer`, `backend.auth.type: tongmun`이면 `same-origin`(`no-referrer`에서는 브라우저가 동일 출처 form POST에도 `Origin: null`을 보내 통문이 거절한다) |
 | `permissions_policy` | 맵: 기능 이름 → 문자열 목록(예 `camera: []`) |
 
-기본 응답은 `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`를 보낸다. production은 별도 HSTS 설정이 없으면 1년을 적용한다. dev·api는 HSTS 명시 시에만 적용한다. CSP는 블록이 있을 때 적용하고 지시어가 비면 `default-src 'none'`을 사용한다.
+기본 응답은 `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`를 보낸다. 통문 위임 인증에서는 `Referrer-Policy: same-origin`이 기본이고 명시한 정책이 있으면 그 값을 따른다. production은 별도 HSTS 설정이 없으면 1년을 적용한다. dev·api는 HSTS 명시 시에만 적용한다. CSP는 블록이 있을 때 적용하고 지시어가 비면 `default-src 'none'`을 사용한다.
 
 ### 오류 응답 (`backend.error`)
 
@@ -911,7 +934,8 @@ shop:
 | `port: "8080"` | `port: 8080` | MFP-004 |
 | `period: 60`, `cors.max_age: 3600` (정수) | `period: 1m`, `max_age: 1h` | MFP-004 |
 | `same_site: lax` | `same_site: Lax` | MFV-018 |
-| `auth.type: none` (인증 없음) | OpenAPI는 `jwt`만, 인증 블록 필수 | MFV-007, MFV-006 |
+| `auth.type: none` (인증 없음) | OpenAPI는 `jwt`나 `tongmun`, 인증 블록 필수 | MFV-007, MFV-006 |
+| `auth.type: tongmun`에 `secret_env`, `claims` 등 | `type`만 | MFV-007 |
 | `rate_limit`을 `auth` 안에 | `backend.rate_limit` | MFP-003 |
 | `rate_limit`에 `Login` 없음 | `Login: {rate: 5, period: 1m}` | MFV-024 |
 | `cors`에 설정만 쓰고 `enabled` 없음 | `enabled: true` | MFL-011 |

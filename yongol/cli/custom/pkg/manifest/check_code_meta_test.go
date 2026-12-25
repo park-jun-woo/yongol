@@ -17,7 +17,7 @@ import (
 func checkCodeMeta(t *testing.T, c diagnostic.CodeInfo, table map[string]bool) {
 	t.Helper()
 	invariants := map[Invariant]bool{IDoc: true, IAuth: true, IToken: true, ICSRF: true, IAbuse: true, IMFA: true, IHTTP: true, IOrigin: true, IHeader: true, IObs: true, IStore: true, IApp: true, IFront: true}
-	all := Conditions{NoCookie: true, Cookie: true, Proxy: true, MFAOff: true, CORSOff: true, TraceOff: true, FrontOff: true, OpenCLI: true}
+	all := Conditions{NoCookie: true, Cookie: true, Proxy: true, MFAOff: true, CORSOff: true, TraceOff: true, FrontOff: true, OpenCLI: true, Tongmun: true}
 	isRule := table[c.Code]
 	meta := c.Invariant != "" || c.Why != "" || len(c.Except) > 0 || len(c.Supersedes) > 0
 	if meta != isRule || (c.Basis != "") != (isRule || c.Retired) {

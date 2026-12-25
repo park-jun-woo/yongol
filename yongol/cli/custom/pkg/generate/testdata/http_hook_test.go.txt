@@ -1,0 +1,72 @@
+package serve
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/gin-gonic/gin"
+)
+
+// TestOnHTTP: without a function the handler is the engine itself. The
+// functions wrap it, the last one outermost, before routes and
+// authentication: they pass a request on or answer it themselves.
+func TestOnHTTP(t *testing.T) {
+	prepare(t)
+	t.Cleanup(func() { onHTTP = nil })
+	if _, ok := httpServer(stub{}).Handler.(*gin.Engine); !ok {
+		t.Fatal("the handler is wrapped without OnHTTP")
+	}
+	var order []string
+	OnHTTP(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			order = append(order, "first")
+			next.ServeHTTP(w, r)
+		})
+	})
+	OnHTTP(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			order = append(order, "last")
+			if r.URL.Path == "/hooked" {
+				w.WriteHeader(http.StatusTeapot)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	})
+	h := httpServer(stub{}).Handler
+	for _, tc := range []struct {
+		path, order string
+		status      int
+	}{
+		{"/login", "last first", 200},
+		{"/me", "last first", 401},
+		{"/hooked", "last", http.StatusTeapot},
+	} {
+		order = nil
+		r := httptest.NewRequest("POST", tc.path, strings.NewReader(`{"name":"n"}`))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("X-CSRF-Token", "t")
+		r.Header.Set("Cookie", "__Host-csrf=t")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if got := strings.Join(order, " "); w.Code != tc.status || got != tc.order {
+			t.Errorf("%s: %d %q, want %d %q", tc.path, w.Code, got, tc.status, tc.order)
+		}
+	}
+}
+
+// TestOnHTTPNil: no handler ends the start. net/http would serve
+// http.DefaultServeMux in its place.
+func TestOnHTTPNil(t *testing.T) {
+	prepare(t)
+	t.Cleanup(func() { onHTTP = nil })
+	OnHTTP(func(http.Handler) http.Handler { return nil })
+	defer func() {
+		if recover() == nil {
+			t.Error("a nil handler was taken")
+		}
+	}()
+	httpServer(stub{})
+}

@@ -1,0 +1,72 @@
+package serve
+
+import (
+	"context"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	apidoor "example.org/demo/internal/api/door"
+)
+
+func (s stub) Root(ctx context.Context, r apidoor.RootRequestObject) (apidoor.RootResponseObject, error) {
+	say(ctx, "Root", "")
+	return nil, nil
+}
+func (s stub) Front(ctx context.Context, r apidoor.FrontRequestObject) (apidoor.FrontResponseObject, error) {
+	say(ctx, "Front", "")
+	return nil, nil
+}
+func (s stub) FrontSlash(ctx context.Context, r apidoor.FrontSlashRequestObject) (apidoor.FrontSlashResponseObject, error) {
+	say(ctx, "FrontSlash", "")
+	return nil, nil
+}
+func (s stub) Alone(ctx context.Context, r apidoor.AloneRequestObject) (apidoor.AloneResponseObject, error) {
+	say(ctx, "Alone", "")
+	return nil, nil
+}
+func (s stub) Item(ctx context.Context, r apidoor.ItemRequestObject) (apidoor.ItemResponseObject, error) {
+	say(ctx, "Item", r.Id)
+	return nil, nil
+}
+
+// TestTrailingSlash: a path that ends with "/" is that path alone. It takes
+// no request below it, and /front and /front/ are two operations, each with
+// its own authentication.
+func TestTrailingSlash(t *testing.T) {
+	_, user := prepare(t)
+	h := httpServer(stub{}).Handler
+	for _, tc := range []struct {
+		path, token string
+		status      int
+		answer      string // the operation, the user, the key and the name
+		location    string
+	}{
+		{"/", "", 200, "Root   ", ""},
+		{"/x", "", 404, "", ""},
+		{"/x/", "", 404, "", ""},
+		{"/front", "", 200, "Front   ", ""},
+		{"/front/", "", 401, "", ""},
+		{"/front/", user, 200, "FrontSlash u1  ", ""},
+		{"/front/x", user, 404, "", ""},
+		{"/front/x/", user, 404, "", ""},
+		{"/alone/", "", 200, "Alone   ", ""},
+		{"/alone", "", 301, "", "/alone/"},
+		{"/alone/x", "", 404, "", ""},
+		{"/items/7/", "", 200, "Item   7", ""},
+		{"/items/7/x", "", 404, "", ""},
+	} {
+		r := httptest.NewRequest("GET", tc.path, nil)
+		if tc.token != "" {
+			r.Header.Set("Authorization", "Bearer "+tc.token)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != tc.status || tc.answer != "" && w.Body.String() != tc.answer || w.Header().Get("Location") != tc.location {
+			t.Errorf("%s: %d %q %q, want %d %q %q", tc.path, w.Code, w.Body, w.Header().Get("Location"), tc.status, tc.answer, tc.location)
+		}
+		if tc.status != 200 && strings.Contains(w.Body.String(), "   ") {
+			t.Errorf("%s reached an operation: %q", tc.path, w.Body)
+		}
+	}
+}

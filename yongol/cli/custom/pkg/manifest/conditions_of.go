@@ -7,6 +7,9 @@ import policy "github.com/park-jun-woo/yongol/pkg/manifest/internal/manifest"
 func conditionsOf(in *input) Conditions {
 	b := in.m.Backend
 	observations := map[string]any{"controllers": in.e.Controllers, "mfaDeclared": b.Auth != nil && b.Auth.MFA != nil}
+	if b.Auth != nil {
+		observations["authType"] = b.Auth.Type
+	}
 	if b.HTTP != nil {
 		observations["trustedProxies"] = b.HTTP.TrustedProxies
 	}
@@ -32,5 +35,6 @@ func conditionsOf(in *input) Conditions {
 		CORSOff:  manifestCase(policy.CheckingXCORSOFF, observations),
 		TraceOff: manifestCase(policy.CheckingXTRACEOFF, observations),
 		FrontOff: manifestCase(policy.CheckingXFRONTOFF, observations),
+		Tongmun:  manifestCase(policy.CheckingXTONGMUN, observations),
 	}
 }

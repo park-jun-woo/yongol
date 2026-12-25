@@ -291,10 +291,11 @@
   legacy: FT-05
   explain: |
     The method is GET, POST, PUT, PATCH or DELETE in upper case, then one
-    space and a route starting with "/". The route has no empty segment,
-    no trailing "/" (except the root "/"), no "." or ".." segment; a path
-    variable is a whole segment "{identifier}" and appears once; other
-    segments use URL path characters only.
+    space and a route starting with "/". The route has no empty segment
+    ("//") and no "." or ".." segment; one trailing "/" is allowed and
+    makes another route ("/front/" is not "/front"). A path variable is a
+    whole segment "{identifier}" and appears once; other segments use URL
+    path characters only.
   example:
     bad: |
       features:
@@ -302,7 +303,7 @@
           name: 판매글
           desc: 판매글
           ops:
-            - {op: CreatePost, path: post /posts/, desc: 올린다}
+            - {op: CreatePost, path: post /posts, desc: 올린다}
     good: |
       features:
         - id: post

@@ -21,6 +21,8 @@ func (c Conditions) holds(x Cond) bool {
 		return c.TraceOff
 	case XFrontOff:
 		return c.FrontOff
+	case XTongmun:
+		return c.Tongmun
 	default:
 		return false
 	}

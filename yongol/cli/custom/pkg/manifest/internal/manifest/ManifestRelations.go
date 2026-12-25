@@ -127,6 +127,18 @@ func CheckingXPROXY(ctx tangine.Context, backing tangine.Backing) (float64, any)
 	return v, results
 }
 
+func CheckingXTONGMUN(ctx tangine.Context, backing tangine.Backing) (float64, any) {
+	v, results, err := tangdownCaseVerdict(xTONGMUNGraph, ctx)
+	if err != nil {
+		collect, _ := tangine.GoContext(ctx).Value(tangdownCaseErrorKey{}).(func(tangine.Context, string, error) bool)
+		if collect != nil && collect(ctx, "X-TONGMUN", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
 func CheckingXTRACEOFF(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(xTRACEOFFGraph, ctx)
 	if err != nil {
@@ -229,9 +241,19 @@ func newXFRONTOFFGraph() *tangine.Graph {
 
 var xFRONTOFFGraph = newXFRONTOFFGraph()
 
+func newXTONGMUNGraph() *tangine.Graph {
+	g := tangine.NewGraph("X-TONGMUN")
+	tongmunInjeung := g.Rule(expression.Equals).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"authType"}}}).With(tangine.InSpec{Name: "target", Value: "tongmun"})
+
+	_ = tongmunInjeung
+	return g
+}
+
+var xTONGMUNGraph = newXTONGMUNGraph()
+
 func newManifestExemptionGraph() *tangine.Graph {
 	g := tangine.NewGraph("ManifestExemption")
-	myeonjeSayuwaJeokyongGyuchik := g.Rule(expression.IsIn).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"edge"}}}).With(tangine.InSpec{Name: "list", Value: "X-OPENCLI>MFV-006,X-FRONT-OFF>MFV-019,X-FRONT-OFF>MFV-020,X-NO-COOKIE>MFV-022,X-OPENCLI>MFV-023,X-OPENCLI>MFV-024,X-MFA-OFF>MFV-028,X-MFA-OFF>MFV-029,X-MFA-OFF>MFV-030,X-MFA-OFF>MFV-031,X-MFA-OFF>MFV-032,X-CORS-OFF>MFV-036,X-TRACE-OFF>MFV-041,X-TRACE-OFF>MFV-042,X-FRONT-OFF>MFV-052,X-NO-COOKIE>MFL-004,X-COOKIE>MFL-007,X-PROXY>MFL-008,X-MFA-OFF>MFL-009,X-MFA-OFF>MFL-010"})
+	myeonjeSayuwaJeokyongGyuchik := g.Rule(expression.IsIn).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"edge"}}}).With(tangine.InSpec{Name: "list", Value: "X-OPENCLI>MFV-006,X-FRONT-OFF>MFV-019,X-FRONT-OFF>MFV-020,X-NO-COOKIE>MFV-022,X-OPENCLI>MFV-023,X-OPENCLI>MFV-024,X-MFA-OFF>MFV-028,X-MFA-OFF>MFV-029,X-MFA-OFF>MFV-030,X-MFA-OFF>MFV-031,X-MFA-OFF>MFV-032,X-CORS-OFF>MFV-036,X-TRACE-OFF>MFV-041,X-TRACE-OFF>MFV-042,X-FRONT-OFF>MFV-052,X-NO-COOKIE>MFL-004,X-COOKIE>MFL-007,X-PROXY>MFL-008,X-MFA-OFF>MFL-009,X-MFA-OFF>MFL-010,X-TONGMUN>MFV-011,X-TONGMUN>MFV-012,X-TONGMUN>MFV-023,X-TONGMUN>MFV-024"})
 
 	_ = myeonjeSayuwaJeokyongGyuchik
 	return g

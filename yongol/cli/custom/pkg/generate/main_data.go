@@ -8,7 +8,8 @@ package generate
 // every app), the route group of every app in name order and whether any
 // group checks its host. TLS is that of the HTTP listener (nil: plain text) and
 // WS the WebSocket listener (nil: none); Apps is empty without an HTTP
-// server.
+// server. Tongmun is nil unless the server takes the user from the headers
+// of Tongmun; Auth is nil then.
 type mainData struct {
 	MemorySession bool
 	Policy        httpPolicy
@@ -17,6 +18,7 @@ type mainData struct {
 	DB             bool
 	LocalFileRoot  string
 	Auth           *authData
+	Tongmun        *tongmunData
 	CORS           *corsData
 	RateLimits     []rateData
 	Port           int

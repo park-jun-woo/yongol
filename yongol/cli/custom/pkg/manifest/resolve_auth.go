@@ -1,10 +1,11 @@
 //ff:func feature=manifest type=util control=sequence
-//ff:what resolveAuth — 인증 모드·서명 키 변수·SameSite·CSRF·토큰 수명·2FA를 정한다
+//ff:what resolveAuth — 인증 모드·서명 키 변수·SameSite·CSRF·토큰 수명·2FA를 정한다(tongmun이면 토큰이 없어 모두 비움)
 package manifest
 
-// resolveAuth fills every auth-derived value. Without auth they stay zero.
+// resolveAuth fills every auth-derived value. Without auth they stay zero,
+// and so they do with type tongmun, which issues and reads no token.
 func resolveAuth(e *Effective, a *Auth) {
-	if a == nil {
+	if a == nil || a.Type == authTongmun {
 		return
 	}
 	e.AuthMode = resolveAuthMode(a)

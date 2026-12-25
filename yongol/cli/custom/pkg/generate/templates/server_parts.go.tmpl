@@ -40,13 +40,16 @@ each template; it writes nothing by itself. */ -}}
 {{- end}}
 {{template "auth-config" .}}{{end}}
 
-{{- /* for the engine with one of these auth blocks and the WebSocket server; needs gin, slog, net/http, runtime/debug */ -}}
+{{- /* for the engine with one of these auth blocks or behind Tongmun, and the WebSocket server; needs gin, slog, net/http, runtime/debug */ -}}
 {{define "recovery"}}// recovery answers a panic with 500 and logs it by the route. gin.Recovery
 // would log the request, whose headers and query may hold an API key, a
 // cookie or a sign-in code.
+{{- if .Tongmun}} The value of the panic is not logged either: it may
+// hold what the request asked for. The stack shows where it was.
+{{- end}}
 func recovery() gin.HandlerFunc {
-	return gin.CustomRecoveryWithWriter(nil, func(c *gin.Context, err any) {
-		slog.Error("panic", "method", c.Request.Method, "path", c.FullPath(), "err", err, "stack", string(debug.Stack()))
+	return gin.CustomRecoveryWithWriter(nil, func(c *gin.Context, {{if .Tongmun}}_{{else}}err{{end}} any) {
+		slog.Error("panic", "method", c.Request.Method, "path", c.FullPath(){{if not .Tongmun}}, "err", err{{end}}, "stack", string(debug.Stack()))
 		c.AbortWithStatus(http.StatusInternalServerError)
 	})
 }{{end}}
@@ -55,6 +58,9 @@ func recovery() gin.HandlerFunc {
 {{define "engine"}}	r := gin.New()
 {{- if and .Auth .Auth.OIDC}}
 	// The query of the sign-in callback holds the code: no log line shows a query.
+	r.Use(gin.LoggerWithConfig(gin.LoggerConfig{SkipQueryString: true}), recovery())
+{{- else if .Tongmun}}
+	// A query may hold search words or a document path: no log line shows it.
 	r.Use(gin.LoggerWithConfig(gin.LoggerConfig{SkipQueryString: true}), recovery())
 {{- else if and .Auth (or .Auth.APIKey .Auth.MFA)}}
 	r.Use(gin.Logger(), recovery())
@@ -94,6 +100,9 @@ func recovery() gin.HandlerFunc {
 {{- end}}
 {{- if $.RateLimits}}
 			middleware.RateLimit(),
+{{- end}}
+{{- if $.Tongmun}}
+			middleware.Tongmun(),
 {{- end}}
 		))
 		api{{.Pkg}}.RegisterHandlers(g, api{{.Pkg}}.NewStrictHandler(server, nil))

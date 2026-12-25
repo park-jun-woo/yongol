@@ -8,7 +8,7 @@ import (
 )
 
 func policyFor(m *manifest.Manifest) httpPolicy {
-	p := httpPolicy{Body: 8 << 20, Multipart: 32 << 20, Header: 1 << 20, Overrides: map[string][2]int64{}, Headers: responseHeaders(m.Backend.SecurityHeaders), Cookie: "__Host-csrf", TokenHeader: "X-CSRF-Token", Exempt: map[string]bool{}}
+	p := httpPolicy{Body: 8 << 20, Multipart: 32 << 20, Header: 1 << 20, Overrides: map[string][2]int64{}, Headers: responseHeaders(m), Cookie: "__Host-csrf", TokenHeader: "X-CSRF-Token", Exempt: map[string]bool{}}
 	size := func(s string, def int64) int64 {
 		if s == "" {
 			return def
@@ -35,7 +35,7 @@ func policyFor(m *manifest.Manifest) httpPolicy {
 		}
 	}
 	e := manifest.Resolve(m)
-	if a := m.Backend.Auth; a != nil {
+	if a := m.Backend.Auth; a != nil && !isTongmun(m) {
 		p.CSRF = e.CSRF && (e.AuthMode == "cookie" || e.AuthMode == "hybrid")
 		p.SameSite = int(map[string]http.SameSite{"Lax": http.SameSiteLaxMode, "Strict": http.SameSiteStrictMode, "None": http.SameSiteNoneMode}[e.SameSite])
 		if c := a.Cookie; c != nil {

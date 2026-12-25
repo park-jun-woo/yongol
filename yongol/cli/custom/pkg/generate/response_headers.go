@@ -1,5 +1,5 @@
 //ff:func feature=generate type=util control=iteration dimension=1
-//ff:what responseHeaders — 보안 헤더를 정렬된 고정값으로 만든다
+//ff:what responseHeaders — 보안 헤더를 정렬된 고정값으로 만든다. Referrer-Policy의 기본값은 통문의 헤더 인증이면 same-origin, 아니면 no-referrer다
 package generate
 
 import (
@@ -10,7 +10,12 @@ import (
 	"strings"
 )
 
-func responseHeaders(s *manifest.SecurityHeaders) map[string]string {
+// responseHeaders is what every HTTP response of m's server carries. Behind
+// Tongmun the default Referrer-Policy is same-origin: under no-referrer a
+// browser sends "Origin: null" with a same-origin form POST, which Tongmun
+// refuses.
+func responseHeaders(m *manifest.Manifest) map[string]string {
+	s := m.Backend.SecurityHeaders
 	if s == nil {
 		s = &manifest.SecurityHeaders{}
 	}
@@ -18,6 +23,9 @@ func responseHeaders(s *manifest.SecurityHeaders) map[string]string {
 		return nil
 	}
 	h := map[string]string{"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer"}
+	if isTongmun(m) {
+		h["Referrer-Policy"] = "same-origin"
+	}
 	if s.XFrameOptions != "" {
 		h["X-Frame-Options"] = s.XFrameOptions
 	}

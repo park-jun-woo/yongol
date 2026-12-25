@@ -20,6 +20,10 @@ const (
 	DefaultHTTPPort        = 8080
 	DefaultFeatures        = "features.yaml" // features catalog when features is unset (no folder detection)
 
+	// authTongmun is the backend.auth.type of a server behind Tongmun: the
+	// caller comes in request headers, and there is no token.
+	authTongmun = "tongmun"
+
 	// Auth transport modes.
 	ModeCookie = "cookie"
 	ModeBearer = "bearer"

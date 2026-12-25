@@ -1,5 +1,5 @@
 //ff:func feature=generate type=test control=sequence
-//ff:what TestGeneratedRequestOrder — 생성한 HTTP 서버가 횟수 제한과 인증(JWT·쿠키·프로젝트가 찾는 Bearer 키·역할)을 본문을 읽기 전에 하고, 본문이 메모리 자리를 나눠 쓴다(testdata/request_order_test.go.txt)
+//ff:what TestGeneratedRequestOrder — 생성한 HTTP 서버가 횟수 제한과 인증(JWT·쿠키·프로젝트가 찾는 Bearer 키·역할)을 본문을 읽기 전에 하고, 본문이 메모리 자리를 나눠 쓴다(testdata/request_order_test.go.txt). OnHTTP가 핸들러를 감싸고, 등록하지 않으면 그대로다(testdata/http_hook_test.go.txt). 끝의 /는 그 경로만 받는다(testdata/trailing_slash_test.go.txt)
 package generate
 
 import (
@@ -33,7 +33,12 @@ func TestGeneratedRequestOrder(t *testing.T) {
 			"  /scoped:\n    post:\n      operationId: Scoped\n      security: [{key: [write]}]\n" + body +
 			"  /both/{id}:\n    parameters: [{name: id, in: path, required: true, schema: {type: string}}]\n    post:\n      operationId: Both\n      security: [{jwt: []}, {key: []}]\n" + body +
 			"  /both/fixed:\n    post:\n      operationId: Fixed\n      security: []\n" + body +
-			"  /wait:\n    get:\n      operationId: Wait\n      security: []\n      responses: {\"204\": {description: ok}}\n",
+			"  /wait:\n    get:\n      operationId: Wait\n      security: []\n      responses: {\"204\": {description: ok}}\n" +
+			"  /:\n    get:\n      operationId: Root\n      security: []\n      responses: {\"204\": {description: ok}}\n" +
+			"  /front:\n    get:\n      operationId: Front\n      security: []\n      responses: {\"204\": {description: ok}}\n" +
+			"  /front/:\n    get:\n      operationId: FrontSlash\n      responses: {\"204\": {description: ok}}\n" +
+			"  /alone/:\n    get:\n      operationId: Alone\n      security: []\n      responses: {\"204\": {description: ok}}\n" +
+			"  /items/{id}/:\n    parameters: [{name: id, in: path, required: true, schema: {type: string}}]\n    get:\n      operationId: Item\n      security: []\n      responses: {\"204\": {description: ok}}\n",
 		"specs/staff/features.yaml":         "features: []\n",
 		"specs/staff/api/openapi.yaml":      schemes + "  /post:\n    post:\n      operationId: StaffPost\n" + body,
 		"specs/tool/features.yaml":          "features: []\n",
@@ -54,6 +59,8 @@ func TestGeneratedRequestOrder(t *testing.T) {
 	}
 	placeFile(t, "request_order_test.go.txt", filepath.Join(dir, "internal", "serve", "order_test.go"))
 	placeFile(t, "request_body_test.go.txt", filepath.Join(dir, "internal", "serve", "body_test.go"))
+	placeFile(t, "http_hook_test.go.txt", filepath.Join(dir, "internal", "serve", "hook_test.go"))
+	placeFile(t, "trailing_slash_test.go.txt", filepath.Join(dir, "internal", "serve", "slash_test.go"))
 	goIn(t, dir, nil, "test", "-mod=mod", "-count=1", "-timeout=60s", "./internal/serve")
 	goIn(t, dir, nil, "vet", "-mod=mod", "./internal/...", "./cmd/...")
 

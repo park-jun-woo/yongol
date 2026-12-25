@@ -5,7 +5,7 @@ package features
 import "testing"
 
 func TestPathCase(t *testing.T) {
-	for _, path := range []string{"", "GET /", "GET /foo/bar", "GET /foo/foo", "GET /a/{ab}/{a}", "GET /a/{_1}", "GET /foo+bar;v=1", "GET /foo%20bar", "POST /foo/{a}/{b}", "DELETE /foo/{a}/{a}", "GET /..", "PUT /a/./b", "GET //b", "GET /a/", "GET /a/{3}", "GET /a/{b}z", "GET {a}", "get /", "GET  /a", "GET /a /b", "PATCH /a;b"} {
+	for _, path := range []string{"", "GET /", "GET /foo/bar", "GET /foo/foo", "GET /a/{ab}/{a}", "GET /a/{_1}", "GET /foo+bar;v=1", "GET /foo%20bar", "POST /foo/{a}/{b}", "DELETE /foo/{a}/{a}", "GET /..", "PUT /a/./b", "GET //b", "GET /a/", "GET /a/{b}/", "GET //", "GET /a//", "GET //a/", "GET /a//b/", "GET /./", "GET /a/../", "GET /{a}/{a}/", "GET a/", "GET /a/{3}", "GET /a/{b}z", "GET {a}", "get /", "GET  /a", "GET /a /b", "PATCH /a;b"} {
 		want := path != "" && pathProblem(path) != ""
 		if got := pathCase(path, false); got != want {
 			t.Errorf("%q verdict %v, want %v", path, got, want)

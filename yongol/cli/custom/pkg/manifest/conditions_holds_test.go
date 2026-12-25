@@ -5,8 +5,8 @@ package manifest
 import "testing"
 
 func TestConditionsHolds(t *testing.T) {
-	all := Conditions{NoCookie: true, Cookie: true, Proxy: true, MFAOff: true, CORSOff: true, TraceOff: true, FrontOff: true, OpenCLI: true}
-	for _, x := range []Cond{XNoCookie, XCookie, XProxy, XMFAOff, XCORSOff, XTraceOff, XFrontOff, XOpenCLI} {
+	all := Conditions{NoCookie: true, Cookie: true, Proxy: true, MFAOff: true, CORSOff: true, TraceOff: true, FrontOff: true, OpenCLI: true, Tongmun: true}
+	for _, x := range []Cond{XNoCookie, XCookie, XProxy, XMFAOff, XCORSOff, XTraceOff, XFrontOff, XOpenCLI, XTongmun} {
 		if !all.holds(x) || (Conditions{}).holds(x) {
 			t.Errorf("%s: holds must follow its field", x)
 		}

@@ -19,12 +19,56 @@ func CheckingMFV007(ctx tangine.Context, backing tangine.Backing) (float64, any)
 	return v, results
 }
 
+func CheckingTongmunContracts(ctx tangine.Context, backing tangine.Backing) (float64, any) {
+	v, results, err := tangdownCaseVerdict(tongmunContractsGraph, ctx)
+	if err != nil {
+		collect, _ := tangine.GoContext(ctx).Value(tangdownCaseErrorKey{}).(func(tangine.Context, string, error) bool)
+		if collect != nil && collect(ctx, "TongmunContracts", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingTongmunOption(ctx tangine.Context, backing tangine.Backing) (float64, any) {
+	v, results, err := tangdownCaseVerdict(tongmunOptionGraph, ctx)
+	if err != nil {
+		collect, _ := tangine.GoContext(ctx).Value(tangdownCaseErrorKey{}).(func(tangine.Context, string, error) bool)
+		if collect != nil && collect(ctx, "TongmunOption", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
 func newMFV007Graph() *tangine.Graph {
 	g := tangine.NewGraph("MFV-007")
-	mFV007UnsupportedAuthentication := g.Rule(expression.NotEquals).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"authType"}}}).With(tangine.InSpec{Name: "target", Value: "jwt"})
+	mFV007UnsupportedAuthentication := g.Rule(expression.IsNotIn).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"authType"}}}).With(tangine.InSpec{Name: "list", Value: "jwt,tongmun"})
 
 	_ = mFV007UnsupportedAuthentication
 	return g
 }
 
 var mFV007Graph = newMFV007Graph()
+
+func newTongmunContractsGraph() *tangine.Graph {
+	g := tangine.NewGraph("TongmunContracts")
+	tongmunInjeungiBatjiAnneunGyeyakJohap := g.Rule(expression.IsNotIn).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"contracts"}}}).With(tangine.InSpec{Name: "list", Value: "openapi,openapi+opencli"})
+
+	_ = tongmunInjeungiBatjiAnneunGyeyakJohap
+	return g
+}
+
+var tongmunContractsGraph = newTongmunContractsGraph()
+
+func newTongmunOptionGraph() *tangine.Graph {
+	g := tangine.NewGraph("TongmunOption")
+	tongmunInjeungeEopneunOpsyeon := g.Rule(expression.NotEquals).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"option"}}}).With(tangine.InSpec{Name: "target", Value: "backend.auth.type"})
+
+	_ = tongmunInjeungeEopneunOpsyeon
+	return g
+}
+
+var tongmunOptionGraph = newTongmunOptionGraph()

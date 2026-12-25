@@ -181,7 +181,8 @@ op 하나는 OpenAPI operation 하나다. 키는 아래뿐이다.
 ### path
 
 - 메서드는 `GET`, `POST`, `PUT`, `PATCH`, `DELETE` 중 하나, **대문자**. 메서드와 경로 사이에 공백 하나.
-- 경로는 `/`로 시작한다. 빈 조각(`//`)·끝 `/`·`.`·`..` 조각은 안 된다(루트 `/` 하나는 된다).
+- 경로는 `/`로 시작한다. 빈 조각(`//`)·`.`·`..` 조각은 안 된다.
+- 끝의 `/` 하나는 쓸 수 있고 경로의 일부다. `/front`와 `/front/`는 다른 라우트다(FTV-002에 걸리지 않는다). OpenAPI 경로도 같은 글로 쓴다. `/`와 `/front/`는 그 경로만 받고 `/front/x` 같은 아래 경로는 받지 않는다. 한쪽만 선언하면 생성한 서버는 다른 쪽 요청을 선언한 경로로 돌려보낸다(GET은 301, 그 밖은 307).
 - 경로 변수는 조각 전체를 `{식별자}`로 쓴다(`/posts/{id}`). `/posts/{id}.json`, `/posts/:id`는 안 된다. 한 경로에서 같은 변수를 두 번 쓰지 않는다.
 - `{`가 들어간 path는 따옴표로 감싸는 편이 안전하다(흐름 맵 `{...}` 안에서는 반드시 감싼다).
 - `/posts/{id}`와 `/posts/{postId}`는 같은 라우트다(FTV-002).
@@ -398,7 +399,7 @@ features:
 | 틀림 | 바름 | 코드 |
 |---|---|---|
 | `path: post /posts` | `path: POST /posts` | FTV-004 |
-| `path: GET /posts/` | `path: GET /posts` | FTV-004 |
+| `path: GET /posts//` | `path: GET /posts/` | FTV-004 |
 | `path: GET /posts/:id` | `path: "GET /posts/{id}"` | FTV-004 |
 | `op: create_post` | `op: CreatePost` | FTV-003 |
 | `id: PostImage` | `id: post_image` | FTV-006 |

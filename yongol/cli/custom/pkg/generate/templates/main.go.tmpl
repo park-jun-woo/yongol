@@ -19,7 +19,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-{{- if and .Auth (or .Auth.APIKey .Auth.OIDC .Auth.MFA)}}
+{{- if or .Tongmun (and .Auth (or .Auth.APIKey .Auth.OIDC .Auth.MFA))}}
 	"runtime/debug"
 {{- end}}
 	"strconv"
@@ -56,7 +56,7 @@ import (
 {{- if and .Auth .Auth.MFA}}
 	"{{.Module}}/internal/mfa"
 {{- end}}
-{{- if or .Auth .RateLimits .Hosts}}
+{{- if or .Auth .Tongmun .RateLimits .Hosts}}
 	"{{.Module}}/internal/middleware"
 {{- end}}
 {{- if and .Auth .Auth.OIDC}}
@@ -129,7 +129,7 @@ func fail(stage string, err error) {
 }
 
 {{template "duration" .}}
-{{- if and .Auth (or .Auth.APIKey .Auth.OIDC .Auth.MFA)}}
+{{- if or .Tongmun (and .Auth (or .Auth.APIKey .Auth.OIDC .Auth.MFA))}}
 
 {{template "recovery" .}}
 {{- end}}

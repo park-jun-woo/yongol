@@ -20,7 +20,7 @@ const (
 	CodeMFV004     = "MFV-004" // manifest.yaml backend.module (Go module path) is missing or blank
 	CodeMFV005     = "MFV-005" // manifest.yaml backend stack does not match the selected controller (openapi: go/gin, opencli: go/cobra, several contracts or asyncapi: go with no framework key)
 	CodeMFV006     = "MFV-006" // manifest.yaml backend.auth is missing for OpenAPI
-	CodeMFV007     = "MFV-007" // manifest.yaml backend.auth.type is missing or not jwt
+	CodeMFV007     = "MFV-007" // manifest.yaml backend.auth.type is missing or neither jwt nor tongmun, or tongmun comes with a contract or a token option it does not take
 	CodeMFV008     = "MFV-008" // manifest.yaml backend.auth.secret holds a literal signing key instead of naming an env var with secret_env
 	CodeMFV009     = "MFV-009" // manifest.yaml backend.auth.secret_env is not an environment variable name ([A-Za-z_][A-Za-z0-9_]*)
 	CodeMFV010     = "MFV-010" // manifest.yaml backend.auth.mode is set to something other than cookie, bearer or hybrid

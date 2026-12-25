@@ -195,9 +195,9 @@
   supersedes: [MFV-023]
   basis: "OpenAPI 백엔드는 인증이 필요하다"
 - code: MFV-007
-  summary: "manifest.yaml backend.auth.type is missing or not jwt"
+  summary: "manifest.yaml backend.auth.type is missing or neither jwt nor tongmun, or tongmun comes with a contract or a token option it does not take"
   legacy: "MF-A02"
-  explain: "jwt is the only implemented auth type. The legacy reader took none as \"auth off\" silently."
+  explain: "The auth types are jwt and tongmun. With tongmun the server stands behind Tongmun and reads the caller from request headers: backend.controller is openapi or [openapi, opencli], and nothing that configures tokens is written, which is every other key of backend.auth, frontend.auth, and auth_mode and roles of an app. The legacy reader took none as \"auth off\" silently."
   example:
     bad: |
       backend:
@@ -207,10 +207,10 @@
       backend:
         auth:
           type: jwt
-  fix: "Set auth.type: jwt; it is the only implemented type."
+  fix: "Set auth.type to jwt or tongmun. With tongmun keep type as the only key of backend.auth, remove frontend.auth and the auth_mode and roles of each app, and declare openapi, alone or with opencli."
   invariant: I-AUTH
   why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
-  basis: "구현된 것은 jwt뿐(레거시는 `none`을 조용히 \"인증 꺼짐\"으로 읽었다)"
+  basis: "구현된 것은 jwt와 tongmun뿐이고, tongmun에는 토큰이 없다(레거시는 `none`을 조용히 \"인증 꺼짐\"으로 읽었다)"
 - code: MFV-008
   summary: "manifest.yaml backend.auth.secret holds a literal signing key instead of naming an env var with secret_env"
   legacy: "MF-A03, SEC-401"
@@ -266,7 +266,7 @@
 - code: MFV-011
   summary: "manifest.yaml backend.auth.user_table is missing or empty while backend.auth is declared"
   legacy: "MF-A06, XDN-01"
-  explain: "auth.user_table names the DDL table the claims are read from."
+  explain: "auth.user_table names the DDL table the claims are read from. With auth.type tongmun there are no claims and the key is not written."
   example:
     bad: |
       backend:
@@ -276,12 +276,13 @@
             ID: id:int64
   fix: "Set auth.user_table to the DDL table the claims come from, for example users."
   invariant: I-AUTH
-  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  except: [X-TONGMUN]
+  why: "그래프: 면제 조건(except)(통문 인증에는 토큰이 없다)"
   basis: "클레임 원천 테이블"
 - code: MFV-012
   summary: "manifest.yaml backend.auth.claims is empty or missing while backend.auth is declared"
   legacy: "MF-A07"
-  explain: "Without claims the generated UserClaim struct is empty and tokens carry no subject."
+  explain: "Without claims the generated UserClaim struct is empty and tokens carry no subject. With auth.type tongmun there is no token and the key is not written."
   example:
     bad: |
       backend:
@@ -294,7 +295,8 @@
             ID: id:int64
   fix: "Declare at least one claim, usually ID: id:int64."
   invariant: I-AUTH
-  why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
+  except: [X-TONGMUN]
+  why: "그래프: 면제 조건(except)(통문 인증에는 토큰이 없다)"
   basis: "UserClaim 구조체가 비고 토큰에 주체가 없다"
 - code: MFV-013
   summary: "manifest.yaml backend.auth.claims entry has no type or a type other than string/int64/int32/bool/uuid/[]string"
@@ -459,7 +461,7 @@
 - code: MFV-023
   summary: "manifest.yaml backend.rate_limit is missing or empty for OpenAPI"
   legacy: "MF-R01, C-7"
-  explain: "For OpenAPI, the login endpoint needs brute-force protection; backend.rate_limit must be declared. While it is missing, the missing Login entry (MFV-024) is not reported separately."
+  explain: "With auth.type tongmun there is no login and this rule does not apply. For OpenAPI with jwt, the login endpoint needs brute-force protection; backend.rate_limit must be declared. While it is missing, the missing Login entry (MFV-024) is not reported separately."
   example:
     bad: |
       backend:
@@ -467,14 +469,14 @@
           type: jwt
   fix: "Declare backend.rate_limit with at least a Login entry: Login: {rate: 5, period: 1m}."
   invariant: I-ABUSE
-  except: [X-OPENCLI]
+  except: [X-OPENCLI, X-TONGMUN]
   why: "그래프: 연쇄 오류 억제(supersedes)"
   supersedes: [MFV-024]
   basis: "인증이 있으면 방어 필수"
 - code: MFV-024
   summary: "manifest.yaml backend.rate_limit has no Login entry for OpenAPI"
   legacy: "MF-R02, C-8"
-  explain: "For OpenAPI, Login is the main brute-force target, so backend.rate_limit must have an entry keyed by the login operationId Login."
+  explain: "With auth.type tongmun there is no login and this rule does not apply. For OpenAPI with jwt, Login is the main brute-force target, so backend.rate_limit must have an entry keyed by the login operationId Login."
   example:
     bad: |
       backend:
@@ -486,7 +488,7 @@
           Login: {rate: 5, period: 1m}
   fix: "Add a Login entry (the OpenAPI operationId of the login operation) to backend.rate_limit."
   invariant: I-ABUSE
-  except: [X-OPENCLI]
+  except: [X-OPENCLI, X-TONGMUN]
   why: "그래프: 연쇄 오류 억제(supersedes)"
   basis: "주된 공격 표면"
 - code: MFV-025

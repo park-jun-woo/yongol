@@ -10,6 +10,9 @@ func TestGinPath(t *testing.T) {
 		{"/admin", "/users/{id}", "/admin/users/:id"},
 		{"/admin/", "/users/{id}/keys/{keyId}", "/admin/users/:id/keys/:keyId"},
 		{"/admin", "/", "/admin/"},
+		{"", "/", "/"},
+		{"", "/front/", "/front/"},
+		{"/admin/", "/users/{id}/", "/admin/users/:id/"},
 	} {
 		if got := ginPath(c[0], c[1]); got != c[2] {
 			t.Errorf("ginPath(%q, %q) = %q, want %q", c[0], c[1], got, c[2])

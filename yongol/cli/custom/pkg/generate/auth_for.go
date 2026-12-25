@@ -1,5 +1,5 @@
 //ff:func feature=generate type=util control=iteration dimension=1
-//ff:what authFor — manifest backend.auth에서 인증 값(없으면 nil): 비밀 env, TTL, 방식, claims(kebab), 역할 클레임, 모든 app의 공개 op
+//ff:what authFor — manifest backend.auth에서 JWT 인증 값(없거나 type이 tongmun이면 nil): 비밀 env, TTL, 방식, claims(kebab), 역할 클레임, 모든 app의 공개 op
 package generate
 
 import (
@@ -10,7 +10,7 @@ import (
 )
 
 // authFor returns the auth values of the generated backend, nil without
-// backend.auth. The claims are sorted by JWT key; the role claims are the
+// backend.auth and with type tongmun (tongmunFor). The claims are sorted by JWT key; the role claims are the
 // kebab keys of the Role and Roles claims (the ones declared); the mode
 // and secret env are the resolved ones (defaults applied); an empty TTL
 // takes the GRAMMAR default (15m access, 168h refresh). The public
@@ -19,7 +19,7 @@ import (
 // is on (mfaFor).
 func authFor(m *manifest.Manifest, docs []*openapi3.T, module string) *authData {
 	a := m.Backend.Auth
-	if a == nil {
+	if a == nil || isTongmun(m) {
 		return nil
 	}
 	e := manifest.Resolve(m)

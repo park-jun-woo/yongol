@@ -25,4 +25,9 @@ func TestConditionsOf(t *testing.T) {
 	if c != want {
 		t.Errorf("OpenCLI with explicit switches: got %+v, want %+v", c, want)
 	}
+	c = conditionsOf(testInput(t, "backend:\n  auth: {type: tongmun}\n"))
+	want = Conditions{NoCookie: true, MFAOff: true, CORSOff: true, TraceOff: true, Tongmun: true}
+	if c != want {
+		t.Errorf("tongmun has no transport: got %+v, want %+v", c, want)
+	}
 }

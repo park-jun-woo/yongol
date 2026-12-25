@@ -1,0 +1,137 @@
+package serve
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/gin-gonic/gin"
+
+	apidoor "example.org/demo/internal/api/door"
+)
+
+type stub struct{}
+
+func (stub) Me(ctx context.Context, _ apidoor.MeRequestObject) (apidoor.MeResponseObject, error) {
+	ctx.(*gin.Context).String(200, "ran")
+	return nil, nil
+}
+func (stub) Home(ctx context.Context, _ apidoor.HomeRequestObject) (apidoor.HomeResponseObject, error) {
+	ctx.(*gin.Context).String(200, "ran")
+	return nil, nil
+}
+func (stub) Plain(ctx context.Context, _ apidoor.PlainRequestObject) (apidoor.PlainResponseObject, error) {
+	if q := ctx.(*gin.Context).Query("panic"); q != "" {
+		panic(q)
+	}
+	ctx.(*gin.Context).String(200, "ran")
+	return nil, nil
+}
+
+// recorded is a body that knows whether it was read.
+type recorded struct {
+	io.Reader
+	read bool
+}
+
+func (r *recorded) Read(p []byte) (int, error) {
+	r.read = true
+	return r.Reader.Read(p)
+}
+
+func TestTongmun(t *testing.T) {
+	gin.SetMode(gin.ReleaseMode)
+	gin.DefaultWriter = io.Discard
+	h := httpServer(stub{}).Handler
+	const good = "a.b+c@example.org"
+	one := []string{good}
+	for _, tc := range []struct {
+		name, method, path string
+		emails, services   []string
+		body               string
+		status             int
+	}{
+		{"email", "POST", "/me", one, nil, `{"name":"n"}`, 200},
+		{"no CSRF token, malformed", "POST", "/me", one, nil, `{`, 400},
+		{"no email, malformed", "POST", "/me", nil, nil, `{`, 401},
+		{"two emails", "POST", "/me", []string{good, good}, nil, `{"name":"n"}`, 401},
+		{"empty", "GET", "/plain", []string{""}, nil, "", 401},
+		{"not an address", "GET", "/plain", []string{"someone"}, nil, "", 401},
+		{"brackets", "GET", "/plain", []string{"<" + good + ">"}, nil, "", 401},
+		{"display name", "GET", "/plain", []string{"A <" + good + ">"}, nil, "", 401},
+		{"comment", "GET", "/plain", []string{good + "(c)"}, nil, "", 401},
+		{"list", "GET", "/plain", []string{good + "," + good}, nil, "", 401},
+		{"space", "GET", "/plain", []string{" " + good}, nil, "", 401},
+		{"control", "GET", "/plain", []string{good + "\x7f"}, nil, "", 401},
+		{"not ASCII", "GET", "/plain", []string{"é@example.org"}, nil, "", 401},
+		{"not UTF-8", "GET", "/plain", []string{"\xff@example.org"}, nil, "", 401},
+		{"undeclared email", "GET", "/plain", nil, nil, "", 401},
+		{"services not declared", "GET", "/plain", one, nil, "", 200},
+		{"services", "GET", "/home", one, []string{"W10"}, "", 200},
+		{"services the operation judges", "GET", "/home", one, []string{"?"}, "", 200},
+		{"no services", "GET", "/home", one, nil, "", 401},
+		{"empty services", "GET", "/home", one, []string{""}, "", 401},
+		{"two services", "GET", "/home", one, []string{"W10", "W10"}, "", 401},
+		{"services without email", "GET", "/home", nil, []string{"W10"}, "", 401},
+	} {
+		body := &recorded{Reader: strings.NewReader(tc.body)}
+		r := httptest.NewRequest(tc.method, tc.path, body)
+		r.ContentLength = int64(len(tc.body))
+		r.Header = http.Header{"Content-Type": {"application/json"}}
+		if tc.emails != nil {
+			r.Header["X-Tongmun-Email"] = tc.emails
+		}
+		if tc.services != nil {
+			r.Header["X-Tongmun-Services"] = tc.services
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != tc.status {
+			t.Errorf("%s: %d %q, want %d", tc.name, w.Code, w.Body, tc.status)
+		}
+		if tc.status == 401 && (body.read || w.Header().Get("Cache-Control") != "no-store" || w.Body.String() != `{"code":"unauthorized","error":"Unauthorized"}`) {
+			t.Errorf("%s: read %v, %v %q", tc.name, body.read, w.Header(), w.Body)
+		}
+		if got := w.Header().Values("Referrer-Policy"); len(got) != 1 || got[0] != "same-origin" {
+			t.Errorf("%s: Referrer-Policy %q", tc.name, got)
+		}
+		if len(w.Result().Cookies()) > 0 {
+			t.Errorf("%s: a cookie was set", tc.name)
+		}
+	}
+}
+
+// TestTongmunLogs: no log shows the query, a header or the value of a panic.
+func TestTongmunLogs(t *testing.T) {
+	var logs bytes.Buffer
+	out, errs, mode, logger := gin.DefaultWriter, gin.DefaultErrorWriter, gin.Mode(), slog.Default()
+	defer func() {
+		gin.DefaultWriter, gin.DefaultErrorWriter = out, errs
+		gin.SetMode(mode)
+		slog.SetDefault(logger)
+	}()
+	gin.DefaultWriter, gin.DefaultErrorWriter = &logs, &logs
+	gin.SetMode(gin.DebugMode)
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
+	h := httpServer(stub{}).Handler
+	for query, status := range map[string]int{"q=secret-word&path=secret-doc": 200, "panic=secret-panic": 500} {
+		logs.Reset()
+		r := httptest.NewRequest("GET", "/plain?"+query, nil)
+		r.Header.Set("X-Tongmun-Email", "secret-user@example.org")
+		r.Header.Set("Cookie", "a=secret-cookie")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		got := logs.String()
+		if w.Code != status || strings.Contains(got, "secret-") || !strings.Contains(got, `"/plain"`) {
+			t.Errorf("%s: %d, %s", query, w.Code, got)
+		}
+		if status == 500 && !strings.Contains(got, "stub.Plain") {
+			t.Errorf("no stack in %s", got)
+		}
+	}
+}

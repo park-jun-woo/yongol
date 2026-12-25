@@ -1,5 +1,5 @@
 //ff:func feature=openapi type=rule control=iteration dimension=2
-//ff:what CheckManifest — manifest에 backend.auth.api_key가 있거나 operation이 Bearer 키를 받으면 operation마다 생성 서버가 키를 받을 수 있는 보안 요구인지 본다(OAMFV-001)
+//ff:what CheckManifest — manifest에 backend.auth.api_key가 있거나 operation이 Bearer 키를 받으면 operation마다 생성 서버가 키를 받을 수 있는 보안 요구인지 본다(OAMFV-001). auth.type이 tongmun이면 대신 통문 헤더 계약을 본다(checkTongmun)
 package openapi
 
 import (
@@ -14,10 +14,14 @@ import (
 // backend.auth.api_key of m (keyProblem, OAMFV-001). Without that block an
 // apiKey scheme opens nothing to keys, the generated server asks for the
 // token as before, and only an operation that takes bearer keys is judged:
-// a user package looks those up. The diagnostics are at the operationId.
+// a user package looks those up. With backend.auth.type tongmun the
+// operations are judged by checkTongmun instead. The diagnostics are at the operationId.
 func CheckManifest(doc *Document, m *manifest.Manifest) []diagnostic.Diagnostic {
 	if doc == nil || doc.T == nil {
 		return nil
+	}
+	if m != nil && m.Backend.Auth != nil && m.Backend.Auth.Type == "tongmun" {
+		return checkTongmun(doc)
 	}
 	src := readSource(doc.File)
 	prefix := ""

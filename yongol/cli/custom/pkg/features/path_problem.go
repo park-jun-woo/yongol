@@ -11,8 +11,8 @@ var methods = []string{"GET", "POST", "PUT", "PATCH", "DELETE"}
 
 // pathProblem says why p is not "<METHOD> /<route>", or "" when it is.
 // METHOD is one of methods in upper case; the route starts with "/", has
-// no empty segment (no "//", no trailing "/" except the root "/"), each
-// segment passes segmentProblem, and no path variable repeats.
+// no empty segment (no "//"; one trailing "/" makes none), each segment
+// passes segmentProblem, and no path variable repeats.
 func pathProblem(p string) string {
 	method, route, ok := SplitPath(p)
 	if !ok {
@@ -28,7 +28,7 @@ func pathProblem(p string) string {
 		return ""
 	}
 	vars := map[string]bool{}
-	for _, seg := range strings.Split(route[1:], "/") {
+	for _, seg := range strings.Split(strings.TrimSuffix(route[1:], "/"), "/") {
 		if msg := segmentProblem(seg, vars); msg != "" {
 			return msg
 		}

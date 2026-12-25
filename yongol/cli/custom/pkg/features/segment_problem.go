@@ -20,7 +20,7 @@ var (
 func segmentProblem(seg string, vars map[string]bool) string {
 	switch {
 	case seg == "":
-		return "route has an empty segment (// or a trailing /)"
+		return "route has an empty segment (//)"
 	case seg == "." || seg == "..":
 		return "route segment " + seg + " is not allowed"
 	case rePathVar.MatchString(seg):

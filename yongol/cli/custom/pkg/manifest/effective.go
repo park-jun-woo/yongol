@@ -4,7 +4,7 @@ package manifest
 
 // Effective is derived from a Manifest by Resolve: defaults and inheritance
 // applied. It is never parsed and never stored in Manifest. Values that
-// depend on backend.auth are zero when auth is absent.
+// depend on backend.auth are zero when auth is absent or its type is tongmun.
 type Effective struct {
 	Title    string // metadata.title, or metadata.name when empty
 	Features string // features catalog path (file or folder), or DefaultFeatures

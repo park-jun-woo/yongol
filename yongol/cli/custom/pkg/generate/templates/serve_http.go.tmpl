@@ -25,13 +25,23 @@ import (
 {{- range .Apps}}
 	api{{.Pkg}} "{{$.Module}}/internal/api/{{.Pkg}}"
 {{- end}}
-{{- if or .Auth .RateLimits .Hosts}}
+{{- if or .Auth .Tongmun .RateLimits .Hosts}}
 	"{{.Module}}/internal/middleware"
 {{- end}}
 )
 
+var onHTTP []func(http.Handler) http.Handler
+
+// OnHTTP registers f to wrap the handler of the HTTP server: it runs before
+// the browser policy, the routes and their authentication. The function
+// registered last is the outermost. Call it before Run; a nil handler from f
+// ends Run.
+func OnHTTP(f func(http.Handler) http.Handler) {
+	onHTTP = append(onHTTP, f)
+}
+
 // httpServer builds the HTTP server: the engine with the browser policy,
-// and a route group per app.
+// a route group per app, and the functions of OnHTTP around them.
 func httpServer(server Handlers) *http.Server {
 {{template "engine" .}}
 
@@ -39,6 +49,11 @@ func httpServer(server Handlers) *http.Server {
 {{- template "routes" .}}
 
 {{template "http-server" .}}
+	for _, f := range onHTTP {
+		if srv.Handler = f(srv.Handler); srv.Handler == nil {
+			fail("http", fmt.Errorf("a function of OnHTTP returned no handler"))
+		}
+	}
 	return srv
 }
 

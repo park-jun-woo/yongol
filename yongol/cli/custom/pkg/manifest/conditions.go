@@ -12,4 +12,5 @@ type Conditions struct {
 	CORSOff  bool
 	TraceOff bool
 	FrontOff bool
+	Tongmun  bool // backend.auth.type is tongmun
 }

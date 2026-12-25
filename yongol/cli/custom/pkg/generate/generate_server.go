@@ -45,6 +45,10 @@ func generateServer(backend, module string, m *manifest.Manifest, apps []backend
 		return mainData{}, err
 	}
 	d := mainFor(m, module, db, auth, limits, queue, subs, httpApps(apps))
+	d.Tongmun = tongmunFor(m, docs)
+	if err := generateTongmun(backend, d.Tongmun); err != nil {
+		return mainData{}, err
+	}
 	if d.WS, err = wsFor(m, sockets); err != nil {
 		return mainData{}, err
 	}

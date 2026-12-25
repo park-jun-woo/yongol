@@ -20,7 +20,7 @@ func withCodeMeta(rows []rule) []rule {
 	for i := range rows {
 		c := infos[string(rows[i].ID)]
 		rows[i].Invariant, rows[i].Why = Invariant(c.Invariant), c.Why
-		for _, x := range []Cond{XOpenCLI, XNoCookie, XCookie, XProxy, XMFAOff, XCORSOff, XTraceOff, XFrontOff} {
+		for _, x := range []Cond{XOpenCLI, XNoCookie, XCookie, XProxy, XMFAOff, XCORSOff, XTraceOff, XFrontOff, XTongmun} {
 			if manifestCase(policy.CheckingManifestExemption, map[string]any{"edge": string(x) + ">" + string(rows[i].ID)}) {
 				rows[i].Except = append(rows[i].Except, x)
 			}
