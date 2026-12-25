@@ -225,7 +225,7 @@ backend:
 
 통문 뒤에서 도는 서버의 인증이다. 부른 사람은 요청 헤더로 오고 JWT를 내거나 읽지 않는다.
 
-- `backend.controller`는 `openapi` 하나이거나 `openapi`와 `opencli`의 목록이다. 다른 조합은 MFV-007이다.
+- `backend.controller`는 `openapi`, `[openapi, opencli]`, `[openapi, opencli, asyncapi]` 중 하나다. 목록 순서는 무관하다. 통문 인증은 HTTP에 적용하며 WebSocket 리스너의 TLS 설정은 별도로 검사한다. 다른 조합은 MFV-007이다.
 - `backend.auth`에는 `type`만 적는다. 다른 키는 값이 비어 있어도 MFV-007이다. `frontend.auth`와 app 블록의 `auth_mode`, `roles`도 적지 않는다.
 - `user_table`, `claims`, `rate_limit`의 의무(MFV-011, MFV-012, MFV-023, MFV-024)는 이 `type`에만 없다. `rate_limit`은 적을 수 있고, 적은 항목은 그대로 검사한다.
 - 모든 operation은 헤더 `X-Tongmun-Email`을 필수 문자열로 선언하고 `security: []`를 적는다. 어기면 OAMFV-001이다(openapi GRAMMAR.md "통문 인증의 operation").

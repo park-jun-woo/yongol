@@ -9,7 +9,7 @@ import (
 )
 
 // ma02AuthType finds an auth.type other than jwt and tongmun. With tongmun
-// it finds contracts other than openapi alone or with opencli, and every
+// it finds contracts other than openapi alone, with opencli or with both opencli and asyncapi, and every
 // written option that belongs to tokens (tongmunOptions).
 func ma02AuthType(in *input) []Finding {
 	a := in.m.Backend.Auth
@@ -24,7 +24,7 @@ func ma02AuthType(in *input) []Finding {
 	}
 	var out []Finding
 	if manifestCase(policy.CheckingTongmunContracts, map[string]any{"contracts": strings.Join(in.e.Controllers, "+")}) {
-		out = append(out, Finding{Path: "backend.auth.type", Message: "auth.type \"tongmun\" needs backend.controller openapi or [openapi, opencli], not " + strings.Join(in.e.Controllers, ", ")})
+		out = append(out, Finding{Path: "backend.auth.type", Message: "auth.type \"tongmun\" needs backend.controller openapi, [openapi, opencli] or [openapi, opencli, asyncapi], not " + strings.Join(in.e.Controllers, ", ")})
 	}
 	for _, option := range tongmunOptions(in) {
 		if manifestCase(policy.CheckingTongmunOption, map[string]any{"option": option}) {

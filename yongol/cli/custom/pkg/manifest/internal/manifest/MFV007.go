@@ -3,10 +3,11 @@
 package manifest
 
 import (
-	expression "github.com/tangine/tangstd/go/pkg/expression"
 	tangine "github.com/tangine/tangine/go/pkg/tangine"
+	expression "github.com/tangine/tangstd/go/pkg/expression"
 )
 
+// Tangdown case "MFV-007"
 func CheckingMFV007(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(mFV007Graph, ctx)
 	if err != nil {
@@ -19,6 +20,7 @@ func CheckingMFV007(ctx tangine.Context, backing tangine.Backing) (float64, any)
 	return v, results
 }
 
+// Tangdown case "TongmunContracts"
 func CheckingTongmunContracts(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(tongmunContractsGraph, ctx)
 	if err != nil {
@@ -31,6 +33,7 @@ func CheckingTongmunContracts(ctx tangine.Context, backing tangine.Backing) (flo
 	return v, results
 }
 
+// Tangdown case "TongmunOption"
 func CheckingTongmunOption(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(tongmunOptionGraph, ctx)
 	if err != nil {
@@ -55,7 +58,7 @@ var mFV007Graph = newMFV007Graph()
 
 func newTongmunContractsGraph() *tangine.Graph {
 	g := tangine.NewGraph("TongmunContracts")
-	tongmunInjeungiBatjiAnneunGyeyakJohap := g.Rule(expression.IsNotIn).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"contracts"}}}).With(tangine.InSpec{Name: "list", Value: "openapi,openapi+opencli"})
+	tongmunInjeungiBatjiAnneunGyeyakJohap := g.Rule(expression.IsNotIn).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"contracts"}}}).With(tangine.InSpec{Name: "list", Value: "openapi,openapi+opencli,openapi+opencli+asyncapi"})
 
 	_ = tongmunInjeungiBatjiAnneunGyeyakJohap
 	return g

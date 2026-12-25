@@ -1,5 +1,5 @@
 //ff:func feature=manifest type=test control=iteration dimension=1
-//ff:what 통문 인증 — openapi 또는 openapi+opencli에서 type만 적으면 진단이 없고, 다른 계약과 JWT 전용 옵션은 MFV-007, 면제한 의무는 jwt·none·누락에서 그대로 선다
+//ff:what 통문 인증 — openapi, openapi+opencli, openapi+opencli+asyncapi에서 type만 적으면 진단이 없고, 다른 계약과 JWT 전용 옵션은 MFV-007, 면제한 의무는 jwt·none·누락에서 그대로 선다
 package manifest
 
 import (
@@ -19,7 +19,9 @@ func TestCheckTongmun(t *testing.T) {
 		{"order does not matter", tongmun, "  controller: [opencli, openapi]\n", "", nil},
 		{"opencli", tongmun, "  controller: opencli\n", "", []string{"MFV-007"}},
 		{"asyncapi", tongmun, "  controller: [openapi, asyncapi]\n  ws: {port: 8081}\n", "", []string{"MFV-007"}},
-		{"all three", tongmun, "  controller: [openapi, opencli, asyncapi]\n  ws: {port: 8081}\n", "", []string{"MFV-007"}},
+		{"all three", tongmun, "  controller: [openapi, opencli, asyncapi]\n  ws: {port: 8081}\n", "", nil},
+		{"all three reversed", tongmun, "  controller: [asyncapi, opencli, openapi]\n  ws: {port: 8081}\n", "", nil},
+		{"all three with a jwt option", tongmun + "    secret_env: JWT_SECRET\n", "  controller: [openapi, opencli, asyncapi]\n  ws: {port: 8081}\n", "", []string{"MFV-007"}},
 		{"secret_env", tongmun + "    secret_env: JWT_SECRET\n", "", "", []string{"MFV-007"}},
 		{"written empty", tongmun + "    user_table: \"\"\n    claims:\n", "", "", []string{"MFV-007", "MFV-007"}},
 		{"block once", tongmun + "    cookie: {same_site: Lax, access_name: __Host-a}\n", "", "", []string{"MFV-007"}},

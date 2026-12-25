@@ -197,7 +197,7 @@
 - code: MFV-007
   summary: "manifest.yaml backend.auth.type is missing or neither jwt nor tongmun, or tongmun comes with a contract or a token option it does not take"
   legacy: "MF-A02"
-  explain: "The auth types are jwt and tongmun. With tongmun the server stands behind Tongmun and reads the caller from request headers: backend.controller is openapi or [openapi, opencli], and nothing that configures tokens is written, which is every other key of backend.auth, frontend.auth, and auth_mode and roles of an app. The legacy reader took none as \"auth off\" silently."
+  explain: "The auth types are jwt and tongmun. With tongmun the server stands behind Tongmun and reads the caller from request headers: backend.controller is openapi, [openapi, opencli] or [openapi, opencli, asyncapi], and nothing that configures tokens is written, which is every other key of backend.auth, frontend.auth, and auth_mode and roles of an app. The legacy reader took none as \"auth off\" silently."
   example:
     bad: |
       backend:
@@ -207,7 +207,7 @@
       backend:
         auth:
           type: jwt
-  fix: "Set auth.type to jwt or tongmun. With tongmun keep type as the only key of backend.auth, remove frontend.auth and the auth_mode and roles of each app, and declare openapi, alone or with opencli."
+  fix: "Set auth.type to jwt or tongmun. With tongmun keep type as the only key of backend.auth, remove frontend.auth and the auth_mode and roles of each app, and declare openapi alone, with opencli or with both opencli and asyncapi."
   invariant: I-AUTH
   why: "단순: TANGDOWN 사안 판정 후 면제·우선순위 처리 없이 진단한다"
   basis: "구현된 것은 jwt와 tongmun뿐이고, tongmun에는 토큰이 없다(레거시는 `none`을 조용히 \"인증 꺼짐\"으로 읽었다)"
