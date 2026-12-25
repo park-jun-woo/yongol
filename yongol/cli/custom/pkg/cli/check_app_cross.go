@@ -42,6 +42,8 @@ import (
 // (with this app's OpenAPI security) with the shared manifest auth and
 // roles, and tg-mf the TANGDOWN claim reads, role literals and token
 // claims with the shared manifest auth and roles.
+// oa-tg also gets the STML site when neither it nor st-oa has a check-level
+// diagnostic: a page may read the query of its GET operation (OATGL-001).
 // oa-mf compares the API key schemes of the OpenAPI operations with
 // backend.auth.api_key.
 // tg-mo also
@@ -125,8 +127,13 @@ func checkAppCross(fs *yongol.Fullstack, name string, scope []diagnostic.Diagnos
 		out = append(out, csst.Check(app.Style, sites)...)
 		return nil
 	}
+	var querySite *stml.Site
 	actions["site-api"] = func() error {
-		out = append(out, stoa.Check(sites, apis)...)
+		ds := stoa.Check(sites, apis)
+		out = append(out, ds...)
+		if diagnostic.Generable(ds) {
+			querySite = app.Frontend
+		}
 		return nil
 	}
 	actions["hurl-api"] = func() error {
@@ -146,7 +153,7 @@ func checkAppCross(fs *yongol.Fullstack, name string, scope []diagnostic.Diagnos
 		return nil
 	}
 	actions["api-services"] = func() error {
-		out = append(out, oatg.Check(app.Services, apis, catalogs)...)
+		out = append(out, oatg.Check(app.Services, apis, catalogs, querySite)...)
 		return nil
 	}
 	actions["api-auth"] = func() error {

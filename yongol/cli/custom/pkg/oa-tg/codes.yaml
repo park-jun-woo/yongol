@@ -508,6 +508,14 @@
     input. Operations without an operation document are not checked
     (they answer 501). The diagnostic is at the endpoint name in the
     operation document, one per unread input.
+    A query parameter of a GET operation also counts as read when the STML
+    page of the same app at the same route (/post/:id is /post/{id}, a
+    trailing slash counts) reads ctx["query"]["x"], by the exact name, in
+    the data-in of a component, fetch or action element, nested objects and
+    arrays included. Literals, data-out, layouts and other pages do not
+    count, nor does a name another input of the operation also has. The site
+    is used only when it has no check-level diagnostic of its own or against
+    the OpenAPI document.
   example:
     bad: |
       # api/openapi.yaml

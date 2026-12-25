@@ -1,5 +1,5 @@
 //ff:func feature=oatg type=rule control=iteration dimension=2
-//ff:what OATGL-001 — op가 선언한 요청 입력(매개변수·본문 속성)을 그 업무가 보는 어느 TANGDOWN 문서도 읽지 않는다(OATGV-001의 반대 방향, 구 S-51)
+//ff:what OATGL-001 — op가 선언한 요청 입력(매개변수·본문 속성)을 그 업무가 보는 어느 TANGDOWN 문서도, 같은 경로의 STML 페이지도 읽지 않는다(OATGV-001의 반대 방향, 구 S-51)
 package oatg
 
 import (
@@ -13,7 +13,8 @@ import (
 // every request input its operation declares (inputNames) that no read it
 // sees matches (fold): neither its own document nor the shared rules and
 // cases of its folder and the resource documents read it. A read of the
-// whole request or query root reads them all.
+// whole request or query root reads them all. A query parameter the STML
+// page of the operation reads (pageReadsQuery) is not reported either.
 func oatgl001RequestUnread(in *input) []finding {
 	var out []finding
 	for _, e := range in.Endpoints {
@@ -25,7 +26,7 @@ func oatgl001RequestUnread(in *input) []finding {
 			ctx.Set("reads", reads)
 			ctx.Set("whole", whole)
 			ctx.Set("retired", retiredBodyInput(*e.Op, n))
-			if score, _ := policy.CheckingOATGL001(ctx, nil); score <= 0 {
+			if score, _ := policy.CheckingOATGL001(ctx, nil); score <= 0 || pageReadsQuery(in.Site, *e.Op, n) {
 				continue
 			}
 			out = append(out, finding{Pos: e.Pos,
