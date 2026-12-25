@@ -1,11 +1,12 @@
 //ff:func feature=generate type=test control=iteration dimension=1
-//ff:what TestGeneratedRequestSecurity — 생성한 백엔드의 입력 제약과 경로 우선순위를 확인한다
+//ff:what TestGeneratedRequestSecurity — 생성한 백엔드의 입력 제약과 경로 우선순위, HTML 정책(testdata/html_policy_test.go.txt)을 확인한다
 package generate
 
 import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -19,7 +20,25 @@ func TestGeneratedRequestSecurity(t *testing.T) {
 		}
 	}
 	fs, dir := backendFullstack(t)
-	spec := officeOpenAPI + `
+	spec := strings.Replace(officeOpenAPI, "components:\n", `components:
+  schemas:
+    Html: {type: string, contentMediaType: text/html}
+    Post:
+      type: object
+      required: [html]
+      properties:
+        html: {type: string, contentMediaType: text/html}
+  requestBodies:
+    PostBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [html]
+            properties:
+              html: {type: string, contentMediaType: text/html}
+`, 1) + `
   /items/{id}:
     post:
       operationId: PutItem
@@ -35,6 +54,122 @@ func TestGeneratedRequestSecurity(t *testing.T) {
               required: [name]
               properties:
                 name: {type: string, minLength: 2, maxLength: 4}
+      responses:
+        "204": {description: ok}
+  /posts/{slug}:
+    parameters:
+      - {in: path, name: slug, required: true, schema: {type: string}}
+    post:
+      operationId: SavePost
+      parameters:
+        - {in: query, name: html, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, html]
+              properties:
+                title: {type: string}
+                html: {type: string, contentMediaType: text/html, minLength: 3}
+                text: {type: string, format: text, contentMediaType: text/plain}
+                number: {type: integer, format: int64}
+                rate: {type: number}
+                lines: {type: array, items: {type: string, contentMediaType: text/html}}
+                meta: {type: object, properties: {html: {type: string, contentMediaType: text/html}}}
+      responses:
+        "204": {description: ok}
+    put:
+      operationId: ReplacePost
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [html]
+              properties:
+                html: {type: string}
+      responses:
+        "204": {description: ok}
+  /ref-property:
+    post:
+      operationId: SaveRefProperty
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [html]
+              properties:
+                html: {$ref: "#/components/schemas/Html"}
+      responses:
+        "204": {description: ok}
+  /ref-schema:
+    post:
+      operationId: SaveRefSchema
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Post"}
+      responses:
+        "204": {description: ok}
+  /ref-body:
+    post:
+      operationId: SaveRefBody
+      requestBody: {$ref: "#/components/requestBodies/PostBody"}
+      responses:
+        "204": {description: ok}
+  /all-of:
+    post:
+      operationId: SaveAllOf
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [html]
+              properties:
+                html: {type: string, contentMediaType: text/html}
+              allOf:
+                - type: object
+                  required: [title]
+                  properties:
+                    title: {type: string}
+      responses:
+        "204": {description: ok}
+  /vendor-json:
+    post:
+      operationId: SaveVendor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [html]
+              properties:
+                html: {type: string, contentMediaType: text/html}
+          application/vnd.api+json:
+            schema:
+              type: object
+              required: [html]
+              properties:
+                html: {type: string, contentMediaType: text/html}
+      responses:
+        "204": {description: ok}
+  /files:
+    post:
+      operationId: SaveFile
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
       responses:
         "204": {description: ok}
 `
@@ -77,6 +212,7 @@ func TestPathPriority(t *testing.T){
 			t.Fatal(err)
 		}
 	}
+	placeFile(t, "html_policy_test.go.txt", filepath.Join(dir, "cmd", "html_policy_test.go"))
 	cmd := exec.Command("go", "test", "-mod=mod", "./cmd", "./internal/service")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOWORK=off")

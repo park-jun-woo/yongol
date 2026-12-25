@@ -15,11 +15,17 @@ import (
 // OpenAPI 3.1 needs oapi-codegen v2.9.0 or later (v2.6.0 rejects
 // `type: [T, "null"]`). Where outDir is in arts/backend is not decided
 // yet (the legacy internal/api is user code now), so the caller gives it.
+// v2.9.0 binds a string of contentMediaType text/html as a base64 file;
+// htmlSpec has it bound as a string.
 func OpenAPI(specPath, outDir, pkg string) error {
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		return fmt.Errorf("mkdir %s: %w", outDir, err)
 	}
-	cmd := exec.Command("oapi-codegen", "-package", pkg, "-generate", "types,strict-server,gin,spec", "-o", filepath.Join(outDir, "server.gen.go"), specPath)
+	spec, err := htmlSpec(specPath)
+	if err != nil {
+		return fmt.Errorf("openapi: %w", err)
+	}
+	cmd := exec.Command("oapi-codegen", "-package", pkg, "-generate", "types,strict-server,gin,spec", "-o", filepath.Join(outDir, "server.gen.go"), spec)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("oapi-codegen: %w — %s", err, out)
 	}

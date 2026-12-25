@@ -1,0 +1,283 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/gin-gonic/gin"
+
+	api "example.com/be/internal/api/backoffice"
+)
+
+// htmlStub keeps what the generated binding gave the operation. The other
+// operations of the app are not called.
+type htmlStub struct {
+	api.StrictServerInterface
+	title, html string
+	number      int64
+}
+
+func (s *htmlStub) SavePost(ctx context.Context, r api.SavePostRequestObject) (api.SavePostResponseObject, error) {
+	s.title, s.html = r.Body.Title, r.Body.Html
+	if r.Body.Number != nil {
+		s.number = *r.Body.Number
+	}
+	return api.SavePost204Response{}, nil
+}
+func (s *htmlStub) ReplacePost(ctx context.Context, r api.ReplacePostRequestObject) (api.ReplacePostResponseObject, error) {
+	s.html = r.Body.Html
+	return api.ReplacePost204Response{}, nil
+}
+func (s *htmlStub) SaveRefProperty(ctx context.Context, r api.SaveRefPropertyRequestObject) (api.SaveRefPropertyResponseObject, error) {
+	s.html = r.Body.Html
+	return api.SaveRefProperty204Response{}, nil
+}
+func (s *htmlStub) SaveRefSchema(ctx context.Context, r api.SaveRefSchemaRequestObject) (api.SaveRefSchemaResponseObject, error) {
+	s.html = r.Body.Html
+	return api.SaveRefSchema204Response{}, nil
+}
+func (s *htmlStub) SaveRefBody(ctx context.Context, r api.SaveRefBodyRequestObject) (api.SaveRefBodyResponseObject, error) {
+	s.html = r.Body.Html
+	return api.SaveRefBody204Response{}, nil
+}
+func (s *htmlStub) SaveAllOf(ctx context.Context, r api.SaveAllOfRequestObject) (api.SaveAllOfResponseObject, error) {
+	s.title, s.html = r.Body.Title, r.Body.Html
+	return api.SaveAllOf204Response{}, nil
+}
+func (s *htmlStub) SaveVendor(ctx context.Context, r api.SaveVendorRequestObject) (api.SaveVendorResponseObject, error) {
+	if r.JSONBody != nil {
+		s.html = r.JSONBody.Html
+	} else {
+		s.html = r.ApplicationVndAPIPlusJSONBody.Html
+	}
+	return api.SaveVendor204Response{}, nil
+}
+func (s *htmlStub) SaveFile(ctx context.Context, r api.SaveFileRequestObject) (api.SaveFileResponseObject, error) {
+	raw, err := io.ReadAll(r.Body)
+	s.html = string(raw)
+	return api.SaveFile204Response{}, err
+}
+
+// sendHTML is sendAs with a JSON body.
+func sendHTML(method, target, body string) (int, string, *htmlStub) {
+	return sendAs("application/json", method, target, body)
+}
+
+// sendAs sends body through the validation and the generated binding. It
+// returns the status, the body the binding read and what it bound.
+func sendAs(contentType, method, target, body string) (int, string, *htmlStub) {
+	s, passed := &htmlStub{}, ""
+	r := gin.New()
+	g := r.Group("/admin")
+	g.Use(validateRequest(api.GetSwagger, "/admin"), func(c *gin.Context) {
+		raw, _ := io.ReadAll(c.Request.Body)
+		passed = string(raw)
+		c.Request.Body = io.NopCloser(bytes.NewReader(raw))
+	})
+	api.RegisterHandlers(g, api.NewStrictHandler(s, nil))
+	req := httptest.NewRequest(method, "/admin"+target, strings.NewReader(body))
+	req.Header.Set("Content-Type", contentType)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	return w.Code, passed, s
+}
+
+// TestHTMLSanitized: the declared property keeps the allowed tags and loses
+// the rest before it is bound.
+func TestHTMLSanitized(t *testing.T) {
+	const all = "<p>a <b>b</b> <strong>s</strong> <em>e</em> <code>c</code></p>"
+	for _, tc := range []struct{ name, in, want string }{
+		{"allowed", all, all},
+		{"script", "<p>keep</p><script>alert(1)</script>", "<p>keep</p>"},
+		{"script in capitals", "<p>keep</p><SCRIPT>alert(1)</SCRIPT>", "<p>keep</p>"},
+		{"style", "<p>keep</p><style>p{color:red}</style>", "<p>keep</p>"},
+		{"img", "<p>keep</p><img src=x onerror=alert(1)>", "<p>keep</p>"},
+		{"iframe", "<p>keep</p><iframe src=https://example.org></iframe>", "<p>keep</p>"},
+		{"svg", "<p>keep</p><svg onload=alert(1)></svg>", "<p>keep</p>"},
+		{"event attribute", "<p onclick=alert(1)>keep</p>", "<p>keep</p>"},
+		{"escaped in JSON", `<p>keep</p>\u003cscript\u003ealert(1)\u003c/script\u003e`, "<p>keep</p>"},
+		{"tag that does not end", "<p>keep</p><img src=x", "<p>keep</p>"},
+		{"only a tag that does not end", "keep<script", "keep"},
+	} {
+		status, _, got := sendHTML("POST", "/posts/x", `{"title":"plain","html":"`+tc.in+`"}`)
+		if status != 204 || got.html != tc.want || got.title != "plain" {
+			t.Errorf("%s: %d html %q title %q, want %q", tc.name, status, got.html, got.title, tc.want)
+		}
+	}
+	for _, link := range []string{"javascript:alert(1)", "JaVaScRiPt:alert(1)", "data:text/html,x", "vbscript:x"} {
+		status, _, got := sendHTML("POST", "/posts/x", `{"title":"plain","html":"<p>keep</p><a href='`+link+`'>link</a>"}`)
+		scheme, _, _ := strings.Cut(strings.ToLower(link), ":")
+		if status != 204 || !strings.Contains(got.html, "<p>keep</p>") || strings.Contains(strings.ToLower(got.html), scheme+":") {
+			t.Errorf("%s: %d %q", link, status, got.html)
+		}
+	}
+}
+
+// TestHTMLRechecked: the schema (minLength 3) holds for the sanitized value.
+func TestHTMLRechecked(t *testing.T) {
+	for html, want := range map[string]int{
+		"<script>alert(1)</script>":    400,
+		"ab<script>alert(1)</script>":  400,
+		"abc<script>alert(1)</script>": 204,
+	} {
+		if status, _, got := sendHTML("POST", "/posts/x", `{"title":"plain","html":"`+html+`"}`); status != want {
+			t.Errorf("%s: %d, want %d (bound %q)", html, status, want, got.html)
+		}
+	}
+}
+
+// TestHTMLRefused: a tag anywhere else is 400. The same request with the tag
+// taken out passes, so it is the tag that is refused.
+func TestHTMLRefused(t *testing.T) {
+	untag := strings.NewReplacer(
+		"<b>", "", "</b>", "", `\u003cb\u003e`, "", `\u003c/b\u003e`, "", `\u003Cb\u003E`, "",
+		"%3Cb%3E", "", "%3cb%3e", "")
+	const plain = `{"title":"plain","html":"plain"}`
+	for _, tc := range []struct{ name, method, target, body string }{
+		{"declared without the media type", "POST", "/posts/x", `{"title":"<b>x</b>","html":"plain"}`},
+		{"unclosed", "POST", "/posts/x", `{"title":"<b>x","html":"plain"}`},
+		{"escaped in JSON", "POST", "/posts/x", `{"title":"\u003cb\u003ex\u003c/b\u003e","html":"plain"}`},
+		{"escaped in capitals", "POST", "/posts/x", `{"title":"\u003Cb\u003Ex","html":"plain"}`},
+		{"undeclared", "POST", "/posts/x", `{"title":"plain","html":"plain","other":"<b>x</b>"}`},
+		{"undeclared and nested", "POST", "/posts/x", `{"title":"plain","html":"plain","other":{"a":["<b>x</b>"]}}`},
+		{"key with a space", "POST", "/posts/x", `{"title":"plain","html":"plain","html ":"<b>x</b>"}`},
+		{"array items", "POST", "/posts/x", `{"title":"plain","html":"plain","lines":["<b>x</b>"]}`},
+		{"nested property", "POST", "/posts/x", `{"title":"plain","html":"plain","meta":{"html":"<b>x</b>"}}`},
+		{"another media type", "POST", "/posts/x", `{"title":"plain","html":"plain","text":"<b>x</b>"}`},
+		{"beside sanitized HTML", "POST", "/posts/x", `{"title":"<b>x</b>","html":"<p>keep</p>"}`},
+		{"the other operation of the path", "PUT", "/posts/x", `{"html":"<b>x</b>"}`},
+		{"query", "POST", "/posts/x?html=%3Cb%3Ex", plain},
+		{"query in small hex", "POST", "/posts/x?html=%3cb%3ex", plain},
+		{"path", "POST", "/posts/%3Cb%3Ex", plain},
+	} {
+		if status, _, got := sendHTML(tc.method, tc.target, tc.body); status != 400 {
+			t.Errorf("%s: %d, want 400 (bound %q %q)", tc.name, status, got.title, got.html)
+		}
+		if status, _, _ := sendHTML(tc.method, untag.Replace(tc.target), untag.Replace(tc.body)); status != 204 {
+			t.Errorf("%s without the tag: %d, want 204", tc.name, status)
+		}
+	}
+}
+
+// TestHTMLNoException: a repeated key, a key in another case and a $ref give
+// no exception. plain is the request that passes: without the repeated key,
+// which is refused whatever it holds, or without the HTML.
+func TestHTMLNoException(t *testing.T) {
+	const bad = "<p>keep</p><script>alert(1)</script>"
+	const once = `{"title":"plain","html":"<p>keep</p>"}`
+	for _, tc := range []struct{ name, target, body, plain string }{
+		{"repeated, bad last", "/posts/x", `{"title":"plain","html":"<p>keep</p>","html":"` + bad + `"}`, once},
+		{"repeated, bad first", "/posts/x", `{"title":"plain","html":"` + bad + `","html":"<p>keep</p>"}`, once},
+		{"repeated without HTML", "/posts/x", `{"title":"plain","html":"plain","html":"plain"}`, once},
+		{"repeated, one escaped", "/posts/x", `{"title":"plain","html":"plain","ht\u006dl":"plain"}`, once},
+		{"repeated title", "/posts/x", `{"title":"plain","title":"` + bad + `","html":"<p>keep</p>"}`, once},
+		{"key in capitals", "/posts/x", `{"title":"plain","html":"<p>keep</p>","HTML":"<b>xyz</b>"}`, once},
+		{"key in capitals first", "/posts/x", `{"HTML":"<b>xyz</b>","title":"plain","html":"<p>keep</p>"}`, once},
+		{"key in capitals without HTML", "/posts/x", `{"title":"plain","html":"<p>keep</p>","HTML":"plain"}`, once},
+		{"property by $ref", "/ref-property", `{"html":"` + bad + `"}`, `{"html":"plain"}`},
+		{"schema by $ref", "/ref-schema", `{"html":"` + bad + `"}`, `{"html":"plain"}`},
+	} {
+		if status, passed, _ := sendHTML("POST", tc.target, tc.body); status != 400 || passed != "" {
+			t.Errorf("%s: %d, want 400 (passed %s)", tc.name, status, passed)
+		}
+		if status, _, _ := sendHTML("POST", tc.target, tc.plain); status != 204 {
+			t.Errorf("%s, the request that passes: %d, want 204", tc.name, status)
+		}
+	}
+}
+
+// TestHTMLDeclaredElsewhere: text/html declared in a requestBody by $ref,
+// beside an allOf or for a +json body gives no exception, and plain text
+// passes.
+func TestHTMLDeclaredElsewhere(t *testing.T) {
+	const vendor = "application/vnd.api+json"
+	for _, tc := range []struct{ name, contentType, target, body string }{
+		{"requestBody by $ref", "application/json", "/ref-body", `{"html":"TEXT"}`},
+		{"allOf", "application/json", "/all-of", `{"title":"plain","html":"TEXT"}`},
+		{"+json", vendor, "/vendor-json", `{"html":"TEXT"}`},
+		{"+json with a parameter", vendor + "; charset=utf-8", "/vendor-json", `{"html":"TEXT"}`},
+	} {
+		for _, html := range []string{"<p>keep</p>", "<p>keep</p><script>alert(1)</script>"} {
+			status, passed, got := sendAs(tc.contentType, "POST", tc.target, strings.Replace(tc.body, "TEXT", html, 1))
+			if status != 400 || passed != "" || got.html != "" {
+				t.Errorf("%s, %s: %d, want 400 (passed %s)", tc.name, html, status, passed)
+			}
+		}
+		body := strings.Replace(tc.body, "TEXT", "plain", 1)
+		if status, passed, got := sendAs(tc.contentType, "POST", tc.target, body); status != 204 || passed != body || got.html != "plain" {
+			t.Errorf("%s, plain: %d %q from %s, want 204", tc.name, status, got.html, passed)
+		}
+	}
+	// The same operation takes HTML as application/json.
+	if status, _, got := sendHTML("POST", "/vendor-json", `{"html":"<p>keep</p><script>alert(1)</script>"}`); status != 204 || got.html != "<p>keep</p>" {
+		t.Errorf("application/json beside +json: %d %q", status, got.html)
+	}
+}
+
+// TestHTMLFileBytes: an HTML document sent as a file reaches the operation
+// byte for byte.
+func TestHTMLFileBytes(t *testing.T) {
+	const file = "<!DOCTYPE html>\r\n<html><body onload=\"x()\"><p>a &amp; b</p><script>alert(1)</script></body></html>\n\x00\xff<b"
+	status, passed, got := sendAs("application/octet-stream", "POST", "/files", file)
+	if status != 204 || passed != file || got.html != file {
+		t.Errorf("%d passed %q bound %q, want %q", status, passed, got.html, file)
+	}
+}
+
+// TestHTMLEscapedKey: a key is what it says after JSON decodes it, so the
+// declared one written with an escape is cleaned.
+func TestHTMLEscapedKey(t *testing.T) {
+	status, passed, got := sendHTML("POST", "/posts/x", `{"title":"plain","ht\u006dl":"<p>keep</p><script>alert(1)</script>"}`)
+	if status != 204 || got.html != "<p>keep</p>" || strings.Contains(passed, "script") {
+		t.Errorf("%d %q from %s", status, got.html, passed)
+	}
+}
+
+// TestHTMLUnfinished: a tag that does not end is refused in the path, the
+// query and a plain string, and a comparison is not.
+func TestHTMLUnfinished(t *testing.T) {
+	for text, want := range map[string]int{
+		"<b": 400, "a <b": 400, "a<b title=x": 400, "a<b title='x>y": 400, "a<script": 400, "a<IMG": 400, "a<!-- b": 400,
+		"a<b": 204, "1<2": 204, "a < b": 204, "f(x)<y": 204, "a[0]<b": 204, "width<height": 204, "가격<한도": 204, "가격<limit": 204,
+		"a<b && c==d && e!=f && g<=h": 204,
+	} {
+		if status, _, got := sendHTML("POST", "/posts/x", `{"title":"`+text+`","html":"plain"}`); status != want || want == 204 && got.title != text {
+			t.Errorf("body %s: %d, want %d (bound %q)", text, status, want, got.title)
+		}
+		const plain = `{"title":"plain","html":"plain"}`
+		if status, _, _ := sendHTML("POST", "/posts/x?html="+url.QueryEscape(text), plain); status != want {
+			t.Errorf("query %s: %d, want %d", text, status, want)
+		}
+		if status, _, _ := sendHTML("POST", "/posts/"+url.PathEscape(text), plain); status != want {
+			t.Errorf("path %s: %d, want %d", text, status, want)
+		}
+	}
+	// "/" would divide the path.
+	if status, _, _ := sendHTML("POST", "/posts/x", `{"title":"a</b","html":"plain"}`); status != 400 {
+		t.Errorf("end tag that does not end: %d, want 400", status)
+	}
+}
+
+// TestHTMLFreeBytes: a body without HTML reaches the binding byte for byte,
+// and the numbers beside sanitized HTML keep their digits.
+func TestHTMLFreeBytes(t *testing.T) {
+	for _, body := range []string{
+		`{"title":"1 < 2 && 3 > 2","html":"plain"}`,
+		`{"title":"x <= 3, 5<10, a -> b","html":"plain"}`,
+		"{ \"html\" : \"plain\",\n\t\"title\" : \"\\uac00 \\/ \\u0026\", \"number\" : 9007199254740993, \"rate\" : 1.50e+2 }\n",
+	} {
+		status, passed, got := sendHTML("POST", "/posts/x?html=1+%3C+2", body)
+		if status != 204 || passed != body || got.html != "plain" {
+			t.Errorf("%d %q, want %q", status, passed, body)
+		}
+	}
+	status, passed, got := sendHTML("POST", "/posts/x", `{"title":"1 < 2","html":"<p>keep</p><script>x</script>","number":9007199254740993,"rate":1.50}`)
+	if status != 204 || got.html != "<p>keep</p>" || got.title != "1 < 2" || got.number != 9007199254740993 || !strings.Contains(passed, "1.50") {
+		t.Errorf("numbers: %d %+v from %s", status, got, passed)
+	}
+}

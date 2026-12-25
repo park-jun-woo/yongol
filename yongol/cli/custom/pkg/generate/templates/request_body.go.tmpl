@@ -34,11 +34,12 @@ var (
 
 var rawBodies, bodyValues = &room{size: rawRoom, free: rawRoom}, &room{size: valueRoom, free: valueRoom}
 
-// heldBody is the room one request holds until it is answered, and whether
-// its body was read.
+// heldBody is the room one request holds until it is answered, whether its
+// body was read, and the body.
 type heldBody struct {
 	raw, values int64
 	read        bool
+	data        []byte
 }
 
 func holding(c *gin.Context) *heldBody {
@@ -57,7 +58,7 @@ func leaveBody(c *gin.Context) {
 	h := holding(c)
 	bodyValues.give(h.values)
 	rawBodies.give(h.raw)
-	h.raw, h.values = 0, 0
+	h.raw, h.values, h.data = 0, 0, nil
 	if !h.read && c.Request.Body != nil && c.Request.Body != http.NoBody {
 		_ = http.NewResponseController(c.Writer).SetReadDeadline(time.Now().Add(bodyRest))
 	}
@@ -114,14 +115,21 @@ func takeBody(c *gin.Context, limit int64) bool {
 	_ = control.SetReadDeadline(time.Time{})
 	body.Close()
 	h.read = true
-	r.ContentLength = int64(len(data))
-	r.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(data)), nil }
-	r.Body, _ = r.GetBody()
+	setBody(c, data)
 	return true
 }
 
-// enterBody takes the room for the values of the body limitBody has read.
-// False means it has answered.
+// setBody makes data the body of the request of c.
+func setBody(c *gin.Context, data []byte) {
+	r := c.Request
+	holding(c).data = data
+	r.ContentLength = int64(len(data))
+	r.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(data)), nil }
+	r.Body, _ = r.GetBody()
+}
+
+// enterBody takes the room for the values of the body setBody has set,
+// beyond what the request holds. False means it has answered.
 func enterBody(c *gin.Context) bool {
 	if c.Request.GetBody == nil {
 		return true
@@ -131,12 +139,13 @@ func enterBody(c *gin.Context) bool {
 		refuse(c, http.StatusBadRequest)
 		return false
 	}
-	n := min(decodedSize(body, c.ContentType()), bodyValues.size)
+	h := holding(c)
+	n := max(min(decodedSize(body, c.ContentType()), bodyValues.size)-h.values, 0)
 	if !bodyValues.take(c.Request.Context(), n) {
 		busy(c)
 		return false
 	}
-	holding(c).values = n
+	h.values += n
 	return true
 }
 

@@ -41,6 +41,7 @@ require (
 {{- if not .WS}}
 	github.com/coder/websocket v1.8.17 // default
 {{- end}}
+	golang.org/x/net v0.64.0 // default
 	github.com/gin-gonic/gin v1.12.0 // default
 	github.com/gin-contrib/cors v1.7.12 // default
 	github.com/ulule/limiter/v3 v3.11.2 // default
@@ -58,4 +59,5 @@ replace (
 {{- define "http"}}
 	github.com/oapi-codegen/runtime v1.9.1
 	github.com/getkin/kin-openapi v0.153.0
+	github.com/microcosm-cc/bluemonday v1.0.27
 {{- end}}

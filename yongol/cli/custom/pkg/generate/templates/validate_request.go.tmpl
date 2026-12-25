@@ -8,6 +8,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
+	"github.com/getkin/kin-openapi/routers"
 	"github.com/getkin/kin-openapi/routers/legacy"
 	"github.com/gin-gonic/gin"
 )
@@ -19,8 +20,10 @@ type guard = func(next func(*gin.Context, any) (any, error), operationID string)
 // validateRequest finds the operation of a request, runs guards (the rate
 // limit, authentication, roles) and only then reads the body, within its
 // limit and the room for bodies (limitBody, enterBody), and validates the
-// request against the OpenAPI document. A refused request has its body
-// unread. The path is matched relative to the app while the original
+// request against the OpenAPI document. It refuses HTML in the path, the
+// query and a JSON body, except in the strings the operation declares as
+// HTML: those are cleaned, and the clean body is validated again. A request
+// a guard refuses has its body unread. The path is matched relative to the app while the original
 // request is preserved for binding.
 func validateRequest(load func() (*openapi3.T, error), prefix string, guards ...guard) gin.HandlerFunc {
 	spec, err := load()
@@ -28,10 +31,7 @@ func validateRequest(load func() (*openapi3.T, error), prefix string, guards ...
 		fail("load OpenAPI", err)
 	}
 	spec.Servers = nil
-	router, err := legacy.NewRouter(spec)
-	if err != nil {
-		fail("validate OpenAPI", err)
-	}
+	exact, slashed := pathRouter(spec, false), pathRouter(spec, true)
 	prefix = strings.TrimRight(prefix, "/")
 	return func(c *gin.Context) {
 		match := c.Request.Clone(c.Request.Context())
@@ -39,6 +39,10 @@ func validateRequest(load func() (*openapi3.T, error), prefix string, guards ...
 		match.URL.RawPath = ""
 		if match.URL.Path == "" {
 			match.URL.Path = "/"
+		}
+		router := exact
+		if strings.HasSuffix(c.FullPath(), "/") {
+			router = slashed
 		}
 		route, params, err := router.FindRoute(match)
 		// The guards judge the operation found here and gin runs its own:
@@ -62,10 +66,26 @@ func validateRequest(load func() (*openapi3.T, error), prefix string, guards ...
 		} else if !limitBody(c, op.OperationID) || !enterBody(c) {
 			return
 		}
-		err = openapi3filter.ValidateRequest(c.Request.Context(), &openapi3filter.RequestValidationInput{
-			Request: c.Request, PathParams: params, Route: route,
-			Options: &openapi3filter.Options{AuthenticationFunc: openapi3filter.NoopAuthenticationFunc, SkipSettingDefaults: true},
-		})
+		if parametersHaveHTML(c, route) {
+			refuse(c, http.StatusBadRequest)
+			return
+		}
+		size, ok := checkBody(c, op)
+		if !ok {
+			return
+		}
+		validate := func() error {
+			return openapi3filter.ValidateRequest(c.Request.Context(), &openapi3filter.RequestValidationInput{
+				Request: c.Request, PathParams: params, Route: route,
+				Options: &openapi3filter.Options{AuthenticationFunc: openapi3filter.NoopAuthenticationFunc, SkipSettingDefaults: true},
+			})
+		}
+		if err = validate(); err == nil && size > 0 {
+			if !cleanBody(c, op, size) {
+				return
+			}
+			err = validate()
+		}
 		var limit *http.MaxBytesError
 		switch {
 		case errors.As(err, &limit):
@@ -76,6 +96,24 @@ func validateRequest(load func() (*openapi3.T, error), prefix string, guards ...
 			c.Next()
 		}
 	}
+}
+
+// pathRouter finds the operations of the paths of spec that end with "/",
+// or of those that do not. The router of kin-openapi drops a trailing "/",
+// so one router would take /a and /a/ for the same path.
+func pathRouter(spec *openapi3.T, slash bool) routers.Router {
+	part := *spec
+	part.Paths = openapi3.NewPaths()
+	for path, item := range spec.Paths.Map() {
+		if strings.HasSuffix(path, "/") == slash {
+			part.Paths.Set(path, item)
+		}
+	}
+	router, err := legacy.NewRouter(&part)
+	if err != nil {
+		fail("validate OpenAPI", err)
+	}
+	return router
 }
 
 func refuse(c *gin.Context, status int) {
