@@ -43,7 +43,7 @@ TANGDOWN 문법과 논증은 TANGDOWN 엔진에서 검사한다. 용골은 앱�
 진단 코드는 `<두 글자><P|V|L|C>-<세 자리>`다(P 파싱·V 검증은 check, L 린트는 lint, C CLI(yongl 명령줄)는 check). 이 패키지는 두 글자를 둘 쓰고 C 코드는 없다.
 
 - **YG** = yongol 자체다. 이 패키지는 TANGDOWN **프로파일 규칙**(`YGP`·`YGV`·`YGL`)을 쓰고, `YGC`는 yongl 명령줄(`pkg/cli`)이다. 파싱 `YGP-*`, 프로파일 규칙 `YGV-*`, 프로파일 lint `YGL-*`(YGL-001~YGL-006, 2026-12-11부터; YGL-003은 같은 날 은퇴, YGL-005·YGL-006은 2026-12-12).
-- **TG** = TANGDOWN 엔진(tangdown 라이브러리)의 진단. tangdown가 규칙별 코드 `TGP-NNN`·`TGV-NNN`·`TGL-NNN`을 내고(`pkg/diag`, R6 해결) yongol은 코드·문구를 그대로 전달한다. 이 코드들은 yongol `codes.yaml`에 없고 설명은 tangdown 저장소 `DIAGNOSTICS.ko.md`에 있다(`yongl explain`은 모른다).
+- **TG** = TANGDOWN 엔진(tangdown 라이브러리)의 진단. tangdown가 규칙별 코드 `TGP-NNN`·`TGV-NNN`·`TGL-NNN`을 내고(`pkg/diag`, R6 해결) yongol은 코드·문구를 그대로 전달한다. 이 코드들은 yongol `codes.yaml`에 없고 설명은 tangdown 저장소 `DIAGNOSTICS.ko.md`에 있다. `yongl explain`은 `pkg/cli/engine_codes.yaml`에 적은 TGV-027만 설명한다.
 
 | 출처 | 코드 | 단계 | 수준 | 문구 |
 |---|---|---|---|---|

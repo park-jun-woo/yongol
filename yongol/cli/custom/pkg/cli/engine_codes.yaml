@@ -1,0 +1,52 @@
+# Explanations of TANGDOWN engine codes that `yongl explain` answers. The
+# engine (tangcore pkg/diag) owns the codes, names and messages; yongol passes
+# its diagnostics on as they are. No constants are generated from this file.
+
+- code: TGV-027
+  name: CodeCycle
+  summary: invalid terminal claim or checking, attack or supersede cycle
+  explain: |
+    The TANGDOWN engine reports this code. The message names the case, or
+    the names in the cycle, for one of these causes:
+
+    - A case does not end in exactly one terminal claim: following the
+      attacks, two or more rules (or none) attack no other rule. Two general
+      rules that are not connected are two terminal claims, not an OR.
+    - The one terminal claim is a rebuttal or an exception, not a general
+      rule.
+    - A rule cannot reach the terminal claim, or an exception is part of an
+      attack cycle.
+    - Cases check each other in a cycle, in one document or across
+      documents, or the supersede edges form a cycle.
+
+    To hold when A or B holds, keep one general rule that is always true,
+    attack it with an exception that is always true, and attack that
+    exception with A and with B. If neither holds, the exception stands and
+    the case does not hold.
+  example:
+    bad: |
+      ## tangdown:규칙
+      - `접수 미확인` 은 {value: 맥락["delivery"]["accepted"]} 를 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+      - `목록 미확정` 은 {value: 맥락["delivery"]["expected-known"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `전달 불확실` 의 경우에
+        1. `접수 미확인` 은 일반 규칙이다
+        2. `목록 미확정` 은 일반 규칙이다
+    good: |
+      ## tangdown:규칙
+      - `불확실 후보` 는 {value: true} 를 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+      - `불확실 근거 없음` 은 {value: true} 를 기준으로 하는 `expression`.`IsTrue` 쓰는 규칙이다
+      - `접수 미확인` 은 {value: 맥락["delivery"]["accepted"]} 를 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+      - `목록 미확정` 은 {value: 맥락["delivery"]["expected-known"]} 을 기준으로 하는 `expression`.`IsNotTrue` 쓰는 규칙이다
+
+      ## tangdown:사안
+      - `전달 불확실` 의 경우에
+        1. `불확실 후보` 는 일반 규칙이다
+        2. `불확실 근거 없음` 은 예외 규칙이다
+        3. `접수 미확인` 은 예외 규칙이다
+        4. `목록 미확정` 은 예외 규칙이다
+        5. `불확실 근거 없음` 이면 `불확실 후보` 무효다
+        6. `접수 미확인` 이면 `불확실 근거 없음` 무효다
+        7. `목록 미확정` 이면 `불확실 근거 없음` 무효다
+  fix: Leave one general rule as the terminal claim and connect every other rule to it with attacks, or split independent claims into separate cases; for a cycle, remove one of its edges.
