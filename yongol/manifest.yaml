@@ -2,7 +2,7 @@ apiVersion: yongol/v1
 kind: Project
 metadata:
   name: yongl
-  version: "1.2.2"
+  version: "1.2.3"
 roles: []
 backend:
   module: github.com/park-jun-woo/yongol

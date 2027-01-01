@@ -1,13 +1,39 @@
 # 용골 (Yongol)
 
-[![version](https://img.shields.io/badge/version-v1.2.2-blue)](https://github.com/park-jun-woo/yongol/releases)
+[![version](https://img.shields.io/badge/version-v1.2.3-blue)](https://github.com/park-jun-woo/yongol/releases)
 [![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-yellow)](LICENSE)
 
 용골은 애플리케이션의 기능, 외부 계약(OpenAPI, OpenCLI, AsyncAPI), 업무 흐름과 데이터 구조를 명세로 관리하고, 서로 맞는지 검사한 뒤 코드를 생성한다. 실행 명령은 `yongl`이다.
 
 이 저장소 자체가 용골로 만든 CLI 프로젝트다. 예를 들어 `check`가 받는 인자는 [OpenCLI 계약](yongol/cli/api/opencli.yaml)에, 수행할 작업은 [기능 목록](yongol/cli/features.yaml)에, 실행 순서와 실패 조건은 [Check.md](yongol/cli/services/project/Check.md)와 [Diagnostics.md](yongol/cli/services/project/Diagnostics.md)에 있다. 용골은 이 명세들로 자신의 Go 소스를 다시 생성한다.
 
-v1.0.2부터 모든 프로젝트에서 `metadata.version`이 필수다. 기존 명세의 `metadata`에 프로젝트의 실제 버전을 문자열로 추가한다. v1.0.1은 이 필드를 인식하지 못하므로 v1.2.2로 업데이트한다. v1.1.0부터 Go 엔진이 이 저장소에 들어 있다. 별도 저장소인 yongolcore는 v1.0.x에만 쓴다.
+v1.0.2부터 모든 프로젝트에서 `metadata.version`이 필수다. 기존 명세의 `metadata`에 프로젝트의 실제 버전을 문자열로 추가한다. v1.0.1은 이 필드를 인식하지 못하므로 v1.2.3으로 업데이트한다. v1.1.0부터 Go 엔진이 이 저장소에 들어 있다. 별도 저장소인 yongolcore는 v1.0.x에만 쓴다.
+
+## Windows에서 설치하기
+
+v1.2.3부터 Windows x64에서 PowerShell로 용골을 실행할 수 있다. 실행 파일 이름은 `yongl.exe`다. WSL, Docker, 별도 Tangdown 실행 파일, C 컴파일러 없이 배포본을 사용할 수 있다.
+
+WinGet에 패키지가 등록되면 아래 명령으로 설치한다. 검색 결과에 아직 없다면 [v1.2.3 Windows 배포본](https://github.com/park-jun-woo/yongol/releases/download/v1.2.3/yongl-windows-amd64.zip)을 내려받아 압축을 풀고 `yongl.exe`가 든 폴더를 사용자 PATH에 추가한다.
+
+```powershell
+winget install --id ParkJunWoo.Yongol --exact --source winget
+```
+
+`yongl gen`은 Go를 호출한다. `go version` 명령을 찾지 못하면 `winget install --id GoLang.Go --exact`로 Go를 설치한다. 새 PowerShell을 열고 비어 있는 작업 폴더에서 다음 순서로 시험한다. 처음 생성할 때 Go가 필요한 도구와 모듈을 내려받는다.
+
+```powershell
+yongl --version
+yongl init demo
+Set-Location demo
+yongl check yongol
+yongl gen yongol artifacts
+Set-Location artifacts/backend
+go run ./cmd/demo
+```
+
+기본 CLI 프로젝트는 이대로 실행된다. OpenAPI에는 `oapi-codegen`, SQL 생성에는 `sqlc`, 스타일 검사에는 Tailwind CSS v4가 추가로 필요하다. 생성된 웹 앱의 Node.js와 데이터베이스는 해당 앱의 실행 환경에서 준비한다.
+
+Windows에서 용골 자체를 소스로 빌드하려면 Go 1.27.5 이상과 x64 MinGW-w64 GCC를 준비하고 저장소 루트에서 `.\scripts\windows.ps1`을 실행한다. 이 스크립트는 임시 폴더 안에서 용골을 두 번 생성하고 새 프로젝트의 생성·빌드·실행을 검증한 뒤 실행 파일 경로와 SHA-256을 출력한다.
 
 ## v1.2.2에서 달라진 점
 
@@ -56,7 +82,7 @@ v1.0.2부터 모든 프로젝트에서 `metadata.version`이 필수다. 기존 �
 
 ## 첫 프로젝트
 
-`yongl --version`이 `yongl version 1.2.2`을 출력하는지 확인한다. 처음 설치한다면 [소스에서 설치](#소스에서-설치)를 먼저 따른다.
+`yongl --version`이 `yongl version 1.2.3`을 출력하는지 확인한다. 처음 설치한다면 [Windows에서 설치하기](#windows에서-설치하기) 또는 [소스에서 설치](#소스에서-설치)를 먼저 따른다.
 
 ```sh
 yongl init demo
