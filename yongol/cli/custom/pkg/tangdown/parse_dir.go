@@ -5,6 +5,7 @@ package tangdown
 import (
 	"errors"
 	"io/fs"
+	"os"
 	"path/filepath"
 
 	"github.com/tangine/tangstd/go/pkg/diagnostic"
@@ -21,7 +22,11 @@ func ParseDir(specsDir, locale string) (*Set, []diagnostic.Diagnostic) {
 	set := &Set{}
 	files, errs := listFiles(root)
 	if len(errs) == 1 && errPath(errs[0], "") == root && errors.Is(errs[0], fs.ErrNotExist) {
-		return set, nil
+		// Windows can report a regular file in place of a directory
+		// as file-not-found. Only a genuinely absent root is optional.
+		if _, err := os.Lstat(root); errors.Is(err, fs.ErrNotExist) {
+			return set, nil
+		}
 	}
 	var diags []diagnostic.Diagnostic
 	for _, err := range errs {

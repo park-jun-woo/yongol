@@ -3,6 +3,7 @@
 package tangdown
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/park-jun-woo/yongol/pkg/features"
@@ -25,7 +26,7 @@ func TestCheckOpsStates(t *testing.T) {
 	for _, d := range CheckOps(s, f) {
 		switch d.Code {
 		case CodeStateEdges, CodeUnusedTransition:
-			got = append(got, d.Code+" "+d.Pos.File+" "+d.Message)
+			got = append(got, d.Code+" "+filepath.ToSlash(d.Pos.File)+" "+d.Message)
 		}
 	}
 	want := []string{

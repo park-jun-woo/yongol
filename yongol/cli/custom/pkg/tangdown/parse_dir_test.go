@@ -5,6 +5,7 @@ package tangdown
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -31,10 +32,16 @@ func TestParseDir(t *testing.T) {
 	}
 	defer os.Chmod(locked, 0o755)
 	set, diags = ParseDir(specs, "ko")
-	if got := infraCodes(diags); got != "0:"+CodeRead+" 0:"+CodeLayout+" 0:"+CodeLayout {
-		t.Errorf("diags = %s (%v)", got, diags)
+	if runtime.GOOS != "windows" {
+		if len(diags) == 0 || diags[0].Code != CodeRead || diags[0].File != locked || diags[0].Message != "open "+locked+": permission denied" {
+			t.Fatalf("locked directory = %v", diags)
+		}
+		diags = diags[1:]
 	}
-	if diags[0].File != locked || diags[0].Message != "open "+locked+": permission denied" || diags[1].File != filepath.Join(root, "a", "b", "c.txt") || diags[2].File != filepath.Join(root, "notes.txt") {
+	if got := infraCodes(diags); got != "0:"+CodeLayout+" 0:"+CodeLayout {
+		t.Fatalf("diags = %s (%v)", got, diags)
+	}
+	if diags[0].File != filepath.Join(root, "a", "b", "c.txt") || diags[1].File != filepath.Join(root, "notes.txt") {
 		t.Errorf("diag files = %v", diags)
 	}
 	if len(set.Docs) != 2 || set.Docs[0].Kind != KindFlow || set.Docs[1].Kind != KindResource || set.Docs[1].AST.Subject != "things" {

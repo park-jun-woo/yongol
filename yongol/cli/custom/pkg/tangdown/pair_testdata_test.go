@@ -3,6 +3,7 @@
 package tangdown
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -13,7 +14,7 @@ func TestPairTestdata(t *testing.T) {
 		pairDocs(t, ko, en)
 		got := pairString([]any{Check(en), en.Checks(), en.Transitions(), en.References(), en.HostRefs()})
 		want := pairString([]any{Check(ko), ko.Checks(), ko.Transitions(), ko.References(), ko.HostRefs()})
-		if pairNoCol(strings.ReplaceAll(got, "testdata/en/", "testdata/")) != pairNoCol(want) {
+		if pairNoCol(strings.ReplaceAll(got, filepath.FromSlash("testdata/en/"), filepath.FromSlash("testdata/"))) != pairNoCol(want) {
 			t.Errorf("%s: outputs differ\nko %s\nen %s", p, want, got)
 		}
 	}

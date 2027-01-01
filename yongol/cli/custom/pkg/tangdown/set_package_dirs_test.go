@@ -3,6 +3,7 @@
 package tangdown
 
 import (
+	"path/filepath"
 	"reflect"
 	"testing"
 )
@@ -15,7 +16,7 @@ func TestSetPackageDirs(t *testing.T) {
 		{Path: "services/b.md", Kind: KindResource, AST: ok.AST},
 		{Path: "services/y/Op.md", Kind: KindFlow, AST: ok.AST},
 	}}
-	if got, want := s.packageDirs(), []string{"services", "services/y"}; !reflect.DeepEqual(got, want) {
+	if got, want := s.packageDirs(), []string{"services", filepath.FromSlash("services/y")}; !reflect.DeepEqual(got, want) {
 		t.Errorf("packageDirs = %v, want %v", got, want)
 	}
 	if got := (&Set{}).packageDirs(); got != nil {

@@ -18,7 +18,11 @@ func TestParseFile(t *testing.T) {
 	if diags[0].File != missing {
 		t.Errorf("MFP-001 file %q, want %q", diags[0].File, missing)
 	}
-	expectMessage(t, diags, 0, "no such file or directory")
+	_, readErr := os.ReadFile(missing)
+	if readErr == nil {
+		t.Fatal("missing fixture unexpectedly readable")
+	}
+	expectMessage(t, diags, 0, readErr.Error())
 	path := filepath.Join(t.TempDir(), "m.yaml")
 	if err := os.WriteFile(path, []byte("kind: Project\nkindd: x\n"), 0o600); err != nil {
 		t.Fatal(err)

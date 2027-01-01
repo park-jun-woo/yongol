@@ -3,6 +3,7 @@
 package openapi
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -16,7 +17,7 @@ func TestCheckApps(t *testing.T) {
 	docs["none"] = nil
 	ds := CheckApps(docs)
 	if len(ds) != 1 || ds[0].Code != CodeOperationIDApps || ds[0].Line != 7 || ds[0].Col != 7 ||
-		!strings.HasSuffix(ds[0].File, "public/api/openapi.yaml") || !strings.Contains(ds[0].Message, "already declared by app admin") {
+		!strings.HasSuffix(filepath.ToSlash(ds[0].File), "public/api/openapi.yaml") || !strings.Contains(ds[0].Message, "already declared by app admin") {
 		t.Fatalf("got %v", ds)
 	}
 	if ds := CheckApps(exampleApps(t, op("admin", "Get"))); len(ds) != 0 {

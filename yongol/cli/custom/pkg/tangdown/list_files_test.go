@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"testing"
 )
 
@@ -31,6 +32,13 @@ func TestListFiles(t *testing.T) {
 		defer os.Chmod(l, 0o755)
 	}
 	files, errs := listFiles(dir)
+	if runtime.GOOS == "windows" {
+		// os.Mkdir's mode bits do not set a Windows deny ACL.
+		if len(errs) != 0 || !reflect.DeepEqual(files, want) {
+			t.Errorf("readable subdirs = %v, %v", files, errs)
+		}
+		return
+	}
 	if len(errs) != 2 || !errors.Is(errs[0], fs.ErrPermission) || errPath(errs[0], "") != locked[0] || errPath(errs[1], "") != locked[1] || !reflect.DeepEqual(files, want) {
 		t.Errorf("locked subdirs = %v, %v; want %v and permission errors at %v", files, errs, want, locked)
 	}
