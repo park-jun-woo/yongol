@@ -13,13 +13,9 @@ v1.0.2부터 모든 프로젝트에서 `metadata.version`이 필수다. 기존 �
 
 v1.2.3부터 Windows x64에서 PowerShell로 용골을 실행할 수 있다. 실행 파일 이름은 `yongl.exe`다. WSL, Docker, 별도 Tangdown 실행 파일, C 컴파일러 없이 배포본을 사용할 수 있다.
 
-WinGet에 패키지가 등록되면 아래 명령으로 설치한다. 검색 결과에 아직 없다면 [v1.2.3 Windows 배포본](https://github.com/park-jun-woo/yongol/releases/download/v1.2.3/yongl-windows-amd64.zip)을 내려받아 압축을 풀고 `yongl.exe`가 든 폴더를 사용자 PATH에 추가한다.
+[v1.2.3 Windows 배포본](https://github.com/park-jun-woo/yongol/releases/download/v1.2.3/yongl-windows-amd64.zip)을 내려받아 압축을 풀고 `yongl.exe`가 든 폴더를 사용자 PATH에 추가한다.
 
-```powershell
-winget install --id ParkJunWoo.Yongol --exact --source winget
-```
-
-`yongl gen`은 Go를 호출한다. `go version` 명령을 찾지 못하면 `winget install --id GoLang.Go --exact`로 Go를 설치한다. 새 PowerShell을 열고 비어 있는 작업 폴더에서 다음 순서로 시험한다. 처음 생성할 때 Go가 필요한 도구와 모듈을 내려받는다.
+`yongl gen`은 Go를 호출한다. `go version` 명령을 찾지 못하면 [Go 공식 다운로드 페이지](https://go.dev/dl/)에서 Windows용 설치 파일을 받아 설치한다. 새 PowerShell을 열고 비어 있는 작업 폴더에서 다음 순서로 시험한다. 처음 생성할 때 Go가 필요한 도구와 모듈을 내려받는다.
 
 ```powershell
 yongl --version
