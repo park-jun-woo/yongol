@@ -1,7 +1,7 @@
 # 용골 (Yongol)
 
 [![version](https://img.shields.io/badge/version-v1.2.2-blue)](https://github.com/park-jun-woo/yongol/releases)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-yellow)](LICENSE)
 
 용골은 애플리케이션의 기능, 외부 계약(OpenAPI, OpenCLI, AsyncAPI), 업무 흐름과 데이터 구조를 명세로 관리하고, 서로 맞는지 검사한 뒤 코드를 생성한다. 실행 명령은 `yongl`이다.
 
@@ -278,4 +278,4 @@ npx skills add . --skill yongol
 
 스킬은 명세 편집, 검사, 진단 해석과 재생성 절차를 안내한다. 실행 파일은 위 설치 절차로 준비한다.
 
-[기여자](CONTRIBUTORS.md) · [MIT 라이선스](LICENSE) · [고지](NOTICE)
+[기여자](CONTRIBUTORS.md) · [MITNC-1.1 라이선스](LICENSE) · [고지](NOTICE)

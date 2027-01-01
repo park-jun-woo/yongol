@@ -3,7 +3,7 @@ Copyright (c) 2026 Park Junwoo
 https://github.com/park-jun-woo/yongol
 
 The project's own code, including the Go engine in yongol/cli/custom, is
-distributed under the MIT License. See LICENSE.
+distributed under the MITNC-1.1 License. See LICENSE.
 
 This software was built with the assistance of Claude (Anthropic).
 All code is human-reviewed and maintained by the copyright holder.
