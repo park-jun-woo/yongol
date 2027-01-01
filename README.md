@@ -218,31 +218,7 @@ set -eu
 export GOWORK=off
 repo=$PWD
 seed=$(mktemp -d)
-cat > "$seed/main.go" <<'GO'
-package main
-
-import (
-    "os"
-
-    "github.com/park-jun-woo/yongol/pkg/generate"
-    "github.com/park-jun-woo/yongol/pkg/tangdown"
-    "github.com/park-jun-woo/yongol/pkg/yongol"
-)
-
-func main() {
-    project := yongol.ParseAll(os.Args[1])
-    issues := project.ParseDiagnostics
-    for _, app := range project.Apps {
-        if app.Services != nil {
-            issues = append(issues, tangdown.CheckFuncs(app.Services, project.Custom)...)
-        }
-    }
-    issues = append(issues, generate.Check(project)...)
-    if len(issues) != 0 { panic(issues[0].String()) }
-    if err := generate.Generate(project, os.Args[2]); err != nil { panic(err) }
-}
-GO
-(cd yongol/cli/custom && go run "$seed/main.go" "$repo/yongol" "$seed/first")
+(cd yongol/cli/custom && go run "$repo/scripts/bootstrap.go" "$repo/yongol" "$seed/first")
 (cd "$seed/first/backend" && go mod tidy && go build -o ../yongl ./cmd/yongl)
 "$seed/first/yongl" check "$repo/yongol"
 "$seed/first/yongl" gen "$repo/yongol" "$seed/next"
