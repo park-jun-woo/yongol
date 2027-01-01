@@ -44,7 +44,7 @@ func TestTrioTLS(t *testing.T) {
 	busy, _ := trioJoin(t, s.ws, pki.good, "", "urn:trio:peer")
 	awaitListener(t, s.ws) // connects and leaves, as a health check does
 	s.drain(t, busy, b)
-	if log := s.log.String(); strings.Contains(log, ": EOF") || !strings.Contains(log, "TLS handshake error") {
-		t.Error("the log has the health checks, or not the real TLS failures")
+	if log := s.log.String(); strings.Contains(log, ": EOF") || strings.Contains(log, "TLS handshake error") || !strings.Contains(log, `"reason":"transport_error"`) {
+		t.Error("expected sanitized transport errors without raw TLS messages")
 	}
 }

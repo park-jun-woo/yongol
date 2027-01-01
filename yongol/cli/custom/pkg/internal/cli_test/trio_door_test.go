@@ -60,7 +60,7 @@ func TestTrioDoor(t *testing.T) {
 	defer func() {
 		plain.Process.Kill()
 		plain.Wait()
-		if !strings.Contains(log.String(), "without authentication") {
+		if !strings.Contains(log.String(), `"level":"WARN","event":"ws"`) || !strings.Contains(log.String(), `"reason":"plaintext"`) {
 			t.Errorf("no warning that only OnUpgrade decides:\n%s", log.String())
 		}
 	}()
@@ -68,11 +68,11 @@ func TestTrioDoor(t *testing.T) {
 	enter(addr, nil, "office", "stranger")
 	enter(addr, nil, "office", "")
 
-	for want, env := range map[string][]string{
+	for rawReason, env := range map[string][]string{
 		"loopback":     {"DOOR_URL=ws://0.0.0.0:1"},
 		"no OnUpgrade": {"DOOR_URL=ws://127.0.0.1:1", "DOOR_OPEN=1"},
 	} {
-		if out, err := start(env...).CombinedOutput(); err == nil || !strings.Contains(string(out), want) {
+		if out, err := start(env...).CombinedOutput(); err == nil || !bytes.Contains(out, []byte(`"reason":"startup_failed"`)) || bytes.Contains(out, []byte(rawReason)) {
 			t.Errorf("%v: %v\n%s", env, err, out)
 		}
 	}
